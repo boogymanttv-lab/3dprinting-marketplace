@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { ROLE_LABELS } from '@/types'
-import { LayoutDashboard, Users, Package, Store, ShoppingBag, Mail, Gift, Gem } from 'lucide-react'
+import { LayoutDashboard, Users, Package, Store, ShoppingBag, Mail, Gift, Gem, FileText } from 'lucide-react'
 import type { Metadata } from 'next'
 
 export const dynamic = 'force-dynamic'
@@ -22,6 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: '/admin/users', icon: <Users size={16} />, label: 'Потребители', show: hasMinRole(role, 'operator') },
     { href: '/admin/email', icon: <Mail size={16} />, label: 'Имейли', show: role === 'super_admin' },
     { href: '/admin/promo', icon: <Gift size={16} />, label: 'Промо линкове', show: role === 'super_admin' },
+    { href: '/admin/blog', icon: <FileText size={16} />, label: 'Блог', show: role === 'super_admin' },
     { href: '/admin/services', icon: <Gem size={16} />, label: 'Кредити', show: role === 'super_admin' },
   ]
 
@@ -29,7 +30,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-black">🛡️ Админ панел</h1>
+          <h1 className="text-2xl font-black">Админ панел</h1>
           <p className="text-sm" style={{ color: 'var(--muted)' }}>
             Влязъл си като <strong style={{ color: 'var(--accent)' }}>{ROLE_LABELS[role]}</strong>
           </p>

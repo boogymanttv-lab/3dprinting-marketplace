@@ -37,7 +37,7 @@ export default async function ReviewsPage() {
           <ArrowLeft size={18} />
         </Link>
         <div>
-          <h1 className="text-2xl font-black">⭐ Ревюта</h1>
+          <h1 className="text-2xl font-black">Ревюта</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>{shop.name}</p>
         </div>
       </div>
@@ -121,7 +121,6 @@ export default async function ReviewsPage() {
       ) : (
         <div className="rounded-2xl border p-16 text-center"
           style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <p className="text-5xl mb-4">⭐</p>
           <p className="font-bold text-lg mb-1">Нямаш ревюта още</p>
           <p className="text-sm" style={{ color: 'var(--muted)' }}>
             Ревютата се появяват след завършени поръчки

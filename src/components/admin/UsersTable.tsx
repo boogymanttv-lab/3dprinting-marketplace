@@ -70,7 +70,7 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
               <tr key={u.id} style={{ borderBottom: '1px solid var(--border)' }}>
                 <td className="px-4 py-3">
                   <div className="font-semibold">{u.full_name || '—'}</div>
-                  {u.has_shop && <span className="text-xs" style={{ color: 'var(--accent)' }}>🏪 има магазин</span>}
+                  {u.has_shop && <span className="text-xs" style={{ color: 'var(--accent)' }}>има магазин</span>}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-1.5">

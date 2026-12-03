@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Turnstile } from '@/components/Turnstile'
 import { OtpInput } from '@/components/OtpInput'
+import { LogoMark } from '@/components/LogoMark'
 
 // Възстановяване на парола с 8-цифрен код по имейл (същият стил като регистрацията).
 // Изисква шаблонът "Reset password" в Supabase да съдържа {{ .Token }}.
@@ -86,8 +87,7 @@ export default function ForgotPasswordPage() {
     <div className="min-h-screen flex items-center justify-center px-4 py-16">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-4"
-            style={{ background: 'linear-gradient(135deg, #f97316, #f59e0b)' }}>🔑</div>
+          <div className="mx-auto mb-4 w-14 h-14"><LogoMark size={56} /></div>
           <h1 className="text-2xl font-black">Забравена парола</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>
             {step === 'email' ? 'Ще ти изпратим код на имейла' : `Изпратихме код на ${email}`}
@@ -116,7 +116,7 @@ export default function ForgotPasswordPage() {
               <Turnstile onVerify={setCaptchaToken} onExpire={() => setCaptchaToken(null)} resetKey={captchaReset} />
               <button type="submit" disabled={loading || (captchaRequired && !captchaToken)}
                 className="w-full py-3 rounded-lg text-sm font-bold"
-                style={{ background: 'var(--accent)', color: '#fff', opacity: (loading || (captchaRequired && !captchaToken)) ? 0.7 : 1 }}>
+                style={{ background: 'var(--accent)', color: '#1f1300', opacity: (loading || (captchaRequired && !captchaToken)) ? 0.7 : 1 }}>
                 {loading ? 'Изпращане...' : 'Изпрати код'}
               </button>
             </>
@@ -138,7 +138,7 @@ export default function ForgotPasswordPage() {
               </div>
               <button type="submit" disabled={loading}
                 className="w-full py-3 rounded-lg text-sm font-bold"
-                style={{ background: 'var(--accent)', color: '#fff', opacity: loading ? 0.7 : 1 }}>
+                style={{ background: 'var(--accent)', color: '#1f1300', opacity: loading ? 0.7 : 1 }}>
                 {loading ? 'Запазване...' : 'Смени паролата и влез'}
               </button>
               <button type="button" onClick={() => { setStep('email'); setCode(''); setError('') }}

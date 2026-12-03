@@ -33,7 +33,7 @@ export default async function AdminServicesPage() {
   return (
     <div>
       <div className="mb-5">
-        <h2 className="text-lg font-bold">💎 Кредити и услуги</h2>
+        <h2 className="text-lg font-bold">Кредити и услуги</h2>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>100 кредита = 1 €. Рекламите се изпълняват ръчно от тук.</p>
       </div>
       <ServicesAdmin services={(services ?? []) as AdminServiceRow[]} orders={rows} />

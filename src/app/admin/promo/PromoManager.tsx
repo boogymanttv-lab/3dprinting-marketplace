@@ -100,7 +100,7 @@ export function PromoManager({ rows, plans }: { rows: PromoRow[]; plans: { id: s
         </div>
         {error && <p className="text-xs" style={{ color: '#f87171' }}>{error}</p>}
         <button type="submit" disabled={loading} className="text-sm font-bold px-5 py-2.5 rounded-xl"
-          style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: loading ? 0.6 : 1 }}>
+          style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.6 : 1 }}>
           {loading ? 'Създаване...' : 'Създай линк'}
         </button>
       </form>

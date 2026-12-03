@@ -49,7 +49,7 @@ export function OfferForm({ requestId, shopId, currency }: OfferFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="rounded-2xl border p-5 space-y-3" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-      <h3 className="font-bold text-sm">💬 Предложи оферта</h3>
+      <h3 className="font-bold text-sm">Предложи оферта</h3>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="text-xs block mb-1.5" style={{ color: 'var(--muted)' }}>Цена (€) *</label>
@@ -71,8 +71,8 @@ export function OfferForm({ requestId, shopId, currency }: OfferFormProps) {
       {error && <p className="text-xs" style={{ color: '#f87171' }}>{error}</p>}
       <button type="submit" disabled={loading}
         className="w-full py-2.5 rounded-xl text-sm font-bold"
-        style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: loading ? 0.7 : 1 }}>
-        {loading ? 'Изпращане...' : '📤 Изпрати оферта'}
+        style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
+        {loading ? 'Изпращане...' : 'Изпрати оферта'}
       </button>
     </form>
   )
@@ -118,7 +118,6 @@ export function OffersList({ offers, requestOpen }: OffersListProps) {
   if (offers.length === 0) {
     return (
       <div className="rounded-2xl border p-8 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-        <p className="text-3xl mb-2">📭</p>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>Все още няма оферти. Продавачите ще виждат заявката ти и ще предложат цена.</p>
       </div>
     )
@@ -138,7 +137,7 @@ export function OffersList({ offers, requestOpen }: OffersListProps) {
             <div>
               <p className="font-bold text-sm">{offer.shop?.name ?? 'Магазин'}</p>
               {(offer.shop?.review_count ?? 0) > 0 && (
-                <p className="text-xs" style={{ color: 'var(--muted)' }}>⭐ {offer.shop?.rating.toFixed(1)} ({offer.shop?.review_count} ревюта)</p>
+                <p className="text-xs" style={{ color: 'var(--muted)' }}>{offer.shop?.rating.toFixed(1)} ({offer.shop?.review_count} ревюта)</p>
               )}
             </div>
             <p className="text-xl font-black flex-shrink-0" style={{ color: 'var(--accent)' }}>
@@ -146,7 +145,7 @@ export function OffersList({ offers, requestOpen }: OffersListProps) {
             </p>
           </div>
           {offer.eta_days && (
-            <p className="text-xs mb-2" style={{ color: 'var(--muted)' }}>⏱ Готово за ~{offer.eta_days} {offer.eta_days === 1 ? 'ден' : 'дни'}</p>
+            <p className="text-xs mb-2" style={{ color: 'var(--muted)' }}>Готово за ~{offer.eta_days} {offer.eta_days === 1 ? 'ден' : 'дни'}</p>
           )}
           {offer.message && (
             <p className="text-sm mb-3 rounded-lg p-3" style={{ background: 'var(--bg2)', color: 'var(--text)' }}>
@@ -166,7 +165,7 @@ export function OffersList({ offers, requestOpen }: OffersListProps) {
             ) : requestOpen ? (
               <button onClick={() => handleAccept(offer.id)} disabled={loadingId === offer.id}
                 className="text-xs font-bold px-4 py-2 rounded-lg"
-                style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: loadingId === offer.id ? 0.7 : 1 }}>
+                style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loadingId === offer.id ? 0.7 : 1 }}>
                 {loadingId === offer.id ? 'Приемане...' : '✓ Приеми офертата'}
               </button>
             ) : null}

@@ -12,16 +12,16 @@ import { getCart, updateCartQty, removeFromCart, clearCart, type CartItem } from
 type Courier = 'econt' | 'speedy' | 'pigeon'
 type DeliveryType = 'office' | 'address' | 'in_person'
 
-const COURIERS: { key: Courier; label: string; logo: string }[] = [
-  { key: 'econt',  label: 'Еконт',         logo: '📦' },
-  { key: 'speedy', label: 'Speedy',         logo: '🚀' },
-  { key: 'pigeon', label: 'Pigeon Express', logo: '🕊️' },
+const COURIERS: { key: Courier; label: string }[] = [
+  { key: 'econt',  label: 'Еконт' },
+  { key: 'speedy', label: 'Speedy' },
+  { key: 'pigeon', label: 'Pigeon Express' },
 ]
 
 const DELIVERY_OPTIONS: { key: DeliveryType; label: string }[] = [
-  { key: 'office',    label: '🏢 До офис' },
-  { key: 'address',   label: '🏠 До адрес' },
-  { key: 'in_person', label: '🤝 Лично предаване' },
+  { key: 'office',    label: 'До офис' },
+  { key: 'address',   label: 'До адрес' },
+  { key: 'in_person', label: 'Лично предаване' },
 ]
 
 export default function CartPage() {
@@ -168,8 +168,8 @@ export default function CartPage() {
   }
 
   const inputStyle = {
-    background: 'rgba(249,115,22,0.06)',
-    border: '1.5px solid var(--accent)',
+    background: 'rgba(240,138,36,0.06)',
+    border: '1px solid #2c6173',
     color: 'var(--text)',
   }
 
@@ -182,7 +182,7 @@ export default function CartPage() {
           <ArrowLeft size={18} />
         </Link>
         <div>
-          <h1 className="text-2xl font-black">🛒 Количка</h1>
+          <h1 className="text-2xl font-black">Количка</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>
             {items.reduce((s, i) => s + i.qty, 0)} артикула
           </p>
@@ -191,11 +191,10 @@ export default function CartPage() {
 
       {items.length === 0 ? (
         <div className="rounded-2xl border p-16 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <p className="text-5xl mb-4">🛒</p>
           <p className="font-bold text-lg mb-1">Количката е празна</p>
           <p className="text-sm mb-6" style={{ color: 'var(--muted)' }}>Разгледай обявите и добави продукти</p>
           <Link href="/" className="inline-flex px-6 py-3 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: '#fff', textDecoration: 'none' }}>
+            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
             Разгледай обяви
           </Link>
         </div>
@@ -206,7 +205,7 @@ export default function CartPage() {
             {Object.entries(shopGroups).map(([shopId, group]) => (
               <div key={shopId} className="rounded-2xl border overflow-hidden" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
                 <div className="px-4 py-2.5 text-xs font-bold" style={{ background: 'var(--bg2)', color: 'var(--muted)' }}>
-                  🏪 {group.shopName}
+                  {group.shopName}
                 </div>
                 <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
                   {group.items.map(item => (
@@ -215,7 +214,7 @@ export default function CartPage() {
                         {item.image ? (
                           <Image src={item.image} alt={item.title} fill className="object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-xl">📦</div>
+                          <div className="w-full h-full flex items-center justify-center text-xl"></div>
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
@@ -251,15 +250,15 @@ export default function CartPage() {
 
           {/* Shared delivery info */}
           <div className="rounded-2xl border p-4 space-y-3 mb-4" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
-            <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>🚚 Начин на доставка</p>
+            <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Начин на доставка</p>
             <div className="flex gap-2">
               {DELIVERY_OPTIONS.map(opt => (
                 <button key={opt.key} type="button" onClick={() => { setDeliveryType(opt.key); setAddress('') }}
                   className="flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all"
                   style={{
-                    background: deliveryType === opt.key ? 'rgba(249,115,22,0.08)' : 'var(--bg3)',
-                    border: `1.5px solid ${deliveryType === opt.key ? 'var(--accent)' : 'var(--border)'}`,
-                    color: deliveryType === opt.key ? 'var(--accent)' : 'var(--muted)',
+                    background: deliveryType === opt.key ? 'var(--accent)' : 'transparent',
+                    border: `1.5px solid ${deliveryType === opt.key ? 'var(--accent)' : 'rgba(255,255,255,0.22)'}`,
+                    color: deliveryType === opt.key ? '#1f1300' : 'var(--text)',
                   }}>
                   {opt.label}
                 </button>
@@ -275,19 +274,18 @@ export default function CartPage() {
                       <button key={c.key} type="button" onClick={() => setCourier(c.key)}
                         className="flex-1 flex flex-col items-center gap-1 py-2.5 rounded-xl text-xs font-semibold transition-all"
                         style={{
-                          background: courier === c.key ? 'rgba(249,115,22,0.08)' : 'var(--bg3)',
-                          border: `1.5px solid ${courier === c.key ? 'var(--accent)' : 'var(--border)'}`,
-                          color: courier === c.key ? 'var(--accent)' : 'var(--muted)',
+                          background: courier === c.key ? 'var(--accent)' : 'transparent',
+                          border: `1.5px solid ${courier === c.key ? 'var(--accent)' : 'rgba(255,255,255,0.22)'}`,
+                          color: courier === c.key ? '#1f1300' : 'var(--text)',
                         }}>
-                        <span className="text-base">{c.logo}</span>
                         {c.label}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div>
-                  <label className="text-xs font-semibold block mb-1.5" style={{ color: 'var(--accent)' }}>
-                    {deliveryType === 'office' ? '🏢 Офис за доставка *' : '🏠 Адрес за доставка *'}
+                  <label className="text-xs font-semibold block mb-1.5" style={{ color: 'var(--text)' }}>
+                    {deliveryType === 'office' ? 'Офис за доставка *' : 'Адрес за доставка *'}
                   </label>
                   <input
                     type="text"
@@ -305,12 +303,12 @@ export default function CartPage() {
 
             {deliveryType === 'in_person' && (
               <p className="text-xs rounded-lg px-3 py-2" style={{ background: 'var(--bg3)', color: 'var(--muted)' }}>
-                🤝 Ще се договорите с всеки продавач поотделно за място и час на предаване чрез съобщения.
+                Ще се договорите с всеки продавач поотделно за място и час на предаване чрез съобщения.
               </p>
             )}
 
             <div>
-              <label className="text-xs font-semibold block mb-1.5" style={{ color: 'var(--accent)' }}>📞 Телефон за връзка *</label>
+              <label className="text-xs font-semibold block mb-1.5" style={{ color: 'var(--text)' }}>Телефон за връзка *</label>
               <input
                 type="tel"
                 value={phone}
@@ -322,7 +320,7 @@ export default function CartPage() {
             </div>
 
             <p className="text-xs" style={{ color: 'var(--muted)' }}>
-              💵 Плащане с наложен платеж{deliveryType === 'in_person' ? ' / лично' : ''}. Всеки продавач ще обработи своята част от поръчката поотделно.
+              Плащане с наложен платеж{deliveryType === 'in_person' ? ' / лично' : ''}. Всеки продавач ще обработи своята част от поръчката поотделно.
             </p>
           </div>
 
@@ -339,7 +337,7 @@ export default function CartPage() {
 
           <button onClick={handleCheckout} disabled={loading}
             className="w-full py-3.5 rounded-xl text-sm font-bold transition-opacity flex items-center justify-center gap-2"
-            style={{ background: 'linear-gradient(135deg, var(--accent), #f59e0b)', color: '#fff', border: 'none', opacity: loading ? 0.7 : 1 }}>
+            style={{ background: 'linear-gradient(135deg, var(--accent), #e8590c)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
             <ShoppingCart size={16} />
             {loading ? 'Обработка...' : `Поръчай — ${formatPrice(grandTotal)}`}
           </button>

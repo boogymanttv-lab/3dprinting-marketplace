@@ -98,15 +98,15 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
             <p className="text-sm leading-relaxed mb-4" style={{ color: 'var(--text)' }}>{request.description}</p>
 
             <div className="flex flex-wrap items-center gap-4 text-xs" style={{ color: 'var(--muted)' }}>
-              {request.category && <span>📦 {request.category.name}</span>}
+              {request.category && <span>{request.category.name}</span>}
               {(request.budget_min || request.budget_max) && (
                 <span>
-                  💰 {request.budget_min && request.budget_max
+                  {request.budget_min && request.budget_max
                     ? `${formatPrice(request.budget_min, request.currency)} – ${formatPrice(request.budget_max, request.currency)}`
                     : formatPrice(request.budget_min ?? request.budget_max, request.currency)}
                 </span>
               )}
-              {request.quantity && <span>🔢 {request.quantity} бр.</span>}
+              {request.quantity && <span>{request.quantity} бр.</span>}
               {request.city && <span className="flex items-center gap-1"><MapPin size={12} /> {request.city}</span>}
               {request.deadline && <span className="flex items-center gap-1"><Clock size={12} /> до {formatDate(request.deadline)}</span>}
               <span>{formatRelativeTime(request.created_at)}</span>

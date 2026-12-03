@@ -172,14 +172,13 @@ export default async function CategoryPage({
       {/* Hero */}
       <section
         className="border-b py-12 px-4"
-        style={{ background: 'linear-gradient(180deg, rgba(249,115,22,0.06) 0%, transparent 100%)', borderColor: 'var(--border)' }}
+        style={{ background: 'linear-gradient(180deg, rgba(240,138,36,0.06) 0%, transparent 100%)', borderColor: 'var(--border)' }}
       >
         <div className="max-w-3xl mx-auto text-center">
           <p className="text-xs mb-2" style={{ color: 'var(--muted)' }}>
             <Link href="/" className="hover:underline">Начало</Link> / {category.name}
           </p>
           <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-3">
-            {category.icon && <span className="mr-2">{category.icon}</span>}
             {category.name}
           </h1>
           <p className="text-sm md:text-base leading-relaxed" style={{ color: 'var(--muted)' }}>
@@ -198,8 +197,8 @@ export default async function CategoryPage({
             </Link>
           ))}
           <style>{`
-            .subchip { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; background: var(--bg2); border: 1px solid var(--border); color: var(--muted); text-decoration: none; transition: all 0.15s; }
-            .subchip:hover, .subchip[data-active="true"] { background: rgba(249,115,22,0.1); border-color: var(--accent); color: var(--accent); }
+            .subchip { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; background: transparent; border: 1px solid rgba(255,255,255,0.2); color: var(--text); text-decoration: none; transition: all 0.15s; }
+            .subchip:hover { background: rgba(255,255,255,0.08); } .subchip[data-active="true"] { background: var(--accent); border-color: var(--accent); color: #1f1300; font-weight: 700; }
           `}</style>
         </div>
       )}
@@ -214,7 +213,6 @@ export default async function CategoryPage({
           </div>
         ) : (
           <div className="text-center py-24" style={{ color: 'var(--muted)' }}>
-            <div className="text-5xl mb-4">📭</div>
             <p className="font-semibold">Все още няма обяви в тази категория</p>
             <p className="text-sm mt-1">Разгледай всички обяви от началната страница</p>
           </div>

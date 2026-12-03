@@ -27,11 +27,11 @@ export default async function AdminDashboardPage() {
   const unverifiedUsers = totalUsers - verifiedUsers
 
   const stats = [
-    { label: 'Общо потребители', value: totalUsers, icon: <Users size={18} />, color: '#818cf8', href: '/admin/users' },
+    { label: 'Общо потребители', value: totalUsers, icon: <Users size={18} />, color: '#cfcfcf', href: '/admin/users' },
     { label: 'Потвърдени имейли', value: verifiedUsers, icon: <UserCheck size={18} />, color: '#22c55e', href: '/admin/users' },
     { label: 'Непотвърдени имейли', value: unverifiedUsers, icon: <UserX size={18} />, color: '#f87171', href: '/admin/users' },
-    { label: 'Общо обяви', value: listingsCount ?? 0, icon: <Package size={18} />, color: '#f97316', href: '/admin/listings' },
-    { label: 'Активни магазини', value: `${activeShopsCount ?? 0} / ${totalShopsCount ?? 0}`, icon: <Store size={18} />, color: '#60a5fa', href: '/admin/shops' },
+    { label: 'Общо обяви', value: listingsCount ?? 0, icon: <Package size={18} />, color: '#f08a24', href: '/admin/listings' },
+    { label: 'Активни магазини', value: `${activeShopsCount ?? 0} / ${totalShopsCount ?? 0}`, icon: <Store size={18} />, color: '#cfcfcf', href: '/admin/shops' },
     { label: 'Обяви за преглед', value: flaggedCount ?? 0, icon: <Flag size={18} />, color: '#eab308', href: '/admin/listings' },
     { label: 'Общо поръчки', value: ordersCount ?? 0, icon: <ShoppingBag size={18} />, color: '#a78bfa', href: '/admin/orders' },
   ]

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { slugify } from '@/lib/utils'
 import { Suspense } from 'react'
+import { LogoMark } from '@/components/LogoMark'
 
 const COUNTDOWN = 30
 
@@ -216,10 +217,7 @@ function OpenShopForm() {
   if (successState === 'redirecting') {
     return (
       <div className="max-w-lg mx-auto px-4 py-24 text-center">
-        <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-6 animate-pulse"
-          style={{ background: 'linear-gradient(135deg, #f97316, #f59e0b)' }}>
-          💳
-        </div>
+        <div className="mx-auto mb-6 animate-pulse w-14 h-14"><LogoMark size={56} /></div>
         <h2 className="text-2xl font-black mb-2">Пренасочваме те към Stripe...</h2>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>
           Магазинът ще се създаде автоматично веднага след успешно плащане.
@@ -260,7 +258,6 @@ function OpenShopForm() {
           </div>
         </div>
 
-        <div className="text-4xl mb-4">🏗️</div>
         <h2 className="text-2xl font-black mb-2">Създаваме магазина ти...</h2>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>
           Настройваме профила, активираме плана и подготвяме всичко за теб.
@@ -302,7 +299,7 @@ function OpenShopForm() {
         <div className="relative inline-flex items-center justify-center mb-6">
           <div className="w-28 h-28 rounded-full flex items-center justify-center"
             style={{ background: 'rgba(34,197,94,0.12)', border: '3px solid rgba(34,197,94,0.4)' }}>
-            <span className="text-5xl" style={{ animation: 'pop 0.4s ease-out' }}>✅</span>
+            <span className="text-5xl font-black" style={{ animation: 'pop 0.4s ease-out', color: '#22c55e' }}>✓</span>
           </div>
         </div>
 
@@ -316,16 +313,16 @@ function OpenShopForm() {
           <Link
             href="/dashboard/listings/new"
             className="px-8 py-3.5 rounded-xl text-sm font-bold text-center"
-            style={{ background: 'var(--accent)', color: '#fff', textDecoration: 'none' }}
+            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}
           >
-            ➕ Добави първа обява
+            Добави първа обява
           </Link>
           <Link
             href="/dashboard"
             className="px-8 py-3.5 rounded-xl text-sm font-bold text-center"
             style={{ border: '1.5px solid var(--border)', color: 'var(--text)', textDecoration: 'none' }}
           >
-            🏪 Към магазина
+            Към магазина
           </Link>
         </div>
 
@@ -343,15 +340,15 @@ function OpenShopForm() {
   // ── Form ───────────────────────────────────────────────────────────
   return (
     <div className="max-w-lg mx-auto px-4 py-12">
-      <h1 className="text-3xl font-black mb-2">🏪 Отвори магазин</h1>
+      <h1 className="text-3xl font-black mb-2">Отвори магазин</h1>
       <p className="text-sm mb-8" style={{ color: 'var(--muted)' }}>
         Попълни данните и започни да продаваш
       </p>
 
       {promo && (
         <div className="rounded-xl px-4 py-3 mb-8 text-sm"
-          style={{ background: 'rgba(249,115,22,0.1)', border: '1px solid rgba(249,115,22,0.3)', color: 'var(--accent)' }}>
-          🎁 Имаш <strong>{promo.days} дни безплатно</strong> на план <strong>{promo.planName}</strong> — без карта и без абонамент.
+          style={{ background: 'rgba(240,138,36,0.1)', border: '1px solid rgba(240,138,36,0.3)', color: 'var(--accent)' }}>
+          Имаш <strong>{promo.days} дни безплатно</strong> на план <strong>{promo.planName}</strong> — без карта и без абонамент.
           След този период магазинът преминава на Free (обявите над лимита се скриват, не се трият).
         </div>
       )}
@@ -397,7 +394,7 @@ function OpenShopForm() {
         {step === 1 && (
           <div className="rounded-2xl border p-6 space-y-4"
             style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <h2 className="font-bold text-base mb-1">🏪 Основна информация</h2>
+            <h2 className="font-bold text-base mb-1">Основна информация</h2>
 
             <div>
               <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Име на магазина *</label>
@@ -451,7 +448,7 @@ function OpenShopForm() {
                 setError(''); setStep(2)
               }}
                 className="flex-[2] py-2.5 rounded-xl text-sm font-bold"
-                style={{ background: 'var(--accent)', color: '#fff', border: 'none' }}>
+                style={{ background: 'var(--accent)', color: '#1f1300', border: 'none' }}>
                 Продължи →
               </button>
             </div>
@@ -462,7 +459,7 @@ function OpenShopForm() {
           <div className="rounded-2xl border p-6 space-y-4"
             style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
             <div>
-              <h2 className="font-bold text-base">🏢 Фирмени данни</h2>
+              <h2 className="font-bold text-base">Фирмени данни</h2>
               <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>
                 Попълни само ако издаваш фактури. Може да пропуснеш.
               </p>
@@ -503,8 +500,8 @@ function OpenShopForm() {
               </button>
               <button type="submit" disabled={loading}
                 className="flex-[2] py-2.5 rounded-xl text-sm font-bold transition-opacity"
-                style={{ background: 'linear-gradient(135deg, var(--accent), #f59e0b)', color: '#fff', border: 'none', opacity: loading ? 0.7 : 1 }}>
-                {loading ? 'Създаване...' : '🚀 Създай магазин'}
+                style={{ background: 'linear-gradient(135deg, var(--accent), #e8590c)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
+                {loading ? 'Създаване...' : 'Създай магазин'}
               </button>
             </div>
           </div>

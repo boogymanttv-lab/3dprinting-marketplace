@@ -42,7 +42,6 @@ export default function SafetyPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-12">
       <div className="text-center mb-10">
-        <div className="text-5xl mb-4">🛡️</div>
         <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-3">Пазарувай безопасно</h1>
         <p className="text-sm md:text-base" style={{ color: 'var(--muted)' }}>
           Как да разпознаеш измамите и да защитиш парите и данните си
@@ -73,7 +72,7 @@ export default function SafetyPage() {
             <div className="flex items-start gap-4">
               <div
                 className="w-10 h-10 rounded-xl flex items-center justify-center text-lg font-black flex-shrink-0"
-                style={{ background: 'rgba(249,115,22,0.12)', color: 'var(--accent)' }}
+                style={{ background: 'rgba(240,138,36,0.12)', color: 'var(--accent)' }}
               >
                 {step.n}
               </div>
@@ -82,9 +81,9 @@ export default function SafetyPage() {
                 <p className="text-sm leading-relaxed mb-3" style={{ color: 'var(--muted)' }}>{step.text}</p>
                 <p
                   className="text-sm leading-relaxed font-semibold rounded-lg px-4 py-3"
-                  style={{ background: 'rgba(249,115,22,0.08)', color: 'var(--accent)', border: '1px solid rgba(249,115,22,0.2)' }}
+                  style={{ background: 'rgba(240,138,36,0.08)', color: 'var(--accent)', border: '1px solid rgba(240,138,36,0.2)' }}
                 >
-                  ✅ {step.warn}
+                  {step.warn}
                 </p>
               </div>
             </div>
@@ -98,7 +97,7 @@ export default function SafetyPage() {
         style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.25)' }}
       >
         <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-          <span>⚠️</span> Запомни — златните правила
+          Запомни — златните правила
         </h2>
         <ul className="space-y-3">
           {RULES.map((rule, i) => (
@@ -132,9 +131,9 @@ export default function SafetyPage() {
         <a
           href="mailto:wellecfx@gmail.com?subject=Сигнал за подозрителна активност"
           className="inline-block px-6 py-3 rounded-xl font-bold text-sm"
-          style={{ background: 'linear-gradient(135deg, var(--accent), #f59e0b)', color: '#fff' }}
+          style={{ background: 'linear-gradient(135deg, var(--accent), #e8590c)', color: '#1f1300' }}
         >
-          📩 Докладвай проблем
+          Докладвай проблем
         </a>
         <p className="text-xs mt-6" style={{ color: 'var(--muted)' }}>
           <Link href="/faq" className="hover:underline">Виж и често задаваните въпроси →</Link>

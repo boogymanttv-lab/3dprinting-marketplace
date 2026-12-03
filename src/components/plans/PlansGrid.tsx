@@ -104,14 +104,14 @@ export function PlansGrid({ plans, shop = null }: { plans: Plan[]; shop?: PlansS
               key={plan.id}
               className="rounded-2xl border p-5 relative flex flex-col"
               style={{
-                background: isPro ? 'rgba(249,115,22,0.05)' : 'var(--card)',
+                background: isPro ? 'rgba(240,138,36,0.05)' : 'var(--card)',
                 borderColor: isPro ? 'var(--accent)' : 'var(--border)',
               }}
             >
               {isPro && (
                 <div
                   className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap"
-                  style={{ background: 'var(--accent)', color: '#fff' }}
+                  style={{ background: 'var(--accent)', color: '#1f1300' }}
                 >
                   Най-популярен
                 </div>

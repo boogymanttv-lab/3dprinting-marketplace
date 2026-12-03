@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Turnstile } from '@/components/Turnstile'
 import { OtpInput } from '@/components/OtpInput'
+import { LogoMark } from '@/components/LogoMark'
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -85,10 +86,7 @@ export default function RegisterPage() {
     <div className="min-h-screen flex items-center justify-center px-4 py-16">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-4"
-            style={{ background: 'linear-gradient(135deg, #f97316, #f59e0b)' }}>
-            🖨️
-          </div>
+          <div className="mx-auto mb-4 w-14 h-14"><LogoMark size={56} /></div>
           <h1 className="text-2xl font-black">{step === 'form' ? 'Създай акаунт' : 'Потвърди имейла си'}</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>
             {step === 'form' ? 'Присъедини се към 3DPrintingBG' : 'Последна стъпка преди да влезеш'}
@@ -97,8 +95,8 @@ export default function RegisterPage() {
 
         {step === 'form' && hasPromo && (
           <div className="rounded-xl px-4 py-3 mb-4 text-sm text-center"
-            style={{ background: 'rgba(249,115,22,0.1)', border: '1px solid rgba(249,115,22,0.3)', color: 'var(--accent)' }}>
-            🎁 Регистрираш се с промо линк — след потвърждението ще можеш да отвориш магазин с безплатен период.
+            style={{ background: 'rgba(240,138,36,0.1)', border: '1px solid rgba(240,138,36,0.3)', color: 'var(--accent)' }}>
+            Регистрираш се с промо линк — след потвърждението ще можеш да отвориш магазин с безплатен период.
           </div>
         )}
 
@@ -163,7 +161,7 @@ export default function RegisterPage() {
               disabled={loading || !agreed || (captchaRequired && !captchaToken)}
               className="w-full py-3 rounded-lg text-sm font-bold transition-opacity"
               style={{
-                background: 'var(--accent)', color: '#fff',
+                background: 'var(--accent)', color: '#1f1300',
                 opacity: (loading || !agreed || (captchaRequired && !captchaToken)) ? 0.5 : 1,
                 cursor: (loading || !agreed || (captchaRequired && !captchaToken)) ? 'not-allowed' : 'pointer',
               }}
@@ -285,7 +283,7 @@ function VerifyStep({ email, onBack }: { email: string; onBack: () => void }) {
           disabled={loading || code.length !== 8}
           className="w-full py-3 rounded-lg text-sm font-bold transition-opacity"
           style={{
-            background: 'var(--accent)', color: '#fff',
+            background: 'var(--accent)', color: '#1f1300',
             opacity: (loading || code.length !== 8) ? 0.5 : 1,
             cursor: (loading || code.length !== 8) ? 'not-allowed' : 'pointer',
           }}

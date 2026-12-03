@@ -111,7 +111,7 @@ export function ReviewForm({ orderId, shopId, listingId, listingTitle, shopName 
       {error && (
         <div className="rounded-xl p-3 text-sm font-semibold"
           style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171' }}>
-          ⚠️ {error}
+          {error}
         </div>
       )}
 
@@ -136,7 +136,7 @@ export function ReviewForm({ orderId, shopId, listingId, listingTitle, shopName 
             opacity: loading ? 0.7 : 1,
           }}
         >
-          {loading ? 'Запазване...' : '⭐ Публикувай ревю'}
+          {loading ? 'Запазване...' : 'Публикувай ревю'}
         </button>
       </div>
     </form>

@@ -80,7 +80,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
     <div className="max-w-7xl mx-auto px-4 py-8">
       {/* Header */}
       <div className="mb-8">
-        <h1 className="text-3xl font-black mb-2">🏪 Онлайн магазини</h1>
+        <h1 className="text-3xl font-black mb-2">Онлайн магазини</h1>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>
           {shops?.length ?? 0} магазина в платформата
         </p>
@@ -112,7 +112,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
               className="rounded-xl px-4 py-3 text-sm outline-none appearance-none"
               style={{ background: 'var(--bg2)', border: '1.5px solid var(--border)', color: 'var(--text)', minWidth: '140px' }}
             >
-              <option value="">📍 Всички градове</option>
+              <option value="">Всички градове</option>
               {cities.map(city => (
                 <option key={city} value={city!}>{city}</option>
               ))}
@@ -122,7 +122,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
           <button
             type="submit"
             className="px-5 py-3 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: '#fff', border: 'none' }}
+            style={{ background: 'var(--accent)', color: '#1f1300', border: 'none' }}
           >
             Търси
           </button>
@@ -149,7 +149,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
                 >
                   {shop.logo_url
                     ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill className="object-cover" />
-                    : <span>🏪</span>
+                    : null
                   }
                 </div>
 
@@ -159,7 +159,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
                   {shop.plan?.id !== 'free' && (
                     <span
                       className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0"
-                      style={{ background: 'rgba(249,115,22,0.15)', color: 'var(--accent)' }}
+                      style={{ background: 'rgba(240,138,36,0.15)', color: 'var(--accent)' }}
                     >
                       {shop.plan?.name}
                     </span>
@@ -206,7 +206,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
                     <span><strong style={{ color: 'var(--text)' }}>{shop.total_sales}</strong> продажби</span>
                   </div>
                   {shop.eik && (
-                    <span className="text-xs" style={{ color: 'var(--green)' }}>✅ Фактури</span>
+                    <span className="text-xs" style={{ color: 'var(--green)' }}>Фактури</span>
                   )}
                 </div>
               </div>
@@ -218,7 +218,6 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
           className="rounded-2xl border p-20 text-center"
           style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
         >
-          <p className="text-5xl mb-4">🔍</p>
           <p className="font-bold text-lg mb-1">Няма намерени магазини</p>
           <p className="text-sm" style={{ color: 'var(--muted)' }}>
             Опитай с различно търсене или{' '}

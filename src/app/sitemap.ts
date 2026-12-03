@@ -1,7 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { BULGARIAN_CITIES } from '@/lib/cities'
-import { BLOG_POSTS } from '@/lib/blog-posts'
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
 
@@ -38,9 +37,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/requests`, lastModified: new Date(), changeFrequency: 'hourly', priority: 0.7 },
   ]
 
-  const blogRoutes: MetadataRoute.Sitemap = BLOG_POSTS.map(p => ({
+  const { data: blogPosts } = await admin
+    .from('blog_posts')
+    .select('slug, updated_at')
+    .eq('is_published', true)
+    .lte('published_at', new Date().toISOString())
+
+  const blogRoutes: MetadataRoute.Sitemap = (blogPosts ?? []).map(p => ({
     url: `${BASE_URL}/blog/${p.slug}`,
-    lastModified: new Date(p.publishedAt),
+    lastModified: new Date(p.updated_at),
     changeFrequency: 'monthly',
     priority: 0.5,
   }))

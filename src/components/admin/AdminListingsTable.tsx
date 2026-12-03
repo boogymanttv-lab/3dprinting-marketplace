@@ -69,7 +69,7 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
                     <div className="font-semibold">{l.title}</div>
                     <div className="text-xs" style={{ color: 'var(--muted)' }}>{l.category_name ?? '—'}</div>
                     {l.moderation_status === 'flagged' && l.moderation_note && (
-                      <div className="text-xs mt-1" style={{ color: '#eab308' }}>⚠️ {l.moderation_note}</div>
+                      <div className="text-xs mt-1" style={{ color: '#eab308' }}>{l.moderation_note}</div>
                     )}
                   </td>
                   <td className="px-4 py-3" style={{ color: 'var(--muted)' }}>{l.shop_name}</td>
@@ -99,7 +99,7 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
                       {canEdit && (
                         <>
                           <Link href={`/admin/listings/${l.id}/edit`} title="Редактирай"
-                            className="p-1.5 rounded-lg" style={{ background: 'rgba(96,165,250,0.1)', color: '#60a5fa' }}>
+                            className="p-1.5 rounded-lg" style={{ background: 'rgba(255,255,255,0.08)', color: '#cfcfcf' }}>
                             <Pencil size={14} />
                           </Link>
                           <button onClick={() => handleDelete(l.id)} title="Изтрий"

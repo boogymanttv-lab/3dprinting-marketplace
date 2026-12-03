@@ -228,7 +228,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
 
           {/* Description */}
           <div className="rounded-2xl border p-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--muted)' }}>📄 ОПИСАНИЕ</h2>
+            <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--muted)' }}>ОПИСАНИЕ</h2>
             <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--muted)' }}>
               {l.description ?? 'Без описание.'}
             </p>
@@ -260,7 +260,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
             <h1 className="text-xl font-black mb-3 leading-snug">{l.title}</h1>
 
             <div className="flex items-baseline gap-2 mb-1">
-              <span className="text-3xl font-black" style={{ color: 'var(--accent)' }}>
+              <span className="text-3xl font-black" style={{ color: 'var(--text)' }}>
                 {formatPrice(l.price, l.currency)}
               </span>
               <span className="text-xs" style={{ color: 'var(--muted)' }}>вкл. ДДС</span>
@@ -274,8 +274,8 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
 
             {l.material && (
               <span className="inline-block text-xs font-bold px-2.5 py-1 rounded-lg mb-4"
-                style={{ background: 'rgba(99,102,241,0.12)', color: '#818cf8' }}>
-                🧵 {MATERIAL_LABELS[l.material]}
+                style={{ background: 'rgba(255,255,255,0.08)', color: '#cfcfcf' }}>
+                {MATERIAL_LABELS[l.material]}
               </span>
             )}
 
@@ -297,7 +297,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
                 style={{ background: l.shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
                 {l.shop.logo_url
                   ? <Image src={l.shop.logo_url} alt={`${l.shop.name} лого`} fill className="object-cover" />
-                  : <span>🏪</span>
+                  : null
                 }
               </div>
               <div>
@@ -311,7 +311,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
                     {l.shop.rating.toFixed(1)} · </>
                   )}
                   {l.shop.review_count} ревюта
-                  {l.shop.city && <> · 📍 {l.shop.city}</>}
+                  {l.shop.city && <> · {l.shop.city}</>}
                 </p>
               </div>
             </div>
@@ -320,7 +320,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               <Link href={`/messages?shop=${l.shop.id}&listing=${l.id}`}
                 className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-center"
                 style={{ background: 'transparent', border: '1.5px solid var(--accent)', color: 'var(--accent)' }}>
-                💬 Съобщение
+                Съобщение
               </Link>
               {l.shop.phone && <PhoneReveal phone={l.shop.phone} />}
             </div>
@@ -336,7 +336,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               className="flex items-center justify-center gap-1.5 text-xs mt-3 py-2 rounded-lg transition-colors hover:opacity-80"
               style={{ color: 'var(--muted)', border: '1px solid var(--border)' }}
             >
-              🚩 Докладвай обявата
+              Докладвай обявата
             </a>
           </div>
         </div>

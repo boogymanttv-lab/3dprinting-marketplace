@@ -12,9 +12,9 @@ const NEXT_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
 
 const NEXT_LABEL: Partial<Record<OrderStatus, string>> = {
   new:        '✓ Приеми',
-  accepted:   '⚙️ Обработи',
-  processing: '📦 Изпрати',
-  shipped:    '🎉 Завърши',
+  accepted:   'Обработи',
+  processing: 'Изпрати',
+  shipped:    'Завърши',
 }
 
 interface Props {
@@ -57,9 +57,9 @@ export function OrderActions({ orderId, status }: Props) {
               <button
                 type="submit"
                 className="flex-1 text-xs px-3 py-1.5 rounded-lg font-bold"
-                style={{ background: 'var(--accent)', color: '#fff', border: 'none', cursor: 'pointer' }}
+                style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', cursor: 'pointer' }}
               >
-                📦 Потвърди
+                Потвърди
               </button>
               <button
                 type="button"
@@ -75,7 +75,7 @@ export function OrderActions({ orderId, status }: Props) {
           <button
             onClick={() => setShowTracking(true)}
             className="text-xs px-4 py-2 rounded-lg font-bold"
-            style={{ background: 'var(--accent)', color: '#fff', border: 'none', cursor: 'pointer' }}
+            style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', cursor: 'pointer' }}
           >
             {nextLabel}
           </button>
@@ -87,7 +87,7 @@ export function OrderActions({ orderId, status }: Props) {
           <button
             type="submit"
             className="text-xs px-4 py-2 rounded-lg font-bold"
-            style={{ background: 'var(--accent)', color: '#fff', border: 'none', cursor: 'pointer' }}
+            style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', cursor: 'pointer' }}
           >
             {nextLabel}
           </button>

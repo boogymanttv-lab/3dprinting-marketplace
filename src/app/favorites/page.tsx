@@ -32,7 +32,7 @@ export default async function FavoritesPage() {
           <ArrowLeft size={18} />
         </Link>
         <div>
-          <h1 className="text-2xl font-black">❤️ Любими обяви</h1>
+          <h1 className="text-2xl font-black">Любими обяви</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>
             {listings?.length ?? 0} запазени обяви
           </p>
@@ -42,14 +42,13 @@ export default async function FavoritesPage() {
       {!listings || listings.length === 0 ? (
         <div className="rounded-2xl border p-16 text-center"
           style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <p className="text-5xl mb-4">🤍</p>
           <p className="font-bold text-lg mb-1">Нямаш любими обяви</p>
           <p className="text-sm mb-6" style={{ color: 'var(--muted)' }}>
             Натисни сърцето на обява за да я запазиш тук
           </p>
           <Link href="/"
             className="inline-flex px-6 py-3 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: '#fff', textDecoration: 'none' }}>
+            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
             Разгледай обяви
           </Link>
         </div>

@@ -59,7 +59,7 @@ export default async function OrdersPage({ searchParams }: Props) {
           <ArrowLeft size={18} />
         </Link>
         <div>
-          <h1 className="text-2xl font-black">🛒 Получени поръчки</h1>
+          <h1 className="text-2xl font-black">Получени поръчки</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>{shop.name}</p>
         </div>
       </div>
@@ -118,7 +118,7 @@ export default async function OrdersPage({ searchParams }: Props) {
                 style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
                 <div className="flex items-start gap-4">
                   <div className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl flex-shrink-0"
-                    style={{ background: 'var(--bg3)' }}>📦</div>
+                    style={{ background: 'var(--bg3)' }}></div>
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -140,18 +140,18 @@ export default async function OrdersPage({ searchParams }: Props) {
                     )}
 
                     <div className="text-xs space-y-0.5" style={{ color: 'var(--muted)' }}>
-                      <p>👤 {order.buyer?.full_name ?? 'Клиент'} · {order.buyer?.email}</p>
+                      <p>{order.buyer?.full_name ?? 'Клиент'} · {order.buyer?.email}</p>
                       {order.buyer_phone && (
-                        <p className="font-semibold" style={{ color: 'var(--text)' }}>📞 {order.buyer_phone}</p>
+                        <p className="font-semibold" style={{ color: 'var(--text)' }}>{order.buyer_phone}</p>
                       )}
-                      <p>🛒 {order.quantity} бр. общо · {formatDate(order.created_at)}</p>
+                      <p>{order.quantity} бр. общо · {formatDate(order.created_at)}</p>
                       {shipping?.courier && (
-                        <p>🚚 {shipping.courier === 'econt' ? 'Еконт' : shipping.courier === 'speedy' ? 'Speedy' : 'Pigeon'} · {shipping.delivery_type === 'office' ? 'До офис' : 'До адрес'} · {shipping.address}</p>
+                        <p>{shipping.courier === 'econt' ? 'Еконт' : shipping.courier === 'speedy' ? 'Speedy' : 'Pigeon'} · {shipping.delivery_type === 'office' ? 'До офис' : 'До адрес'} · {shipping.address}</p>
                       )}
-                      {shipping?.delivery_type === 'in_person' && <p>🤝 Лично предаване</p>}
+                      {shipping?.delivery_type === 'in_person' && <p>Лично предаване</p>}
                       {order.tracking_number && (
-                        <p className="font-semibold" style={{ color: '#60a5fa' }}>
-                          📬 Товарителница: {order.tracking_number}
+                        <p className="font-semibold" style={{ color: '#cfcfcf' }}>
+                          Товарителница: {order.tracking_number}
                         </p>
                       )}
                     </div>
@@ -174,7 +174,6 @@ export default async function OrdersPage({ searchParams }: Props) {
       ) : (
         <div className="rounded-2xl border p-16 text-center"
           style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <p className="text-5xl mb-4">📭</p>
           <p className="font-bold text-lg mb-1">Няма поръчки</p>
           <p className="text-sm" style={{ color: 'var(--muted)' }}>
             {filterStatus && filterStatus !== 'all' ? 'Няма поръчки с този статус' : 'Все още нямаш поръчки'}

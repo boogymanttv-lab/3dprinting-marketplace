@@ -192,7 +192,7 @@ export default function NewListingPage() {
         {/* Images */}
         <div className="rounded-2xl border p-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
           <h2 className="font-bold mb-4 flex items-center gap-2">
-            📸 Снимки
+            Снимки
             <span className="text-xs font-normal" style={{ color: 'var(--muted)' }}>до 6</span>
           </h2>
 
@@ -208,7 +208,7 @@ export default function NewListingPage() {
                 </button>
                 {i === 0 && (
                   <span className="absolute bottom-1 left-1 text-xs px-1.5 py-0.5 rounded font-bold"
-                    style={{ background: 'var(--accent)', color: '#fff' }}>Главна</span>
+                    style={{ background: 'var(--accent)', color: '#1f1300' }}>Главна</span>
                 )}
               </div>
             ))}
@@ -238,7 +238,7 @@ export default function NewListingPage() {
 
         {/* Basic Info */}
         <div className="rounded-2xl border p-5 space-y-4" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <h2 className="font-bold">📝 Основна информация</h2>
+          <h2 className="font-bold">Основна информация</h2>
 
           <div>
             <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Заглавие *</label>
@@ -284,15 +284,15 @@ export default function NewListingPage() {
             <label className="text-sm block mb-2" style={{ color: 'var(--muted)' }}>Състояние</label>
             <div className="flex gap-2">
               {([
-                { key: 'new', label: '✨ Ново' },
-                { key: 'used', label: '🔄 Употребявано' },
-                { key: 'refurbished', label: '🔧 Обновено' },
+                { key: 'new', label: 'Ново' },
+                { key: 'used', label: 'Употребявано' },
+                { key: 'refurbished', label: 'Обновено' },
               ] as const).map(opt => (
                 <button key={opt.key} type="button"
                   onClick={() => setForm(f => ({ ...f, condition: opt.key }))}
                   className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
                   style={{
-                    background: form.condition === opt.key ? 'rgba(249,115,22,0.1)' : 'var(--bg2)',
+                    background: form.condition === opt.key ? 'rgba(240,138,36,0.1)' : 'var(--bg2)',
                     border: `1.5px solid ${form.condition === opt.key ? 'var(--accent)' : 'var(--border)'}`,
                     color: form.condition === opt.key ? 'var(--accent)' : 'var(--muted)',
                   }}>
@@ -316,7 +316,7 @@ export default function NewListingPage() {
 
         {/* Category */}
         <div className="rounded-2xl border p-5 space-y-4" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <h2 className="font-bold">📦 Категория</h2>
+          <h2 className="font-bold">Категория</h2>
 
           <div>
             <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Основна категория</label>
@@ -324,7 +324,7 @@ export default function NewListingPage() {
               value={selectedParent} onChange={e => setSelectedParent(e.target.value)}>
               <option value="">— Избери категория —</option>
               {parentCats.map(c => (
-                <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
+                <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
           </div>
@@ -345,7 +345,7 @@ export default function NewListingPage() {
 
         {/* Extra */}
         <div className="rounded-2xl border p-5 space-y-4" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <h2 className="font-bold">📍 Допълнително</h2>
+          <h2 className="font-bold">Допълнително</h2>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -378,11 +378,11 @@ export default function NewListingPage() {
         <button type="submit" disabled={loading || uploading}
           className="w-full py-4 rounded-xl font-bold text-base transition-opacity"
           style={{
-            background: 'linear-gradient(135deg, var(--accent), #f59e0b)',
-            color: '#fff', border: 'none',
+            background: 'linear-gradient(135deg, var(--accent), #e8590c)',
+            color: '#1f1300', border: 'none',
             opacity: loading || uploading ? 0.7 : 1,
           }}>
-          {uploading ? '📤 Качване на снимки...' : loading ? '⏳ Публикуване...' : '🚀 Публикувай обявата'}
+          {uploading ? 'Качване на снимки...' : loading ? 'Публикуване...' : 'Публикувай обявата'}
         </button>
       </form>
     </div>

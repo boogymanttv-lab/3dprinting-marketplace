@@ -67,7 +67,7 @@ export function ServicesAdmin({ services, orders }: { services: AdminServiceRow[
 
       {/* Опашка с реклами */}
       <section>
-        <h3 className="font-bold mb-3">📣 Реклами за изпълнение ({pending.length})</h3>
+        <h3 className="font-bold mb-3">Реклами за изпълнение ({pending.length})</h3>
         {pending.length === 0 ? (
           <p className="text-sm" style={{ color: 'var(--muted)' }}>Няма чакащи реклами.</p>
         ) : (
@@ -92,7 +92,7 @@ export function ServicesAdmin({ services, orders }: { services: AdminServiceRow[
                 <div className="flex gap-2 mt-3 flex-wrap">
                   {o.status === 'pending' && (
                     <button onClick={() => setStatus(o.id, 'in_progress')} disabled={busy}
-                      className="text-xs font-bold px-3 py-2 rounded-lg" style={{ background: 'var(--accent)', color: '#fff', border: 'none' }}>
+                      className="text-xs font-bold px-3 py-2 rounded-lg" style={{ background: 'var(--accent)', color: '#1f1300', border: 'none' }}>
                       Започни
                     </button>
                   )}
@@ -113,7 +113,7 @@ export function ServicesAdmin({ services, orders }: { services: AdminServiceRow[
 
       {/* Подарък */}
       <section>
-        <h3 className="font-bold mb-3">🎁 Подари кредити</h3>
+        <h3 className="font-bold mb-3">Подари кредити</h3>
         <form onSubmit={giveCredits} className="flex gap-2 flex-wrap items-end">
           <input type="email" required placeholder="имейл на потребителя" value={grant.email}
             onChange={e => setGrant(g => ({ ...g, email: e.target.value }))}
@@ -125,13 +125,13 @@ export function ServicesAdmin({ services, orders }: { services: AdminServiceRow[
             onChange={e => setGrant(g => ({ ...g, note: e.target.value }))}
             className="text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
           <button type="submit" disabled={busy} className="text-sm font-bold px-4 py-2 rounded-xl"
-            style={{ background: 'var(--accent)', color: '#fff', border: 'none' }}>Добави</button>
+            style={{ background: 'var(--accent)', color: '#1f1300', border: 'none' }}>Добави</button>
         </form>
       </section>
 
       {/* Каталог */}
       <section>
-        <h3 className="font-bold mb-3">🏷️ Цени на услугите</h3>
+        <h3 className="font-bold mb-3">Цени на услугите</h3>
         <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
           <table className="w-full text-sm">
             <tbody>

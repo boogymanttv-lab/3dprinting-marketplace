@@ -138,7 +138,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
         >
           {shop.banner_url
             ? <Image src={shop.banner_url} alt={`${shop.name} банер`} fill className="object-cover" />
-            : <span>🏪</span>
+            : null
           }
         </div>
 
@@ -154,7 +154,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
             >
               {shop.logo_url
                 ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill className="object-cover" />
-                : <span>🏪</span>
+                : null
               }
             </div>
 
@@ -164,7 +164,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
                 {shop.plan?.id !== 'free' && (
                   <span
                     className="text-xs font-bold px-2.5 py-1 rounded-full"
-                    style={{ background: 'rgba(249,115,22,0.15)', color: 'var(--accent)' }}
+                    style={{ background: 'rgba(240,138,36,0.15)', color: 'var(--accent)' }}
                   >
                     {shop.plan?.name}
                   </span>
@@ -226,7 +226,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
               className="mt-4 inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg"
               style={{ background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.2)', color: '#22c55e' }}
             >
-              ✅ Издава фактури · {shop.company_name ?? shop.name}
+              Издава фактури · {shop.company_name ?? shop.name}
             </div>
           )}
         </div>
@@ -253,7 +253,6 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
               className="rounded-2xl border p-12 text-center"
               style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
             >
-              <p className="text-4xl mb-3">📭</p>
               <p className="font-semibold">Няма активни обяви</p>
             </div>
           )}
@@ -320,7 +319,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
             className="flex items-center justify-center gap-1.5 text-xs mt-4 py-2.5 rounded-xl transition-colors hover:opacity-80"
             style={{ color: 'var(--muted)', border: '1px solid var(--border)' }}
           >
-            🚩 Докладвай магазина
+            Докладвай магазина
           </a>
         </div>
       </div>

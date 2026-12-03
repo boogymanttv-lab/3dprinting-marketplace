@@ -113,14 +113,14 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
       {/* Hero */}
       <section
         className="border-b py-12 px-4"
-        style={{ background: 'linear-gradient(180deg, rgba(249,115,22,0.06) 0%, transparent 100%)', borderColor: 'var(--border)' }}
+        style={{ background: 'linear-gradient(180deg, rgba(240,138,36,0.06) 0%, transparent 100%)', borderColor: 'var(--border)' }}
       >
         <div className="max-w-3xl mx-auto text-center">
           <p className="text-xs mb-2" style={{ color: 'var(--muted)' }}>
             <Link href="/" className="hover:underline">Начало</Link> / {city.name}
           </p>
           <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-3">
-            📍 3D печат в {city.name}
+            3D печат в {city.name}
           </h1>
           <p className="text-sm md:text-base leading-relaxed" style={{ color: 'var(--muted)' }}>
             Намери 3D принтери, филамент, готови 3D принтирани продукти и услуги по поръчка от продавачи в {city.name}.
@@ -134,7 +134,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
         {/* Shops */}
         {shops && shops.length > 0 && (
           <section>
-            <h2 className="text-lg font-bold mb-4">🏪 Магазини в {city.name}</h2>
+            <h2 className="text-lg font-bold mb-4">Магазини в {city.name}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {shops.map(shop => (
                 <Link key={shop.id} href={`/stores/${shop.slug}`}>
@@ -146,7 +146,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
                       style={{ background: shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
                       {shop.logo_url
                         ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill className="object-cover" />
-                        : <span>🏪</span>
+                        : null
                       }
                     </div>
                     <h3 className="text-base font-bold mb-1">{shop.name}</h3>
@@ -162,7 +162,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
                         <div className="text-lg font-black" style={{ color: 'var(--accent)' }}>
                           {shop.rating > 0 ? shop.rating.toFixed(1) : '—'}
                         </div>
-                        <div className="text-xs" style={{ color: 'var(--muted)' }}>Рейтинг ⭐</div>
+                        <div className="text-xs" style={{ color: 'var(--muted)' }}>Рейтинг </div>
                       </div>
                     </div>
                   </div>
@@ -175,7 +175,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
         {/* Listings */}
         {listings && listings.length > 0 && (
           <section>
-            <h2 className="text-lg font-bold mb-4">📋 Обяви в {city.name}</h2>
+            <h2 className="text-lg font-bold mb-4">Обяви в {city.name}</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               {listings.map(l => (
                 <ListingCard key={l.id} listing={l as Listing} />

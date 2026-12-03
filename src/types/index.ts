@@ -191,7 +191,7 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
 }
 
 export const REQUEST_STATUS_COLORS: Record<RequestStatus, { bg: string; text: string }> = {
-  open:      { bg: 'rgba(99,102,241,0.15)', text: '#818cf8' },
+  open:      { bg: 'rgba(99,102,241,0.15)', text: '#cfcfcf' },
   assigned:  { bg: 'rgba(34,197,94,0.15)',  text: '#22c55e' },
   expired:   { bg: 'rgba(148,163,184,0.15)', text: '#94a3b8' },
   cancelled: { bg: 'rgba(239,68,68,0.15)',  text: '#f87171' },
@@ -310,18 +310,18 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 }
 
 export const ORDER_STATUS_COLORS: Record<OrderStatus, { bg: string; text: string }> = {
-  new:        { bg: 'rgba(99,102,241,0.15)',  text: '#818cf8' },
-  accepted:   { bg: 'rgba(249,115,22,0.15)',  text: '#f97316' },
+  new:        { bg: 'rgba(99,102,241,0.15)',  text: '#cfcfcf' },
+  accepted:   { bg: 'rgba(240,138,36,0.15)',  text: '#f08a24' },
   processing: { bg: 'rgba(234,179,8,0.15)',   text: '#eab308' },
-  shipped:    { bg: 'rgba(59,130,246,0.15)',   text: '#60a5fa' },
+  shipped:    { bg: 'rgba(59,130,246,0.15)',   text: '#cfcfcf' },
   completed:  { bg: 'rgba(34,197,94,0.15)',    text: '#22c55e' },
   cancelled:  { bg: 'rgba(239,68,68,0.15)',    text: '#f87171' },
 }
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  card: '💳 С карта',
-  cod: '💵 Наложен платеж',
-  in_person: '🤝 Лично предаване',
+  card: 'С карта',
+  cod: 'Наложен платеж',
+  in_person: 'Лично предаване',
 }
 
 export const CONDITION_LABELS: Record<ListingCondition, string> = {

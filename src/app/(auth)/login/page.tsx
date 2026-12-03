@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Turnstile } from '@/components/Turnstile'
+import { LogoMark } from '@/components/LogoMark'
 
 export default function LoginPage() {
   return (
@@ -76,10 +77,7 @@ function LoginForm() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-4"
-            style={{ background: 'linear-gradient(135deg, #f97316, #f59e0b)' }}>
-            🖨️
-          </div>
+          <div className="mx-auto mb-4 w-14 h-14"><LogoMark size={56} /></div>
           <h1 className="text-2xl font-black">Вход в 3DPrintingBG</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>
             Влез в акаунта си
@@ -139,7 +137,7 @@ function LoginForm() {
             disabled={loading || (captchaRequired && !captchaToken)}
             className="w-full py-3 rounded-lg text-sm font-bold transition-opacity"
             style={{
-              background: 'var(--accent)', color: '#fff',
+              background: 'var(--accent)', color: '#1f1300',
               opacity: (loading || (captchaRequired && !captchaToken)) ? 0.7 : 1,
             }}
           >

@@ -53,7 +53,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl md:text-3xl font-black mb-1.5">📝 Заяви поръчка</h1>
+          <h1 className="text-2xl md:text-3xl font-black mb-1.5">Заяви поръчка</h1>
           <p className="text-sm max-w-lg" style={{ color: 'var(--muted)' }}>
             Не намираш готово? Кажи какво търсиш и продавачите ще ти предложат оферти.
           </p>
@@ -61,7 +61,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         <Link
           href={user ? '/requests/new' : '/login?redirectTo=/requests/new'}
           className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold flex-shrink-0"
-          style={{ background: 'linear-gradient(135deg, var(--accent), #f59e0b)', color: '#fff', textDecoration: 'none' }}
+          style={{ background: 'linear-gradient(135deg, var(--accent), #e8590c)', color: '#1f1300', textDecoration: 'none' }}
         >
           <Plus size={16} /> Публикувай заявка
         </Link>
@@ -117,7 +117,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
                 textDecoration: 'none',
               }}
             >
-              {c.icon} {c.name}
+              {c.name}
             </Link>
           ))}
         </div>
@@ -148,15 +148,15 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
                   {r.description}
                 </p>
                 <div className="flex flex-wrap items-center gap-3 text-xs" style={{ color: 'var(--muted)' }}>
-                  {r.category && <span>📦 {r.category.name}</span>}
+                  {r.category && <span>{r.category.name}</span>}
                   {(r.budget_min || r.budget_max) && (
                     <span>
-                      💰 {r.budget_min && r.budget_max
+                      {r.budget_min && r.budget_max
                         ? `${formatPrice(r.budget_min, r.currency)} – ${formatPrice(r.budget_max, r.currency)}`
                         : formatPrice(r.budget_min ?? r.budget_max, r.currency)}
                     </span>
                   )}
-                  {r.quantity && <span>🔢 {r.quantity} бр.</span>}
+                  {r.quantity && <span>{r.quantity} бр.</span>}
                   {r.city && <span className="flex items-center gap-1"><MapPin size={12} /> {r.city}</span>}
                   {r.deadline && <span className="flex items-center gap-1"><Clock size={12} /> до {formatDate(r.deadline)}</span>}
                   <span className="ml-auto font-semibold" style={{ color: r.offer_count > 0 ? 'var(--accent)' : 'var(--muted)' }}>
@@ -170,7 +170,6 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         </div>
       ) : (
         <div className="rounded-2xl border p-16 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <p className="text-5xl mb-4">📭</p>
           <p className="font-bold text-lg mb-1">
             {tab === 'mine' ? 'Нямаш публикувани заявки' : 'Няма отворени заявки в момента'}
           </p>
@@ -180,7 +179,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
           <Link
             href={user ? '/requests/new' : '/login?redirectTo=/requests/new'}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: '#fff', textDecoration: 'none' }}
+            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}
           >
             <Plus size={16} /> Публикувай заявка
           </Link>

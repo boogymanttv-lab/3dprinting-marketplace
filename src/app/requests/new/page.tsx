@@ -124,14 +124,14 @@ export default function NewRequestPage() {
           <ArrowLeft size={18} />
         </Link>
         <div>
-          <h1 className="text-2xl font-black">📝 Публикувай заявка</h1>
+          <h1 className="text-2xl font-black">Публикувай заявка</h1>
           <p className="text-sm" style={{ color: 'var(--muted)' }}>Кажи какво търсиш — продавачите ще ти предложат оферти</p>
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="rounded-2xl border p-5 space-y-4" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <h2 className="font-bold">📝 Какво търсиш</h2>
+          <h2 className="font-bold">Какво търсиш</h2>
 
           <div>
             <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Заглавие *</label>
@@ -176,7 +176,7 @@ export default function NewRequestPage() {
         </div>
 
         <div className="rounded-2xl border p-5 space-y-4" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <h2 className="font-bold">📦 Категория и бюджет</h2>
+          <h2 className="font-bold">Категория и бюджет</h2>
 
           <div>
             <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Категория</label>
@@ -184,7 +184,7 @@ export default function NewRequestPage() {
               value={form.category_id} onChange={update('category_id')}>
               <option value="">— Избери категория —</option>
               {parentCats.map(c => (
-                <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
+                <option key={c.id} value={c.id}>{c.name}</option>
               ))}
               {categories.filter(c => c.parent_id).length > 0 && (
                 <optgroup label="Подкатегории">
@@ -230,7 +230,7 @@ export default function NewRequestPage() {
         </div>
 
         <div className="rounded-2xl border p-5 space-y-4" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <h2 className="font-bold">📍 Допълнително</h2>
+          <h2 className="font-bold">Допълнително</h2>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -262,11 +262,11 @@ export default function NewRequestPage() {
         <button type="submit" disabled={loading}
           className="w-full py-4 rounded-xl font-bold text-base transition-opacity"
           style={{
-            background: 'linear-gradient(135deg, var(--accent), #f59e0b)',
-            color: '#fff', border: 'none',
+            background: 'linear-gradient(135deg, var(--accent), #e8590c)',
+            color: '#1f1300', border: 'none',
             opacity: loading ? 0.7 : 1,
           }}>
-          {loading ? '⏳ Публикуване...' : '🚀 Публикувай заявката'}
+          {loading ? 'Публикуване...' : 'Публикувай заявката'}
         </button>
       </form>
     </div>

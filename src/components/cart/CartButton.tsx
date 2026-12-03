@@ -30,7 +30,7 @@ export function CartButton() {
       {count > 0 && (
         <span
           className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-[10px] font-bold"
-          style={{ background: 'var(--accent)', color: '#fff' }}
+          style={{ background: 'var(--accent)', color: '#1f1300' }}
         >
           {count > 99 ? '99+' : count}
         </span>

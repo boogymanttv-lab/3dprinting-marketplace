@@ -44,7 +44,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
             <span>/</span>
             <span>Мои обяви</span>
           </div>
-          <h1 className="text-2xl font-black">📋 Мои обяви</h1>
+          <h1 className="text-2xl font-black">Мои обяви</h1>
           {maxListings && (
             <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>
               {activeCount} / {maxListings} активни обяви
@@ -54,7 +54,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
         <Link
           href="/dashboard/listings/new"
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold"
-          style={{ background: 'var(--accent)', color: '#fff', textDecoration: 'none' }}
+          style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}
         >
           <Plus size={15} /> Нова обява
         </Link>
@@ -70,7 +70,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
               : `Част от обявите ти са скрити от сайта, защото планът ти позволява ${maxListings} активни. Не са изтрити — надгради плана, за да ги покажеш.`}
           </span>
           <Link href="/plans" className="text-xs font-bold px-3 py-1.5 rounded-lg flex-shrink-0"
-            style={{ background: 'var(--accent)', color: '#fff', textDecoration: 'none' }}>
+            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
             Надгради плана →
           </Link>
         </div>
@@ -96,7 +96,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
           </div>
           {activeCount >= maxListings && (
             <Link href="/plans" className="text-xs font-bold px-3 py-1.5 rounded-lg flex-shrink-0"
-              style={{ background: 'rgba(249,115,22,0.15)', color: 'var(--accent)', textDecoration: 'none' }}>
+              style={{ background: 'rgba(240,138,36,0.15)', color: 'var(--accent)', textDecoration: 'none' }}>
               Надгради →
             </Link>
           )}
@@ -115,9 +115,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
                 style={{ background: 'var(--bg3)' }}>
                 {listing.images?.[0] ? (
                   <Image src={listing.images[0]} alt={listing.title} width={64} height={64} className="object-cover w-full h-full" />
-                ) : (
-                  <span className="text-2xl">📦</span>
-                )}
+                ) : null}
               </div>
 
               {/* Info */}
@@ -127,7 +125,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
                   {listing.moderation_status === 'flagged' ? (
                     <span className="text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0"
                       style={{ background: 'rgba(234,179,8,0.15)', color: '#eab308' }}>
-                      ⚠️ За редакция
+                      За редакция
                     </span>
                   ) : (
                     <span className="text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0"
@@ -175,12 +173,11 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
       ) : (
         <div className="rounded-2xl border p-16 text-center"
           style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <p className="text-5xl mb-4">📭</p>
           <p className="font-bold text-lg mb-1">Нямаш обяви още</p>
           <p className="text-sm mb-6" style={{ color: 'var(--muted)' }}>Добави първата си обява и започни да продаваш</p>
           <Link href="/dashboard/listings/new"
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: '#fff', textDecoration: 'none' }}>
+            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
             <Plus size={15} /> Добави обява
           </Link>
         </div>

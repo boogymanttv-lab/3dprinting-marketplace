@@ -36,7 +36,7 @@ export default async function PlansPage({
           className="max-w-2xl mx-auto mb-8 rounded-xl px-5 py-3.5 text-sm text-center font-semibold"
           style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}
         >
-          ❌ Плащането беше отказано. Избери план по-долу, за да опиташ отново.
+          Плащането беше отказано. Избери план по-долу, за да опиташ отново.
         </div>
       )}
 
@@ -88,7 +88,7 @@ export default async function PlansPage({
       />
 
       <p className="text-xs text-center mt-8" style={{ color: 'var(--muted)' }}>
-        💳 Плащането се обработва сигурно през Stripe. Можеш да смениш или отмениш плана си по всяко време.
+        Плащането се обработва сигурно през Stripe. Можеш да смениш или отмениш плана си по всяко време.
       </p>
     </div>
   )

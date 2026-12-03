@@ -13,13 +13,12 @@ export function SafetyBanner() {
     <div
       className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm"
       style={{
-        background: 'rgba(249,115,22,0.08)',
-        borderBottom: '1px solid rgba(249,115,22,0.2)',
+        background: 'rgba(240,138,36,0.08)',
+        borderBottom: '1px solid rgba(240,138,36,0.2)',
         color: 'var(--text)',
       }}
     >
       <p className="flex items-center gap-2 min-w-0">
-        <span className="flex-shrink-0">🛡️</span>
         <span className="truncate sm:whitespace-normal">
           Никога не споделяй данните на банковата си карта при продажба на артикул.
         </span>

@@ -150,7 +150,7 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
               )}
               <button onClick={applyBulk} disabled={bulkLoading}
                 className="text-sm font-bold px-4 py-2 rounded-xl"
-                style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: bulkLoading ? 0.6 : 1 }}>
+                style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: bulkLoading ? 0.6 : 1 }}>
                 {bulkLoading ? 'Прилагане...' : `Приложи на ${selected.size}`}
               </button>
             </div>
@@ -182,7 +182,7 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
           </thead>
           <tbody>
             {shops.map(shop => (
-              <tr key={shop.id} style={{ borderBottom: '1px solid var(--border)', background: selected.has(shop.id) ? 'rgba(249,115,22,0.05)' : undefined }}>
+              <tr key={shop.id} style={{ borderBottom: '1px solid var(--border)', background: selected.has(shop.id) ? 'rgba(240,138,36,0.05)' : undefined }}>
                 {isSuperAdmin && (
                   <td className="px-4 py-3">
                     <input type="checkbox" checked={selected.has(shop.id)} onChange={() => toggleOne(shop.id)}
@@ -223,7 +223,7 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                       <div className="flex gap-1.5">
                         <button onClick={() => savePlan(shop.id)} disabled={loadingId === shop.id}
                           className="text-xs font-bold px-3 py-1.5 rounded-lg"
-                          style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: loadingId === shop.id ? 0.6 : 1 }}>
+                          style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loadingId === shop.id ? 0.6 : 1 }}>
                           Запази
                         </button>
                         <button onClick={() => setEditingId(null)}
@@ -239,9 +239,9 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                         <span className="font-semibold">{plans.find(p => p.id === shop.plan_id)?.name ?? shop.plan_id}</span>
                         {!shop.stripe_subscription_id && shop.plan_id !== 'free' && (
                           <span className="text-xs px-1.5 py-0.5 rounded-full flex-shrink-0"
-                            style={{ background: 'rgba(99,102,241,0.12)', color: '#818cf8' }}
+                            style={{ background: 'rgba(255,255,255,0.08)', color: '#cfcfcf' }}
                             title="Планът е зададен ръчно от админ, без Stripe плащане">
-                            🎁 ръчно
+                            ръчно
                           </span>
                         )}
                         {isSuperAdmin && (

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { LogoMark } from '@/components/LogoMark'
 
 const MAX_ATTEMPTS = 20 // ~30s of polling — webhook usually lands within a second or two
 
@@ -49,10 +50,7 @@ function SuccessContent() {
   if (status === 'waiting') {
     return (
       <div className="max-w-lg mx-auto px-4 py-24 text-center">
-        <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-6 animate-pulse"
-          style={{ background: 'linear-gradient(135deg, #f97316, #f59e0b)' }}>
-          ✅
-        </div>
+        <div className="mx-auto mb-6 animate-pulse w-14 h-14"><LogoMark size={56} /></div>
         <h2 className="text-2xl font-black mb-2">Плащането мина успешно!</h2>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>
           Довършваме настройката на магазина ти — това отнема само няколко секунди...
@@ -64,7 +62,6 @@ function SuccessContent() {
   if (status === 'timeout') {
     return (
       <div className="max-w-lg mx-auto px-4 py-24 text-center">
-        <div className="text-4xl mb-4">⏳</div>
         <h2 className="text-2xl font-black mb-3">Почти готово</h2>
         <p className="text-sm mb-8" style={{ color: 'var(--muted)' }}>
           Плащането е потвърдено, но активирането отнема малко по-дълго от обичайното.
@@ -72,7 +69,7 @@ function SuccessContent() {
         </p>
         <Link href="/dashboard"
           className="inline-flex px-8 py-3.5 rounded-xl text-sm font-bold"
-          style={{ background: 'var(--accent)', color: '#fff', textDecoration: 'none' }}>
+          style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
           Към Dashboard
         </Link>
       </div>
@@ -84,7 +81,6 @@ function SuccessContent() {
       <div className="relative inline-flex items-center justify-center mb-6">
         <div className="w-28 h-28 rounded-full flex items-center justify-center"
           style={{ background: 'rgba(34,197,94,0.12)', border: '3px solid rgba(34,197,94,0.4)' }}>
-          <span className="text-5xl">✅</span>
         </div>
       </div>
 
@@ -96,13 +92,13 @@ function SuccessContent() {
       <div className="flex flex-col sm:flex-row gap-3 justify-center">
         <Link href="/dashboard/listings/new"
           className="px-8 py-3.5 rounded-xl text-sm font-bold text-center"
-          style={{ background: 'var(--accent)', color: '#fff', textDecoration: 'none' }}>
-          ➕ Добави първа обява
+          style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
+          Добави първа обява
         </Link>
         <Link href="/dashboard"
           className="px-8 py-3.5 rounded-xl text-sm font-bold text-center"
           style={{ border: '1.5px solid var(--border)', color: 'var(--text)', textDecoration: 'none' }}>
-          🏪 Към магазина
+          Към магазина
         </Link>
       </div>
       {shopSlug && (

@@ -153,7 +153,7 @@ function MessagesContent() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-6 h-[calc(100vh-80px)] flex flex-col">
-      <h1 className="text-xl font-black mb-4">💬 Съобщения</h1>
+      <h1 className="text-xl font-black mb-4">Съобщения</h1>
 
       <div className="flex-1 flex gap-4 overflow-hidden rounded-2xl border"
         style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
@@ -169,7 +169,6 @@ function MessagesContent() {
 
           {conversations.length === 0 && (
             <div className="p-8 text-center" style={{ color: 'var(--muted)' }}>
-              <p className="text-3xl mb-2">💬</p>
               <p className="text-sm">Нямаш съобщения</p>
             </div>
           )}
@@ -186,21 +185,21 @@ function MessagesContent() {
                 className="flex items-start gap-3 p-4 text-left border-b transition-colors w-full"
                 style={{
                   borderColor: 'var(--border)',
-                  background: isActive ? 'rgba(249,115,22,0.05)' : 'transparent',
+                  background: isActive ? 'rgba(240,138,36,0.05)' : 'transparent',
                   borderLeftColor: isActive ? 'var(--accent)' : 'transparent',
                   borderLeftWidth: '3px',
                 }}
               >
                 <div className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center text-base"
                   style={{ background: 'var(--bg3)' }}>
-                  {isSeller(conv) ? '👤' : '🏪'}
+                  {isSeller(conv) ? '' : ''}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-semibold truncate">{otherName ?? 'Неизвестен'}</p>
                     {unread > 0 && (
                       <span className="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center flex-shrink-0"
-                        style={{ background: 'var(--accent)', color: '#fff' }}>
+                        style={{ background: 'var(--accent)', color: '#1f1300' }}>
                         {unread}
                       </span>
                     )}
@@ -236,8 +235,8 @@ function MessagesContent() {
                 <ArrowLeft size={16} />
               </button>
               <div className="w-9 h-9 rounded-xl flex items-center justify-center"
-                style={{ background: 'linear-gradient(135deg, var(--accent), #f59e0b)' }}>
-                {isSeller(activeConv) ? '👤' : '🏪'}
+                style={{ background: 'linear-gradient(135deg, var(--accent), #e8590c)' }}>
+                {isSeller(activeConv) ? '' : ''}
               </div>
               <div className="min-w-0">
                 <p className="font-bold text-sm truncate">
@@ -327,7 +326,6 @@ function MessagesContent() {
           <div className="flex-1 hidden md:flex items-center justify-center"
             style={{ color: 'var(--muted)' }}>
             <div className="text-center">
-              <p className="text-5xl mb-3">💬</p>
               <p className="font-semibold">Избери разговор</p>
               <p className="text-sm mt-1">или изпрати съобщение от обява</p>
             </div>

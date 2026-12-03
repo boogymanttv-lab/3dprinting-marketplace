@@ -30,7 +30,7 @@ function CategoryBarInner({ categories, subCategories, activeCategory, activeSub
           className="chip"
           data-active={!activeCategory ? 'true' : 'false'}
         >
-          <span>📦</span> Всички
+          Всички
         </Link>
         {categories.map(cat => (
           <Link
@@ -39,7 +39,6 @@ function CategoryBarInner({ categories, subCategories, activeCategory, activeSub
             className="chip"
             data-active={activeCategory === cat.slug ? 'true' : 'false'}
           >
-            {cat.icon && <span>{cat.icon}</span>}
             {cat.name}
           </Link>
         ))}
@@ -72,28 +71,22 @@ function CategoryBarInner({ categories, subCategories, activeCategory, activeSub
           display: inline-flex; align-items: center; gap: 6px;
           padding: 7px 15px; border-radius: 100px;
           font-size: 13px; font-weight: 500;
-          background: var(--bg2); border: 1px solid var(--border);
-          color: var(--muted); text-decoration: none;
+          background: transparent; border: 1px solid rgba(255,255,255,0.2);
+          color: var(--text); text-decoration: none;
           transition: all 0.15s;
         }
-        .chip:hover, .chip[data-active="true"] {
-          background: rgba(249,115,22,0.12);
-          border-color: var(--accent);
-          color: var(--accent);
-        }
+        .chip:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.4); }
+        .chip[data-active="true"] { background: var(--accent); border-color: var(--accent); color: #1f1300; font-weight: 700; }
         .subchip {
           display: inline-flex; align-items: center;
           padding: 4px 12px; border-radius: 6px;
           font-size: 12px; font-weight: 500;
-          background: var(--bg2); border: 1px solid var(--border);
-          color: var(--muted); text-decoration: none;
+          background: transparent; border: 1px solid rgba(255,255,255,0.2);
+          color: var(--text); text-decoration: none;
           transition: all 0.15s;
         }
-        .subchip:hover, .subchip[data-active="true"] {
-          background: rgba(249,115,22,0.1);
-          border-color: var(--accent);
-          color: var(--accent);
-        }
+        .subchip:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.4); }
+        .subchip[data-active="true"] { background: var(--accent); border-color: var(--accent); color: #1f1300; font-weight: 700; }
       `}</style>
     </div>
   )

@@ -10,7 +10,7 @@ const variantStyles = {
   default: 'bg-orange-500/15 text-orange-400',
   success: 'bg-green-500/15 text-green-400',
   warning: 'bg-amber-500/15 text-amber-400',
-  info:    'bg-blue-500/15 text-blue-400',
+  info:    'bg-white/10 text-neutral-300',
   muted:   'bg-white/5 text-[var(--muted)]',
 }
 

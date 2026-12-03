@@ -53,7 +53,7 @@ export default async function DashboardPage() {
             style={{ background: shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
             {shop.logo_url
               ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill className="object-cover" />
-              : <span>🏪</span>
+              : null
             }
           </div>
           <p className="font-bold text-base">{shop.name}</p>
@@ -77,19 +77,18 @@ export default async function DashboardPage() {
 
         <nav className="space-y-1">
           {[
-            { href: '/dashboard', icon: '📊', label: 'Обобщение' },
-            { href: '/dashboard/listings', icon: '📋', label: 'Мои обяви' },
-            { href: '/dashboard/orders', icon: '🛒', label: 'Получени поръчки' },
-            { href: '/dashboard/my-orders', icon: '📦', label: 'Моите поръчки' },
-            { href: '/dashboard/requests', icon: '📝', label: 'Заявки' },
-            { href: '/messages', icon: '💬', label: 'Съобщения' },
-            { href: '/dashboard/reviews', icon: '⭐', label: 'Ревюта' },
-            { href: '/dashboard/credits', icon: '💎', label: 'Кредити и промоции' },
-            { href: '/plans', icon: '💳', label: 'Абонамент' },
-            { href: '/dashboard/settings', icon: '⚙️', label: 'Настройки' },
+            { href: '/dashboard', label: 'Обобщение' },
+            { href: '/dashboard/listings', label: 'Мои обяви' },
+            { href: '/dashboard/orders', label: 'Получени поръчки' },
+            { href: '/dashboard/my-orders', label: 'Моите поръчки' },
+            { href: '/dashboard/requests', label: 'Заявки' },
+            { href: '/messages', label: 'Съобщения' },
+            { href: '/dashboard/reviews', label: 'Ревюта' },
+            { href: '/dashboard/credits', label: 'Кредити и промоции' },
+            { href: '/plans', label: 'Абонамент' },
+            { href: '/dashboard/settings', label: 'Настройки' },
           ].map(item => (
             <Link key={item.href} href={item.href} className="dash-nav-link">
-              <span>{item.icon}</span>
               {item.label}
             </Link>
           ))}
@@ -100,7 +99,7 @@ export default async function DashboardPage() {
       <div>
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-xl font-black">Добре дошъл, {shop.name} 👋</h1>
+            <h1 className="text-xl font-black">Добре дошъл, {shop.name} </h1>
             <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>Ето резюме на магазина ти</p>
           </div>
           <Link href="/dashboard/listings/new" className="btn-primary">
@@ -114,11 +113,11 @@ export default async function DashboardPage() {
             { icon: <Package size={18} />, num: `${listingCount ?? 0}${maxListings ? `/${maxListings}` : ''}`, label: 'Активни обяви' },
             { icon: <ShoppingBag size={18} />, num: newOrderCount ?? 0, label: 'Нови поръчки', highlight: true },
             { icon: <TrendingUp size={18} />, num: `€${shop.total_sales ?? 0}`, label: 'Общи приходи' },
-            { icon: <Star size={18} />, num: shop.rating > 0 ? `${shop.rating.toFixed(1)} ⭐` : '—', label: 'Рейтинг' },
+            { icon: <Star size={18} />, num: shop.rating > 0 ? `${shop.rating.toFixed(1)} ` : '—', label: 'Рейтинг' },
           ].map((stat, i) => (
             <div key={i} className="rounded-xl border p-4"
               style={{
-                background: stat.highlight && (newOrderCount ?? 0) > 0 ? 'rgba(249,115,22,0.05)' : 'var(--card)',
+                background: stat.highlight && (newOrderCount ?? 0) > 0 ? 'rgba(240,138,36,0.05)' : 'var(--card)',
                 borderColor: stat.highlight && (newOrderCount ?? 0) > 0 ? 'var(--accent)' : 'var(--border)',
               }}>
               <div className="mb-2" style={{ color: 'var(--muted)' }}>{stat.icon}</div>
@@ -139,7 +138,6 @@ export default async function DashboardPage() {
         <div className="space-y-3">
           {orders?.length === 0 && (
             <div className="rounded-xl border p-10 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-              <p className="text-3xl mb-2">📭</p>
               <p className="text-sm" style={{ color: 'var(--muted)' }}>Нямаш поръчки още</p>
             </div>
           )}
@@ -151,7 +149,7 @@ export default async function DashboardPage() {
                 style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
                 <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
                   style={{ background: 'var(--bg3)' }}>
-                  📦
+                  
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold truncate">{order.listing_title} × {order.quantity}</p>

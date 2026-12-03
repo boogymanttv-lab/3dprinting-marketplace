@@ -18,9 +18,9 @@ export function ListingCard({ listing }: ListingCardProps) {
 
   const borderColor = rank === 3 ? '#ef4444' : rank === 2 ? '#eab308' : 'var(--border)'
   const badge = rank === 3
-    ? { text: '🔥 ТОП', bg: 'linear-gradient(135deg,#ef4444,#f97316)', color: '#fff' }
+    ? { text: 'ТОП', bg: 'linear-gradient(135deg,#ef4444,#f08a24)', color: '#fff' }
     : rank === 2
-      ? { text: '⭐ VIP', bg: 'linear-gradient(135deg,#eab308,#f59e0b)', color: '#1a1a1a' }
+      ? { text: 'VIP', bg: 'linear-gradient(135deg,#eab308,#f59e0b)', color: '#1a1a1a' }
       : (rank === 1 || listing.is_featured)
         ? { text: 'Промо', bg: 'var(--accent)', color: '#fff' }
         : null
@@ -40,9 +40,7 @@ export function ListingCard({ listing }: ListingCardProps) {
         <div className="relative aspect-[4/3] bg-[var(--bg3)] flex items-center justify-center flex-shrink-0">
           {mainImage ? (
             <Image src={mainImage} alt={listing.title} fill className="object-cover" />
-          ) : (
-            <span className="text-5xl opacity-40">📦</span>
-          )}
+          ) : null}
 
           {badge && (
             <span className="absolute top-2.5 left-2.5 text-xs font-bold px-2 py-1 rounded-md"
@@ -67,7 +65,7 @@ export function ListingCard({ listing }: ListingCardProps) {
 
           <div className="flex items-center justify-between mt-auto">
             <span className="text-xs flex items-center gap-1" style={{ color: 'var(--muted)' }}>
-              🏪 {listing.shop?.name ?? '—'}
+              {listing.shop?.name ?? '—'}
             </span>
             {listing.city && (
               <span className="text-xs flex items-center gap-0.5" style={{ color: 'var(--muted)' }}>
@@ -79,8 +77,8 @@ export function ListingCard({ listing }: ListingCardProps) {
 
           {listing.material && (
             <span className="inline-block text-xs font-bold px-2 py-0.5 rounded-md mt-2 self-start"
-              style={{ background: 'rgba(99,102,241,0.12)', color: '#818cf8' }}>
-              🧵 {MATERIAL_LABELS[listing.material]}
+              style={{ background: 'rgba(255,255,255,0.08)', color: '#cfcfcf' }}>
+              {MATERIAL_LABELS[listing.material]}
             </span>
           )}
         </div>
@@ -88,7 +86,7 @@ export function ListingCard({ listing }: ListingCardProps) {
 
       <style>{`
         .listing-card-link { text-decoration: none; display: block; height: 100%; }
-        .listing-card-link article:hover { border-color: var(--accent); box-shadow: 0 8px 32px rgba(249,115,22,0.1); }
+        .listing-card-link article:hover { border-color: var(--accent); box-shadow: 0 8px 32px rgba(240,138,36,0.1); }
       `}</style>
     </Link>
   )

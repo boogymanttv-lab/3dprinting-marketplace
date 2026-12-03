@@ -37,9 +37,7 @@ export function ImageGallery({ images, title }: { images: string[]; title: strin
       >
         {images[active] ? (
           <Image src={images[active]} alt={title} fill className="object-cover" />
-        ) : (
-          <span className="text-7xl opacity-30">📦</span>
-        )}
+        ) : null}
       </div>
       {images.length > 1 && (
         <div className="flex gap-2 p-3 overflow-x-auto">
@@ -147,7 +145,7 @@ export function PhoneReveal({ phone }: { phone: string }) {
         color: revealed ? 'var(--green)' : 'var(--text)',
       }}
     >
-      {revealed ? `📞 ${phone}` : '📞 Покажи телефон'}
+      {revealed ? `${phone}` : 'Покажи телефон'}
     </button>
   )
 }

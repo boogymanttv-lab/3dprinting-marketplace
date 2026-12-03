@@ -370,7 +370,7 @@ export default function SettingsPage() {
           <ArrowLeft size={18} />
         </Link>
         <div>
-          <h1 className="text-2xl font-black">⚙️ Настройки</h1>
+          <h1 className="text-2xl font-black">Настройки</h1>
           <p className="text-sm" style={{ color: 'var(--muted)' }}>Управлявай профила и магазина си</p>
         </div>
       </div>
@@ -401,7 +401,7 @@ export default function SettingsPage() {
             <Field label="Град" value={profile.city} onChange={v => setProfile(p => ({ ...p, city: v }))} placeholder="София" />
             <button onClick={saveProfile} disabled={loading}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-              style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: loading ? 0.7 : 1 }}>
+              style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
               <Save size={15} /> {loading ? 'Запазване...' : 'Запази промените'}
             </button>
           </>
@@ -429,7 +429,7 @@ export default function SettingsPage() {
                       <button type="button" onClick={() => bannerInputRef.current?.click()}
                         disabled={bannerUploading}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold"
-                        style={{ background: 'var(--accent)', color: '#fff', border: 'none', cursor: 'pointer' }}>
+                        style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', cursor: 'pointer' }}>
                         <Upload size={12} /> Смени
                       </button>
                       <button type="button" onClick={() => removeShopImage('banner', setBannerUrl)}
@@ -478,9 +478,7 @@ export default function SettingsPage() {
                         <X size={10} />
                       </button>
                     </>
-                  ) : (
-                    <span className="text-2xl">🏪</span>
-                  )}
+                  ) : null}
                 </div>
                 <div className="flex flex-col gap-2">
                   <button type="button" onClick={() => logoInputRef.current?.click()}
@@ -538,7 +536,7 @@ export default function SettingsPage() {
                     cursor: 'pointer',
                   }}
                 >
-                  {urlCopied ? '✓ Копирано!' : '📋 Копирай'}
+                  {urlCopied ? '✓ Копирано!' : 'Копирай'}
                 </button>
               </div>
               <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>
@@ -548,7 +546,7 @@ export default function SettingsPage() {
 
             <button onClick={saveShop} disabled={loading}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-              style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: loading ? 0.7 : 1 }}>
+              style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
               <Save size={15} /> {loading ? 'Запазване...' : 'Запази промените'}
             </button>
           </>
@@ -571,13 +569,13 @@ export default function SettingsPage() {
             {company.eik && (
               <div className="rounded-xl p-3 text-xs"
                 style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', color: '#22c55e' }}>
-                ✅ Магазинът предлага фактури — ще се показва на всички обяви
+                Магазинът предлага фактури — ще се показва на всички обяви
               </div>
             )}
 
             <button onClick={saveCompany} disabled={loading}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-              style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: loading ? 0.7 : 1 }}>
+              style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
               <Save size={15} /> {loading ? 'Запазване...' : 'Запази промените'}
             </button>
           </>
@@ -616,7 +614,7 @@ export default function SettingsPage() {
             <div className="flex flex-wrap gap-3">
               <Link href="/plans"
                 className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-                style={{ background: 'var(--accent)', color: '#fff', textDecoration: 'none' }}>
+                style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
                 Смени план
               </Link>
               {billing.hasStripeCustomer && (
@@ -646,7 +644,7 @@ export default function SettingsPage() {
                 ) : connect.hasAccount ? (
                   <div className="rounded-lg px-3 py-2.5 text-xs mb-3"
                     style={{ background: 'rgba(234,179,8,0.1)', color: '#eab308', border: '1px solid rgba(234,179,8,0.2)' }}>
-                    ⏳ Регистрацията в Stripe е започната, но не е завършена — довърши стъпките по-долу.
+                    Регистрацията в Stripe е започната, но не е завършена — довърши стъпките по-долу.
                   </div>
                 ) : null}
 
@@ -655,7 +653,7 @@ export default function SettingsPage() {
                 <div className="flex flex-wrap gap-3">
                   <button onClick={startConnectOnboarding} disabled={connectLoading}
                     className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-                    style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: connectLoading ? 0.7 : 1 }}>
+                    style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: connectLoading ? 0.7 : 1 }}>
                     {connectLoading ? 'Зареждане...' : connect.hasAccount ? 'Довърши регистрацията' : 'Свържи се със Stripe'}
                   </button>
                   {connect.chargesEnabled && (
@@ -679,7 +677,7 @@ export default function SettingsPage() {
             <Field label="Потвърди новата парола" value={passwords.confirm} onChange={v => setPasswords(p => ({ ...p, confirm: v }))} type="password" placeholder="••••••••" />
             <button onClick={savePassword} disabled={loading}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-              style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: loading ? 0.7 : 1 }}>
+              style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
               <Save size={15} /> {loading ? 'Запазване...' : 'Смени паролата'}
             </button>
           </>
@@ -695,7 +693,7 @@ export default function SettingsPage() {
         {saved && (
           <div className="rounded-xl px-4 py-3 text-sm"
             style={{ background: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.2)' }}>
-            ✅ Промените са запазени успешно!
+            Промените са запазени успешно!
           </div>
         )}
       </div>

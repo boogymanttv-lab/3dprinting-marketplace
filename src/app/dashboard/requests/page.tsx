@@ -62,7 +62,7 @@ export default async function DashboardRequestsPage({ searchParams }: Props) {
           <ArrowLeft size={18} />
         </Link>
         <div>
-          <h1 className="text-2xl font-black">📝 Заявки</h1>
+          <h1 className="text-2xl font-black">Заявки</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>{shop.name}</p>
         </div>
       </div>
@@ -100,21 +100,21 @@ export default async function DashboardRequestsPage({ searchParams }: Props) {
               >
                 <div className="flex items-start justify-between gap-3 mb-1.5">
                   <h3 className="font-bold text-sm">{r.title}</h3>
-                  <span className="text-xs font-bold px-4 py-1.5 rounded-lg flex-shrink-0" style={{ background: 'var(--accent)', color: '#fff' }}>
+                  <span className="text-xs font-bold px-4 py-1.5 rounded-lg flex-shrink-0" style={{ background: 'var(--accent)', color: '#1f1300' }}>
                     Оферирай →
                   </span>
                 </div>
                 <p className="text-xs line-clamp-2 mb-2" style={{ color: 'var(--muted)' }}>{r.description}</p>
                 <div className="flex flex-wrap items-center gap-3 text-xs" style={{ color: 'var(--muted)' }}>
-                  {r.category && <span>📦 {r.category.name}</span>}
+                  {r.category && <span>{r.category.name}</span>}
                   {(r.budget_min || r.budget_max) && (
                     <span>
-                      💰 {r.budget_min && r.budget_max
+                      {r.budget_min && r.budget_max
                         ? `${formatPrice(r.budget_min, r.currency)} – ${formatPrice(r.budget_max, r.currency)}`
                         : formatPrice(r.budget_min ?? r.budget_max, r.currency)}
                     </span>
                   )}
-                  {r.quantity && <span>🔢 {r.quantity} бр.</span>}
+                  {r.quantity && <span>{r.quantity} бр.</span>}
                   <span className="ml-auto">{r.offer_count} {r.offer_count === 1 ? 'оферта' : 'оферти'} · {formatRelativeTime(r.created_at)}</span>
                 </div>
               </Link>
@@ -122,7 +122,6 @@ export default async function DashboardRequestsPage({ searchParams }: Props) {
           </div>
         ) : (
           <div className="rounded-2xl border p-16 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <p className="text-5xl mb-4">📭</p>
             <p className="font-bold text-lg mb-1">Няма нови отворени заявки</p>
             <p className="text-sm" style={{ color: 'var(--muted)' }}>Провери отново по-късно — купувачите публикуват заявки постоянно.</p>
           </div>
@@ -147,7 +146,7 @@ export default async function DashboardRequestsPage({ searchParams }: Props) {
                   </div>
                   <div className="flex items-center gap-3 text-xs" style={{ color: 'var(--muted)' }}>
                     <span className="font-bold text-base" style={{ color: 'var(--accent)' }}>{formatPrice(o.price, o.currency)}</span>
-                    {o.eta_days && <span>⏱ ~{o.eta_days} дни</span>}
+                    {o.eta_days && <span>~{o.eta_days} дни</span>}
                     <span className="ml-auto">{formatRelativeTime(o.created_at)}</span>
                   </div>
                 </Link>
@@ -156,7 +155,6 @@ export default async function DashboardRequestsPage({ searchParams }: Props) {
           </div>
         ) : (
           <div className="rounded-2xl border p-16 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <p className="text-5xl mb-4">📭</p>
             <p className="font-bold text-lg mb-1">Все още нямаш изпратени оферти</p>
             <p className="text-sm" style={{ color: 'var(--muted)' }}>Разгледай отворените заявки и предложи цена на купувачите.</p>
           </div>

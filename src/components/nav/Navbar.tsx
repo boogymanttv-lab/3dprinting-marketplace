@@ -85,7 +85,7 @@ export function Navbar() {
       {/* ── Desktop Nav ── */}
       <nav
         className="sticky top-0 z-50 border-b"
-        style={{ background: 'rgba(15,15,19,0.95)', borderColor: 'var(--border)', backdropFilter: 'blur(12px)' }}
+        style={{ background: 'rgba(7,29,38,0.88)', borderColor: 'var(--border)', backdropFilter: 'blur(12px)' }}
       >
         <div className="max-w-7xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-2">
           {/* Logo */}
@@ -94,7 +94,7 @@ export function Navbar() {
               <rect width="36" height="36" rx="9" fill="url(#logo-grad)"/>
               <defs>
                 <linearGradient id="logo-grad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="#f97316"/>
+                  <stop stop-color="#2bb8b4"/>
                   <stop offset="1" stop-color="#f59e0b"/>
                 </linearGradient>
               </defs>
@@ -109,8 +109,8 @@ export function Navbar() {
               {/* Right face */}
               <polygon points="27,19.5 27,27 18,31.5 18,24" fill="white" fillOpacity="0.82"/>
               {/* Layer lines on right face */}
-              <line x1="18.5" y1="26" x2="26.5" y2="21.8" stroke="#f97316" strokeWidth="0.8" strokeOpacity="0.55"/>
-              <line x1="18.5" y1="28.5" x2="26.5" y2="24.3" stroke="#f97316" strokeWidth="0.8" strokeOpacity="0.55"/>
+              <line x1="18.5" y1="26" x2="26.5" y2="21.8" stroke="#2bb8b4" strokeWidth="0.8" strokeOpacity="0.55"/>
+              <line x1="18.5" y1="28.5" x2="26.5" y2="24.3" stroke="#2bb8b4" strokeWidth="0.8" strokeOpacity="0.55"/>
             </svg>
             <span className="text-base sm:text-xl font-black tracking-tight truncate">
               3DPrinting<span style={{ color: 'var(--accent)' }}>BG</span>
@@ -166,7 +166,7 @@ export function Navbar() {
                 {/* Open shop button — only if no shop */}
                 {!hasShop && (
                   <Link href="/plans" className="btn-accent btn-sm flex items-center gap-1.5 whitespace-nowrap flex-shrink-0">
-                    🏪 Отвори магазин
+                    Отвори магазин
                   </Link>
                 )}
 
@@ -185,7 +185,7 @@ export function Navbar() {
                     {/* Avatar circle */}
                     <div
                       className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black"
-                      style={{ background: 'linear-gradient(135deg, #f97316, #f59e0b)', color: '#fff' }}
+                      style={{ background: 'linear-gradient(135deg, #f08a24, #e8590c)', color: '#1f1300' }}
                     >
                       {initials}
                     </div>
@@ -227,7 +227,7 @@ export function Navbar() {
                             <Gem size={15} />
                             <span className="flex-1">Кредити</span>
                             <span className="text-xs font-black px-2 py-0.5 rounded-full"
-                              style={{ background: 'rgba(249,115,22,0.15)', color: 'var(--accent)' }}>
+                              style={{ background: 'rgba(240,138,36,0.15)', color: 'var(--accent)' }}>
                               {(credits ?? 0).toLocaleString('bg-BG')}
                             </span>
                           </Link>
@@ -249,7 +249,7 @@ export function Navbar() {
                             href="/admin"
                             onClick={() => setDropdownOpen(false)}
                             className="dropdown-item"
-                            style={{ color: '#f97316' }}
+                            style={{ color: '#f08a24' }}
                           >
                             <Shield size={15} />
                             Админ панел
@@ -363,7 +363,7 @@ export function Navbar() {
           border: 1.5px solid var(--accent); cursor: pointer;
           transition: all 0.15s; text-decoration: none;
         }
-        .btn-accent:hover { background: rgba(249,115,22,0.1); }
+        .btn-accent:hover { background: rgba(240,138,36,0.1); }
         .btn-sm { padding: 7px 13px; font-size: 13px; }
         .pb-safe { padding-bottom: env(safe-area-inset-bottom, 8px); }
         .dropdown-item {

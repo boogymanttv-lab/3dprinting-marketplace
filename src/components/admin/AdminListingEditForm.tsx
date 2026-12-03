@@ -80,20 +80,20 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
           <ArrowLeft size={18} />
         </Link>
         <div>
-          <h1 className="text-xl font-black">✏️ Редакция от админ</h1>
+          <h1 className="text-xl font-black">Редакция от админ</h1>
           <p className="text-sm" style={{ color: 'var(--muted)' }}>Магазин: {listing.shop_name}</p>
         </div>
       </div>
 
       {listing.moderation_note && (
         <div className="rounded-xl p-4 mb-5 text-sm" style={{ background: 'rgba(234,179,8,0.1)', border: '1px solid rgba(234,179,8,0.2)', color: '#eab308' }}>
-          ⚠️ Причина за връщане: {listing.moderation_note}
+          Причина за връщане: {listing.moderation_note}
         </div>
       )}
 
       {listing.images.length > 0 && (
         <div className="rounded-2xl border p-5 mb-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <h2 className="font-bold mb-3 text-sm">📸 Снимки (само преглед)</h2>
+          <h2 className="font-bold mb-3 text-sm">Снимки (само преглед)</h2>
           <div className="grid grid-cols-4 gap-3">
             {listing.images.map((src, i) => (
               <div key={i} className="aspect-square rounded-xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
@@ -184,7 +184,7 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
           </Link>
           <button type="submit" disabled={loading}
             className="flex-1 py-3.5 rounded-xl font-bold text-sm"
-            style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: loading ? 0.7 : 1, cursor: 'pointer' }}>
+            style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1, cursor: 'pointer' }}>
             {loading ? 'Запазване...' : 'Запази промените'}
           </button>
         </div>

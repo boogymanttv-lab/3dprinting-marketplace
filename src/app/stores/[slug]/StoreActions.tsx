@@ -37,7 +37,7 @@ export function PhoneReveal({ phone }: { phone: string }) {
       }}
       onClick={() => setRevealed(true)}
     >
-      {revealed ? `📞 ${phone}` : '📞 Покажи телефон'}
+      {revealed ? `${phone}` : 'Покажи телефон'}
     </button>
   )
 }

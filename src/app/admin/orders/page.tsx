@@ -48,7 +48,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
   return (
     <div>
       <div className="mb-5">
-        <h2 className="text-lg font-bold">🛒 Поръчки</h2>
+        <h2 className="text-lg font-bold">Поръчки</h2>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>Всички поръчки в платформата</p>
       </div>
 
@@ -115,7 +115,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
                         <div className="font-medium">{o.buyer?.full_name ?? '—'}</div>
                         <div className="text-xs" style={{ color: 'var(--muted)' }}>{o.buyer?.email}</div>
                         {o.buyer_phone && (
-                          <div className="text-xs" style={{ color: 'var(--muted)' }}>📞 {o.buyer_phone}</div>
+                          <div className="text-xs" style={{ color: 'var(--muted)' }}>{o.buyer_phone}</div>
                         )}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
@@ -152,7 +152,6 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
         </div>
       ) : (
         <div className="rounded-2xl border p-16 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <p className="text-5xl mb-4">📭</p>
           <p className="font-bold text-lg mb-1">Няма поръчки</p>
           <p className="text-sm" style={{ color: 'var(--muted)' }}>
             {filterStatus && filterStatus !== 'all' ? 'Няма поръчки с този статус' : 'Все още няма поръчки в платформата'}

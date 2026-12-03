@@ -87,7 +87,7 @@ export function AdminOrderActions({ orderId, status, canDelete }: Props) {
             className="text-xs px-2 py-1.5 rounded-lg"
             style={{ border: '1px solid rgba(239,68,68,0.3)', color: '#f87171', background: 'transparent', cursor: 'pointer' }}
           >
-            🗑
+            
           </button>
         )
       )}

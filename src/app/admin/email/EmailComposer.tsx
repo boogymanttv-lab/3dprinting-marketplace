@@ -56,7 +56,7 @@ export function EmailComposer({ allCount, sellersCount, buyersCount }: Props) {
             <button key={key} type="button" onClick={() => setAudience(key)}
               className="px-4 py-2 rounded-xl text-xs font-semibold"
               style={{
-                background: audience === key ? 'rgba(249,115,22,0.1)' : 'var(--bg2)',
+                background: audience === key ? 'rgba(240,138,36,0.1)' : 'var(--bg2)',
                 border: `1.5px solid ${audience === key ? 'var(--accent)' : 'var(--border)'}`,
                 color: audience === key ? 'var(--accent)' : 'var(--muted)',
               }}>
@@ -93,7 +93,7 @@ export function EmailComposer({ allCount, sellersCount, buyersCount }: Props) {
         </button>
         <button onClick={() => send(audience)} disabled={loading}
           className="px-5 py-2.5 rounded-xl text-sm font-bold"
-          style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: loading ? 0.6 : 1 }}>
+          style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.6 : 1 }}>
           {loading ? 'Изпращане...' : `Изпрати на ${count}`}
         </button>
       </div>

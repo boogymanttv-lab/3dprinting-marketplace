@@ -14,7 +14,7 @@ export function ReviewsList({ reviews }: ReviewsListProps) {
     <div className="rounded-2xl border p-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
       <div className="flex items-center justify-between mb-5">
         <h2 className="text-sm font-bold" style={{ color: 'var(--muted)' }}>
-          ⭐ РЕВЮТА ({reviews.length})
+          РЕВЮТА ({reviews.length})
         </h2>
         <div className="flex items-center gap-1.5">
           <span className="text-xl font-black" style={{ color: 'var(--accent)' }}>

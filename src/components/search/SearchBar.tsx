@@ -107,7 +107,7 @@ export function SearchBar({ defaultValue = '' }: Props) {
           type="button"
           onClick={submit}
           className="px-5 flex items-center justify-center"
-          style={{ background: 'var(--accent)', color: '#fff', border: 'none', cursor: 'pointer', borderRadius: '0 10px 10px 0' }}
+          style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', cursor: 'pointer', borderRadius: '0 10px 10px 0' }}
         >
           <Search size={18} />
         </button>
@@ -145,7 +145,6 @@ export function SearchBar({ defaultValue = '' }: Props) {
                     color: 'var(--text)',
                   }}
                 >
-                  <span className="text-base">📦</span>
                   <span className="font-semibold">{cat.name}</span>
                   <span className="text-xs ml-auto" style={{ color: 'var(--muted)' }}>Категория</span>
                 </button>
@@ -180,7 +179,7 @@ export function SearchBar({ defaultValue = '' }: Props) {
                       style={{ background: 'var(--bg3)' }}>
                       {listing.images?.[0]
                         ? <img src={listing.images[0]} alt="" className="w-full h-full object-cover" />
-                        : <span className="text-base">📦</span>
+                        : null
                       }
                     </div>
                     <div className="flex-1 min-w-0">

@@ -85,7 +85,7 @@ export default async function MyOrdersPage({ searchParams }: Props) {
               {order.listing_image ? (
                 <Image src={order.listing_image} alt={order.listing_title} fill className="object-cover" />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-2xl">📦</div>
+                <div className="w-full h-full flex items-center justify-center text-2xl"></div>
               )}
             </div>
 
@@ -95,11 +95,11 @@ export default async function MyOrdersPage({ searchParams }: Props) {
                 {order.items && order.items.length > 1 ? `${order.items.length} артикула` : order.listing_title}
               </h3>
               <p className="text-xs mb-1" style={{ color: 'var(--muted)' }}>
-                🏪 <Link href={`/stores/${order.shop?.slug}`}
+                <Link href={`/stores/${order.shop?.slug}`}
                   style={{ color: 'var(--accent)', textDecoration: 'none' }}>
                   {order.shop?.name}
                 </Link>
-                {order.shop?.city && ` · 📍 ${order.shop.city}`}
+                {order.shop?.city && ` · ${order.shop.city}`}
               </p>
               {order.items && order.items.length > 1 ? (
                 <ul className="text-xs space-y-0.5" style={{ color: 'var(--muted)' }}>
@@ -155,7 +155,7 @@ export default async function MyOrdersPage({ searchParams }: Props) {
               })}
             </div>
             {order.status === 'cancelled' && (
-              <p className="text-xs mt-2 font-semibold" style={{ color: '#f87171' }}>❌ Поръчката е отказана</p>
+              <p className="text-xs mt-2 font-semibold" style={{ color: '#f87171' }}>Поръчката е отказана</p>
             )}
           </div>
 
@@ -164,15 +164,15 @@ export default async function MyOrdersPage({ searchParams }: Props) {
             <div className="mt-4 rounded-xl p-3 flex items-center justify-between gap-3"
               style={{ background: 'rgba(96,165,250,0.08)', border: '1px solid rgba(96,165,250,0.2)' }}>
               <div>
-                <p className="text-xs font-bold" style={{ color: '#60a5fa' }}>
-                  📬 Товарителница — {courierKey ? COURIER_LABELS[courierKey] : ''}
+                <p className="text-xs font-bold" style={{ color: '#cfcfcf' }}>
+                  Товарителница — {courierKey ? COURIER_LABELS[courierKey] : ''}
                 </p>
                 <p className="text-sm font-mono font-bold mt-0.5">{order.tracking_number}</p>
               </div>
               {trackUrl && (
                 <a href={`${trackUrl}`} target="_blank" rel="noopener noreferrer"
                   className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg flex-shrink-0"
-                  style={{ background: 'rgba(96,165,250,0.15)', color: '#60a5fa', textDecoration: 'none' }}>
+                  style={{ background: 'rgba(255,255,255,0.1)', color: '#cfcfcf', textDecoration: 'none' }}>
                   <ExternalLink size={12} /> Проследи
                 </a>
               )}
@@ -182,11 +182,11 @@ export default async function MyOrdersPage({ searchParams }: Props) {
           {/* Delivery info */}
           {shipping && shipping.delivery_type !== 'in_person' && (
             <p className="text-xs mt-3" style={{ color: 'var(--muted)' }}>
-              🚚 {courierKey ? COURIER_LABELS[courierKey] : ''} · {shipping.delivery_type === 'office' ? 'До офис' : 'До адрес'}: {shipping.address}
+              {courierKey ? COURIER_LABELS[courierKey] : ''} · {shipping.delivery_type === 'office' ? 'До офис' : 'До адрес'}: {shipping.address}
             </p>
           )}
           {shipping?.delivery_type === 'in_person' && (
-            <p className="text-xs mt-3" style={{ color: 'var(--muted)' }}>🤝 Лично предаване</p>
+            <p className="text-xs mt-3" style={{ color: 'var(--muted)' }}>Лично предаване</p>
           )}
 
           {/* Review button for completed orders */}
@@ -196,20 +196,20 @@ export default async function MyOrdersPage({ searchParams }: Props) {
               {reviewed ? (
                 <span className="text-xs font-semibold flex items-center gap-1.5"
                   style={{ color: 'var(--green)' }}>
-                  ✅ Вече остави ревю
+                  Вече остави ревю
                 </span>
               ) : (
                 <Link
                   href={`/dashboard/my-orders/${order.id}/review`}
                   className="text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5"
                   style={{
-                    background: 'rgba(249,115,22,0.12)',
+                    background: 'rgba(240,138,36,0.12)',
                     color: 'var(--accent)',
-                    border: '1px solid rgba(249,115,22,0.3)',
+                    border: '1px solid rgba(240,138,36,0.3)',
                     textDecoration: 'none',
                   }}
                 >
-                  ⭐ Остави ревю
+                  Остави ревю
                 </Link>
               )}
             </div>
@@ -227,7 +227,7 @@ export default async function MyOrdersPage({ searchParams }: Props) {
           <ArrowLeft size={18} />
         </Link>
         <div>
-          <h1 className="text-2xl font-black">📦 Моите поръчки</h1>
+          <h1 className="text-2xl font-black">Моите поръчки</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>
             {orders?.length ?? 0} поръчки общо
           </p>
@@ -237,18 +237,17 @@ export default async function MyOrdersPage({ searchParams }: Props) {
       {success === '1' && (
         <div className="rounded-xl p-4 mb-6 text-sm font-semibold"
           style={{ background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.3)', color: 'var(--green)' }}>
-          ✅ Поръчката е направена успешно! Продавачът е известен и скоро ще я обработи.
+          Поръчката е направена успешно! Продавачът е известен и скоро ще я обработи.
         </div>
       )}
 
       {orders?.length === 0 ? (
         <div className="rounded-2xl border p-16 text-center"
           style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <p className="text-5xl mb-4">🛍️</p>
           <p className="font-bold text-lg mb-1">Нямаш поръчки още</p>
           <p className="text-sm mb-6" style={{ color: 'var(--muted)' }}>Разгледай обявите и направи първата си поръчка</p>
           <Link href="/" className="inline-flex px-6 py-3 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: '#fff', textDecoration: 'none' }}>
+            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
             Разгледай обяви
           </Link>
         </div>
@@ -258,7 +257,7 @@ export default async function MyOrdersPage({ searchParams }: Props) {
           {activeOrders.length > 0 && (
             <div className="mb-8">
               <h2 className="font-bold text-base mb-4">
-                🔔 Активни поръчки
+                Активни поръчки
                 <span className="ml-2 text-sm font-normal" style={{ color: 'var(--muted)' }}>({activeOrders.length})</span>
               </h2>
               <div className="space-y-4">
@@ -271,7 +270,7 @@ export default async function MyOrdersPage({ searchParams }: Props) {
           {pastOrders.length > 0 && (
             <div>
               <h2 className="font-bold text-base mb-4">
-                📁 Минали поръчки
+                Минали поръчки
                 <span className="ml-2 text-sm font-normal" style={{ color: 'var(--muted)' }}>({pastOrders.length})</span>
               </h2>
               <div className="space-y-4">

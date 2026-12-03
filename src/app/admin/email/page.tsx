@@ -25,7 +25,7 @@ export default async function AdminEmailPage() {
   return (
     <div>
       <div className="mb-5">
-        <h2 className="text-lg font-bold">✉️ Масов имейл</h2>
+        <h2 className="text-lg font-bold">Масов имейл</h2>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>
           Изпрати съобщение до регистрираните потребители. Първо прати тест на себе си.
         </p>

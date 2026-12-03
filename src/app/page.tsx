@@ -96,27 +96,27 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div className="rounded-xl px-5 py-3.5 text-sm text-center font-semibold"
             style={{ background: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.2)' }}>
             {params.account_deleted === '1'
-              ? '✅ Акаунтът ти беше изтрит завинаги. Съжаляваме, че си тръгваш!'
-              : '⏸️ Акаунтът ти е временно затворен. Влез отново по всяко време, за да върнеш всичко.'}
+              ? 'Акаунтът ти беше изтрит завинаги. Съжаляваме, че си тръгваш!'
+              : 'Акаунтът ти е временно затворен. Влез отново по всяко време, за да върнеш всичко.'}
           </div>
         </div>
       )}
       {/* Hero */}
       <section
-        className="border-b py-14 px-4 text-center"
-        style={{ background: 'linear-gradient(180deg, rgba(249,115,22,0.06) 0%, transparent 100%)', borderColor: 'var(--border)' }}
+        className="border-b py-7 md:py-9 px-4 text-center"
+        style={{ background: 'linear-gradient(180deg, rgba(240,138,36,0.12) 0%, rgba(14,165,233,0.04) 60%, transparent 100%)', borderColor: 'var(--border)' }}
       >
-        <h1 className="text-4xl md:text-6xl font-black leading-tight mb-3 tracking-tight">
-          Пазарът за<br />
+        <h1 className="text-3xl md:text-5xl font-black leading-tight mb-2 tracking-tight">
+          Пазарът за{' '}
           <span style={{ color: 'var(--accent)' }}>3D принтиране</span>
         </h1>
-        <p className="text-base md:text-lg mb-8 max-w-md mx-auto" style={{ color: 'var(--muted)' }}>
+        <p className="text-sm md:text-base mb-5 max-w-xl mx-auto" style={{ color: 'var(--muted)' }}>
           Купувай и продавай филамент, принтери и 3D принтирани продукти
         </p>
         <SearchBar defaultValue={params.q} />
 
         {(shopCount ?? 0) > 0 && (
-          <div className="flex items-center justify-center gap-6 sm:gap-10 mt-9 flex-wrap">
+          <div className="flex items-center justify-center gap-6 sm:gap-10 mt-5 flex-wrap">
             <div className="text-center">
               <div className="text-2xl font-black" style={{ color: 'var(--accent)' }}>{shopCount}</div>
               <div className="text-xs" style={{ color: 'var(--muted)' }}>{shopCount === 1 ? 'магазин' : 'магазина'}</div>
@@ -151,8 +151,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         style={{ borderColor: 'var(--border)' }}
       >
         {[
-          { label: '📋 Обяви', key: 'listings' },
-          { label: '🏪 Онлайн магазини', key: 'stores' },
+          { label: 'Обяви', key: 'listings' },
+          { label: 'Онлайн магазини', key: 'stores' },
         ].map(t => (
           <Link
             key={t.key}
@@ -218,7 +218,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               </>
             ) : (
               <div className="text-center py-24" style={{ color: 'var(--muted)' }}>
-                <div className="text-5xl mb-4">📭</div>
                 <p className="font-semibold">Няма намерени обяви</p>
                 <p className="text-sm mt-1">Опитай с различни ключови думи</p>
               </div>
@@ -236,7 +235,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                     style={{ background: shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
                     {shop.logo_url
                       ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill className="object-cover" />
-                      : <span>🏪</span>
+                      : null
                     }
                   </div>
                   <h3 className="text-base font-bold mb-1">{shop.name}</h3>
@@ -252,11 +251,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                       <div className="text-lg font-black" style={{ color: 'var(--accent)' }}>
                         {shop.rating > 0 ? shop.rating.toFixed(1) : '—'}
                       </div>
-                      <div className="text-xs" style={{ color: 'var(--muted)' }}>Рейтинг ⭐</div>
+                      <div className="text-xs" style={{ color: 'var(--muted)' }}>Рейтинг </div>
                     </div>
                     {shop.city && (
                       <div>
-                        <div className="text-sm font-semibold">📍 {shop.city}</div>
+                        <div className="text-sm font-semibold">{shop.city}</div>
                         <div className="text-xs" style={{ color: 'var(--muted)' }}>Локация</div>
                       </div>
                     )}

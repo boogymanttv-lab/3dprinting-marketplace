@@ -22,7 +22,7 @@ export function RecentlyViewedSection({ excludeId }: Props) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 pt-2 pb-6">
-      <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--muted)' }}>🕓 Наскоро разгледани</h2>
+      <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--muted)' }}>Наскоро разгледани</h2>
       <div className="flex items-stretch gap-3 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" style={{ scrollbarWidth: 'thin' }}>
         {items.map(item => (
           <Link
@@ -34,9 +34,7 @@ export function RecentlyViewedSection({ excludeId }: Props) {
             <div className="relative aspect-square bg-[var(--bg3)] flex items-center justify-center flex-shrink-0">
               {item.image ? (
                 <Image src={item.image} alt={item.title} fill className="object-cover" sizes="144px" />
-              ) : (
-                <span className="text-2xl opacity-40">📦</span>
-              )}
+              ) : null}
             </div>
             <div className="p-2 flex flex-col flex-1">
               <p className="text-xs font-semibold leading-snug line-clamp-2 mb-1 min-h-[2rem]" style={{ color: 'var(--text)' }}>

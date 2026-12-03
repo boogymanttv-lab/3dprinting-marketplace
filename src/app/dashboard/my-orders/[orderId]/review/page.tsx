@@ -45,7 +45,7 @@ export default async function ReviewPage({ params }: Props) {
           <ArrowLeft size={18} />
         </Link>
         <div>
-          <h1 className="text-2xl font-black">⭐ Остави ревю</h1>
+          <h1 className="text-2xl font-black">Остави ревю</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>
             Помогни на другите купувачи
           </p>

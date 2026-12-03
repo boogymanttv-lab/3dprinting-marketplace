@@ -22,8 +22,8 @@ export interface OrderEmailItem { title: string; quantity: number; price: number
 
 function itemsListHtml(items: OrderEmailItem[]) {
   return items.map(i => `
-    <div style="display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #2a2a3a;">
-      <span style="flex: 1;">${i.title} <span style="color: #8884a0;">× ${i.quantity}</span></span>
+    <div style="display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #1a4756;">
+      <span style="flex: 1;">${i.title} <span style="color: #80a2ae;">× ${i.quantity}</span></span>
       <span style="font-weight: 700; white-space: nowrap;">€ ${(i.price * i.quantity).toFixed(2)}</span>
     </div>
   `).join('')
@@ -40,23 +40,22 @@ function orderConfirmationBuyer(data: {
   const itemCount = data.items.reduce((s, i) => s + i.quantity, 0)
   return {
     subject: data.items.length > 1
-      ? `✅ Поръчката ти е получена — ${data.items.length} артикула от ${data.shopName}`
-      : `✅ Поръчката ти е получена — ${data.listingTitle}`,
+      ? `Поръчката ти е получена — ${data.items.length} артикула от ${data.shopName}`
+      : `Поръчката ти е получена — ${data.listingTitle}`,
     html: `
-      <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #0f0f13; color: #f1f0f7; border-radius: 16px;">
+      <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #071d26; color: #d5e6e9; border-radius: 16px;">
         <div style="text-align: center; margin-bottom: 28px;">
-          <div style="font-size: 36px;">🖨️</div>
-          <h1 style="font-size: 22px; font-weight: 900; margin: 8px 0; color: #f97316;">${APP_NAME}</h1>
+          <h1 style="font-size: 22px; font-weight: 900; margin: 8px 0; color: #f08a24;">${APP_NAME}</h1>
         </div>
         <h2 style="font-size: 18px; margin-bottom: 8px;">Здравей, ${data.buyerName}!</h2>
-        <p style="color: #8884a0; margin-bottom: 24px;">Поръчката ти беше получена успешно. Продавачът ще потвърди скоро.</p>
-        <div style="background: #1a1a24; border-radius: 12px; padding: 20px; margin-bottom: 24px; border: 1px solid #2a2a3a;">
-          <p style="font-size: 13px; color: #8884a0; margin: 0 0 8px;">${itemCount} АРТИКУЛА · Магазин: ${data.shopName}</p>
+        <p style="color: #80a2ae; margin-bottom: 24px;">Поръчката ти беше получена успешно. Продавачът ще потвърди скоро.</p>
+        <div style="background: #0b2a36; border-radius: 12px; padding: 20px; margin-bottom: 24px; border: 1px solid #1a4756;">
+          <p style="font-size: 13px; color: #80a2ae; margin: 0 0 8px;">${itemCount} АРТИКУЛА · Магазин: ${data.shopName}</p>
           ${itemsListHtml(data.items)}
-          <p style="font-size: 22px; font-weight: 900; color: #f97316; margin: 12px 0 0;">€ ${data.total.toFixed(2)}</p>
+          <p style="font-size: 22px; font-weight: 900; color: #f08a24; margin: 12px 0 0;">€ ${data.total.toFixed(2)}</p>
         </div>
-        <a href="${APP_URL}/dashboard/my-orders" style="display: block; text-align: center; background: #f97316; color: #fff; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700;">Виж поръчката</a>
-        <p style="text-align: center; font-size: 12px; color: #8884a0; margin-top: 24px;">${APP_NAME} · Маркетплейс за 3D принтиране</p>
+        <a href="${APP_URL}/dashboard/my-orders" style="display: block; text-align: center; background: #f08a24; color: #1f1300; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700;">Виж поръчката</a>
+        <p style="text-align: center; font-size: 12px; color: #80a2ae; margin-top: 24px;">${APP_NAME} · Маркетплейс за 3D принтиране</p>
       </div>
     `,
   }
@@ -73,20 +72,19 @@ function orderNotificationSeller(data: {
   const itemCount = data.items.reduce((s, i) => s + i.quantity, 0)
   return {
     subject: data.items.length > 1
-      ? `🛒 Нова поръчка — ${data.items.length} артикула`
-      : `🛒 Нова поръчка — ${data.listingTitle}`,
+      ? `Нова поръчка — ${data.items.length} артикула`
+      : `Нова поръчка — ${data.listingTitle}`,
     html: `
-      <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #0f0f13; color: #f1f0f7; border-radius: 16px;">
+      <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #071d26; color: #d5e6e9; border-radius: 16px;">
         <div style="text-align: center; margin-bottom: 28px;">
-          <div style="font-size: 36px;">🛒</div>
-          <h1 style="font-size: 22px; font-weight: 900; margin: 8px 0; color: #f97316;">Нова поръчка!</h1>
+          <h1 style="font-size: 22px; font-weight: 900; margin: 8px 0; color: #f08a24;">Нова поръчка!</h1>
         </div>
-        <p style="color: #8884a0; margin-bottom: 24px;">Здравей, <strong>${data.shopName}</strong>! Имаш нова поръчка (${itemCount} бр.) от <strong>${data.buyerName}</strong>.</p>
-        <div style="background: #1a1a24; border-radius: 12px; padding: 20px; margin-bottom: 24px; border: 1px solid #2a2a3a;">
+        <p style="color: #80a2ae; margin-bottom: 24px;">Здравей, <strong>${data.shopName}</strong>! Имаш нова поръчка (${itemCount} бр.) от <strong>${data.buyerName}</strong>.</p>
+        <div style="background: #0b2a36; border-radius: 12px; padding: 20px; margin-bottom: 24px; border: 1px solid #1a4756;">
           ${itemsListHtml(data.items)}
-          <p style="font-size: 22px; font-weight: 900; color: #f97316; margin: 12px 0 0;">€ ${data.total.toFixed(2)}</p>
+          <p style="font-size: 22px; font-weight: 900; color: #f08a24; margin: 12px 0 0;">€ ${data.total.toFixed(2)}</p>
         </div>
-        <a href="${APP_URL}/dashboard/orders" style="display: block; text-align: center; background: #f97316; color: #fff; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700;">Отиди в Dashboard</a>
+        <a href="${APP_URL}/dashboard/orders" style="display: block; text-align: center; background: #f08a24; color: #1f1300; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700;">Отиди в Dashboard</a>
       </div>
     `,
   }
@@ -99,27 +97,22 @@ function orderStatusUpdate(data: {
   statusLabel: string
   orderId: string
 }) {
-  const statusEmoji: Record<string, string> = {
-    accepted: '✅', shipped: '🚚', completed: '🎉', cancelled: '❌',
-  }
-
   return {
-    subject: `${statusEmoji[data.status] ?? '📦'} Поръчката ти: ${data.statusLabel}`,
+    subject: `Поръчката ти: ${data.statusLabel}`,
     html: `
-      <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #0f0f13; color: #f1f0f7; border-radius: 16px;">
+      <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #071d26; color: #d5e6e9; border-radius: 16px;">
         <div style="text-align: center; margin-bottom: 24px;">
-          <div style="font-size: 48px;">${statusEmoji[data.status] ?? '📦'}</div>
           <h2 style="font-size: 20px; font-weight: 900; margin: 8px 0;">${data.statusLabel}</h2>
         </div>
-        <p style="color: #8884a0; text-align: center; margin-bottom: 24px;">
-          Здравей <strong>${data.buyerName}</strong>! Поръчката ти за <strong>${data.listingTitle}</strong> е с нов статус: <strong style="color: #f97316;">${data.statusLabel}</strong>.
+        <p style="color: #80a2ae; text-align: center; margin-bottom: 24px;">
+          Здравей <strong>${data.buyerName}</strong>! Поръчката ти за <strong>${data.listingTitle}</strong> е с нов статус: <strong style="color: #f08a24;">${data.statusLabel}</strong>.
         </p>
         ${data.status === 'completed' ? `
           <div style="background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); border-radius: 10px; padding: 16px; text-align: center; margin-bottom: 24px;">
             <p style="color: #22c55e; font-weight: 700; margin: 0;">Поръчката е завършена! Моля, остави ревю.</p>
           </div>
         ` : ''}
-        <a href="${APP_URL}/dashboard/orders" style="display: block; text-align: center; background: #f97316; color: #fff; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700;">Виж поръчката</a>
+        <a href="${APP_URL}/dashboard/orders" style="display: block; text-align: center; background: #f08a24; color: #1f1300; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700;">Виж поръчката</a>
       </div>
     `,
   }
@@ -127,22 +120,21 @@ function orderStatusUpdate(data: {
 
 function listingFlagged(data: { ownerName: string; listingTitle: string; note: string }) {
   return {
-    subject: `⚠️ Обявата ти се нуждае от редакция — ${data.listingTitle}`,
+    subject: `Обявата ти се нуждае от редакция — ${data.listingTitle}`,
     html: `
-      <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #0f0f13; color: #f1f0f7; border-radius: 16px;">
+      <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #071d26; color: #d5e6e9; border-radius: 16px;">
         <div style="text-align: center; margin-bottom: 24px;">
-          <div style="font-size: 48px;">⚠️</div>
           <h2 style="font-size: 20px; font-weight: 900; margin: 8px 0;">Обявата ти е свалена от екипа ни</h2>
         </div>
-        <p style="color: #8884a0; margin-bottom: 16px;">
+        <p style="color: #80a2ae; margin-bottom: 16px;">
           Здравей <strong>${data.ownerName}</strong>! Обявата ти <strong>${data.listingTitle}</strong> беше временно скрита от сайта и се нуждае от редакция.
         </p>
         <div style="background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.3); border-radius: 10px; padding: 16px; margin-bottom: 24px;">
           <p style="font-size: 12px; color: #eab308; margin: 0 0 6px; text-transform: uppercase; letter-spacing: 0.5px;">Причина</p>
           <p style="margin: 0;">${data.note}</p>
         </div>
-        <p style="color: #8884a0; margin-bottom: 24px;">След като направиш нужните промени, можеш сам да активираш обявата отново от твоя Dashboard.</p>
-        <a href="${APP_URL}/dashboard/listings" style="display: block; text-align: center; background: #f97316; color: #fff; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700;">Редактирай обявата</a>
+        <p style="color: #80a2ae; margin-bottom: 24px;">След като направиш нужните промени, можеш сам да активираш обявата отново от твоя Dashboard.</p>
+        <a href="${APP_URL}/dashboard/listings" style="display: block; text-align: center; background: #f08a24; color: #1f1300; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700;">Редактирай обявата</a>
       </div>
     `,
   }
@@ -201,27 +193,26 @@ export async function sendPlanChanged(
 
   const limitText = data.maxListings === null ? 'безлимитни обяви' : `до ${data.maxListings} активни обяви`
   const html = `
-    <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #0f0f13; color: #f1f0f7; border-radius: 16px;">
+    <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #071d26; color: #d5e6e9; border-radius: 16px;">
       <div style="text-align: center; margin-bottom: 24px;">
-        <div style="font-size: 48px;">💳</div>
         <h2 style="font-size: 20px; font-weight: 900; margin: 8px 0;">Планът на магазина ти е сменен</h2>
       </div>
-      <p style="color: #8884a0; margin-bottom: 16px;">
-        Здравей <strong>${data.ownerName}</strong>! Магазин <strong>${data.shopName}</strong> вече е на план <strong style="color: #f97316;">${data.planName}</strong> (${limitText}).
+      <p style="color: #80a2ae; margin-bottom: 16px;">
+        Здравей <strong>${data.ownerName}</strong>! Магазин <strong>${data.shopName}</strong> вече е на план <strong style="color: #f08a24;">${data.planName}</strong> (${limitText}).
       </p>
       ${data.hiddenCount > 0 ? `
         <div style="background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.3); border-radius: 10px; padding: 16px; margin-bottom: 24px;">
           <p style="margin: 0;"><strong>${data.hiddenCount}</strong> от обявите ти бяха скрити от сайта, защото надвишават лимита на плана. Не са изтрити — надгради плана, за да ги покажеш отново, или избери кои да останат активни от „Мои обяви“.</p>
         </div>
       ` : ''}
-      <a href="${APP_URL}/plans" style="display: block; text-align: center; background: #f97316; color: #fff; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700; margin-bottom: 10px;">Надгради плана</a>
-      <a href="${APP_URL}/dashboard/listings" style="display: block; text-align: center; color: #f97316; padding: 10px; text-decoration: none; font-weight: 600;">Към „Мои обяви“</a>
+      <a href="${APP_URL}/plans" style="display: block; text-align: center; background: #f08a24; color: #1f1300; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700; margin-bottom: 10px;">Надгради плана</a>
+      <a href="${APP_URL}/dashboard/listings" style="display: block; text-align: center; color: #f08a24; padding: 10px; text-decoration: none; font-weight: 600;">Към „Мои обяви“</a>
     </div>
   `
   await resend.emails.send({
     from: FROM,
     to: ownerEmail,
-    subject: `💳 Планът на ${data.shopName} е сменен на ${data.planName}`,
+    subject: `Планът на ${data.shopName} е сменен на ${data.planName}`,
     html,
   })
 }
@@ -242,15 +233,14 @@ export async function sendBroadcast(
 
   const body = escapeHtml(message).replace(/\n/g, '<br>')
   const html = `
-    <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #0f0f13; color: #f1f0f7; border-radius: 16px;">
+    <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #071d26; color: #d5e6e9; border-radius: 16px;">
       <div style="text-align: center; margin-bottom: 24px;">
-        <div style="font-size: 36px;">🖨️</div>
-        <h1 style="font-size: 22px; font-weight: 900; margin: 8px 0; color: #f97316;">${APP_NAME}</h1>
+        <h1 style="font-size: 22px; font-weight: 900; margin: 8px 0; color: #f08a24;">${APP_NAME}</h1>
       </div>
       <h2 style="font-size: 18px; margin-bottom: 12px;">${escapeHtml(subject)}</h2>
       <div style="color: #d4d2e0; line-height: 1.6; margin-bottom: 24px;">${body}</div>
-      <a href="${APP_URL}" style="display: block; text-align: center; background: #f97316; color: #fff; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700;">Към сайта</a>
-      <p style="text-align: center; font-size: 11px; color: #8884a0; margin-top: 24px;">
+      <a href="${APP_URL}" style="display: block; text-align: center; background: #f08a24; color: #1f1300; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700;">Към сайта</a>
+      <p style="text-align: center; font-size: 11px; color: #80a2ae; margin-top: 24px;">
         Получаваш това съобщение, защото имаш регистрация в ${APP_NAME}. Ако не искаш да получаваш съобщения, пиши ни в отговор на този имейл.
       </p>
     </div>

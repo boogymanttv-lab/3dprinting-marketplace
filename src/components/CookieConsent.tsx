@@ -30,7 +30,7 @@ export function CookieConsent() {
         style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
       >
         <p className="text-sm flex-1" style={{ color: 'var(--text)' }}>
-          🍪 Използваме бисквитки, необходими за функционирането на сайта (вход в акаунт, сесии) и за
+          Използваме бисквитки, необходими за функционирането на сайта (вход в акаунт, сесии) и за
           подобряване на изживяването Ви. Прочети повече в{' '}
           <Link href="/privacy" style={{ color: 'var(--accent)' }} className="font-semibold">
             Политиката за поверителност
@@ -39,7 +39,7 @@ export function CookieConsent() {
         <button
           onClick={accept}
           className="w-full md:w-auto px-5 py-2.5 rounded-xl text-sm font-bold flex-shrink-0"
-          style={{ background: 'var(--accent)', color: '#fff', border: 'none', cursor: 'pointer' }}
+          style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', cursor: 'pointer' }}
         >
           Разбрах
         </button>

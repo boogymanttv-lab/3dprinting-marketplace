@@ -11,20 +11,19 @@ export interface OrderRow { id: string; name: string; status: string; ends_at: s
 
 interface BasketItem { service: ServiceRow; listing: ListingOption | null }
 
-const KIND_INFO: Record<string, { title: string; icon: string; desc: string }> = {
-  promo: { title: 'Промо обява', icon: '🏷️', desc: 'Значка „Промо“ върху обявата.' },
-  vip:   { title: 'VIP обява',   icon: '⭐', desc: 'Златна рамка и значка VIP, над обикновените.' },
-  top:   { title: 'ТОП обява',   icon: '🔥', desc: 'Най-горе в списъците + значка ТОП.' },
-  ad:    { title: 'Реклами',     icon: '📣', desc: 'Ние пускаме реклама за теб. Изпълнява се ръчно до 48 часа. Можеш да избереш няколко канала наведнъж.' },
+const KIND_INFO: Record<string, { title: string; desc: string }> = {
+  promo: { title: 'Промо обява', desc: 'Значка „Промо“ върху обявата.' },
+  vip:   { title: 'VIP обява',   desc: 'Златна рамка и значка VIP, над обикновените.' },
+  top:   { title: 'ТОП обява',   desc: 'Най-горе в списъците + значка ТОП.' },
+  ad:    { title: 'Реклами',     desc: 'Ние пускаме реклама за теб. Изпълнява се ръчно до 48 часа. Можеш да избереш няколко канала наведнъж.' },
 }
-const CHANNEL_ICON: Record<string, string> = { facebook: '📘', instagram: '📸', google: '🔎', tiktok: '🎵' }
 const CHANNEL_NAME: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', google: 'Google', tiktok: 'TikTok' }
 const STATUS_LABEL: Record<string, string> = {
   active: 'Активна', pending: 'Чака изпълнение', in_progress: 'В изпълнение', done: 'Изпълнена', cancelled: 'Отказана',
 }
 
 function serviceLabel(s: ServiceRow) {
-  return `${s.channel ? `${CHANNEL_ICON[s.channel] ?? ''} ${CHANNEL_NAME[s.channel] ?? s.channel} · ` : ''}${s.days} ${s.days === 1 ? 'ден' : 'дни'}`
+  return `${s.channel ? `${CHANNEL_NAME[s.channel] ?? s.channel} · ` : ''}${s.days} ${s.days === 1 ? 'ден' : 'дни'}`
 }
 
 export function CreditsClient({ balance, topupStatus, services, listings, txs, orders }: {
@@ -114,7 +113,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
     <div className="space-y-8">
       {/* Баланс */}
       <div className="rounded-2xl border p-6 flex items-center justify-between flex-wrap gap-4"
-        style={{ background: 'rgba(249,115,22,0.06)', borderColor: 'var(--accent)' }}>
+        style={{ background: 'rgba(240,138,36,0.06)', borderColor: 'var(--accent)' }}>
         <div>
           <p className="text-xs uppercase tracking-widest" style={{ color: 'var(--muted)' }}>Твоят баланс</p>
           <p className="text-4xl font-black" style={{ color: 'var(--accent)' }}>{formatCredits(balance)}</p>
@@ -167,7 +166,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
           const info = KIND_INFO[kind]
           return (
             <div key={kind}>
-              <p className="text-sm font-bold">{info.icon} {info.title}</p>
+              <p className="text-sm font-bold">{info.title}</p>
               <p className="text-xs mb-2" style={{ color: 'var(--muted)' }}>{info.desc}</p>
               <div className="flex flex-wrap gap-2">
                 {list.map(s => {
@@ -177,7 +176,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
                     <button key={s.code} onClick={() => clickService(s)}
                       className="rounded-xl border px-3.5 py-2.5 text-left"
                       style={{
-                        background: active ? 'rgba(249,115,22,0.1)' : 'var(--card)',
+                        background: active ? 'rgba(240,138,36,0.1)' : 'var(--card)',
                         borderColor: active ? 'var(--accent)' : 'var(--border)',
                         color: 'var(--text)', cursor: 'pointer',
                       }}>
@@ -225,7 +224,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
             <div className="flex gap-2 items-center flex-wrap">
               <button onClick={addPicked} disabled={picked.size === 0}
                 className="text-sm font-bold px-5 py-2.5 rounded-xl"
-                style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: picked.size === 0 ? 0.5 : 1 }}>
+                style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: picked.size === 0 ? 0.5 : 1 }}>
                 Добави в пакета ({picked.size}) · {formatCredits(picked.size * picker.price_credits)}
               </button>
               <button onClick={() => setPicker(null)} className="text-sm px-4 py-2.5 rounded-xl"
@@ -240,7 +239,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
         {/* Пакет */}
         {basket.length > 0 && (
           <div className="rounded-2xl border p-5 space-y-3" style={{ background: 'var(--card)', borderColor: 'var(--accent)' }}>
-            <p className="font-bold text-sm">🛒 Твоят пакет ({basket.length})</p>
+            <p className="font-bold text-sm">Твоят пакет ({basket.length})</p>
             <div className="divide-y rounded-xl border overflow-hidden" style={{ borderColor: 'var(--border)' }}>
               {basket.map((b, i) => (
                 <div key={`${b.service.code}-${b.listing?.id ?? i}`} className="flex items-center gap-3 px-3.5 py-2.5 text-sm" style={{ borderColor: 'var(--border)' }}>
@@ -278,7 +277,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
             <div className="flex gap-2">
               <button onClick={buy} disabled={!canBuy}
                 className="text-sm font-bold px-5 py-2.5 rounded-xl"
-                style={{ background: 'var(--accent)', color: '#fff', border: 'none', opacity: canBuy ? 1 : 0.5 }}>
+                style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: canBuy ? 1 : 0.5 }}>
                 {busy === 'buy' ? 'Обработка...' : `Купи пакета за ${formatCredits(total)}`}
               </button>
               <button onClick={() => { setBasket([]); setDetails('') }} className="text-sm px-4 py-2.5 rounded-xl"
