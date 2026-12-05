@@ -17,6 +17,12 @@ import type { Metadata } from 'next'
 // Публична страница — без cookies, кешира се 60 сек. и се сервира от CDN
 export const revalidate = 60
 
+// Нужно, за да може динамичният маршрут да се кешира (ISR): страниците не се
+// генерират при build, а при първото отваряне, след което се сервират от кеша.
+export async function generateStaticParams() {
+  return []
+}
+
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
 
 // Една и съща заявка за metadata и за страницата (React cache я изпълнява само веднъж)
