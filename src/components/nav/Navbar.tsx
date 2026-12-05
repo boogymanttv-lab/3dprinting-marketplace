@@ -24,7 +24,7 @@ export function Navbar() {
 
   // Fetch/refresh auth user (once) + subscribe to auth changes
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUser(data.user))
+    supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null))
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => {
       setUser(session?.user ?? null)
@@ -32,33 +32,34 @@ export function Navbar() {
     return () => subscription.unsubscribe()
   }, [])
 
-  // Re-check shop/role whenever the user changes OR the route changes
-  // (e.g. right after creating a shop) — Navbar stays mounted across
-  // client-side navigation, so this can't just run once on mount.
+  // Shop/role/credits — една паралелна порция заявки при смяна на потребителя.
+  // При смяна на страница пре-проверяваме само дали вече има магазин (напр. веднага
+  // след създаване), а балансът се опреснява само в раздела с кредити.
   useEffect(() => {
     if (!user) { setHasShop(false); setIsAdmin(false); setCredits(null); return }
 
-    supabase
-      .from('credit_balances')
-      .select('balance')
-      .eq('user_id', user.id)
-      .maybeSingle()
-      .then(({ data }) => setCredits(data?.balance ?? 0))
+    Promise.all([
+      supabase.from('credit_balances').select('balance').eq('user_id', user.id).maybeSingle(),
+      supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle(),
+      supabase.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+    ]).then(([bal, shop, profile]) => {
+      setCredits(bal.data?.balance ?? 0)
+      setHasShop(!!shop.data)
+      setIsAdmin(!!profile.data?.role && profile.data.role !== 'user')
+    })
+  }, [user])
 
-    supabase
-      .from('shops')
-      .select('id')
-      .eq('owner_id', user.id)
-      .maybeSingle()
-      .then(({ data: shop }) => setHasShop(!!shop))
-
-    supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .maybeSingle()
-      .then(({ data: profile }) => setIsAdmin(!!profile?.role && profile.role !== 'user'))
-  }, [user, pathname])
+  useEffect(() => {
+    if (!user) return
+    if (!hasShop) {
+      supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
+        .then(({ data }) => { if (data) setHasShop(true) })
+    }
+    if (pathname.startsWith('/dashboard/credits') || pathname.startsWith('/dashboard/orders')) {
+      supabase.from('credit_balances').select('balance').eq('user_id', user.id).maybeSingle()
+        .then(({ data }) => setCredits(data?.balance ?? 0))
+    }
+  }, [pathname])
 
   // Close dropdown when clicking outside
   useEffect(() => {

@@ -1,3 +1,5 @@
+import { cache } from 'react'
+import { after } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
@@ -15,17 +17,26 @@ import type { Metadata } from 'next'
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const { id } = await params
+// Една и съща заявка за metadata и за страницата (React cache я изпълнява само веднъж)
+const getListing = cache(async (id: string) => {
   const supabase = await createClient()
-
-  const { data: listing } = await supabase
+  const { data } = await supabase
     .from('listings')
-    .select('title, description, price, currency, images, city, shop:shops!inner(name, is_active)')
+    .select(`
+      *,
+      shop:shops!inner(*, owner:profiles(full_name, avatar_url)),
+      category:categories(id, name, slug, parent_id)
+    `)
     .eq('id', id)
     .eq('is_active', true)
     .eq('shop.is_active', true)
     .maybeSingle()
+  return data
+})
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params
+  const listing = await getListing(id)
 
   if (!listing) return { title: 'Обявата не е намерена' }
 
@@ -58,64 +69,48 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function ListingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const supabase = await createClient()
-
-  const { data: listing } = await supabase
-    .from('listings')
-    .select(`
-      *,
-      shop:shops!inner(*, owner:profiles(full_name, avatar_url)),
-      category:categories(id, name, slug, parent_id)
-    `)
-    .eq('id', id)
-    .eq('is_active', true)
-    .eq('shop.is_active', true)
-    .maybeSingle()
-
+  const listing = await getListing(id)
   if (!listing) notFound()
 
-  // Increment view count (ignore errors)
-  await supabase.from('listings').update({ view_count: (listing.view_count ?? 0) + 1 }).eq('id', id)
+  const supabase = await createClient()
 
-  // Родителската категория се взима с отделна заявка (вместо вложен self-join,
-  // който при таблица, реферираща сама себе си, понякога връща грешни данни).
-  let categoryParent: { name: string; slug: string } | null = null
+  // Брояч на прегледи — след изпращане на отговора, не блокира рендирането
+  after(async () => {
+    await supabase.from('listings').update({ view_count: (listing.view_count ?? 0) + 1 }).eq('id', id)
+  })
+
+  // Всичко останало паралелно: родителска категория, ревюта, подобни обяви
   const categoryParentId = (listing.category as { parent_id?: string | null } | null)?.parent_id
-  if (categoryParentId) {
-    const { data: parentCat } = await supabase
-      .from('categories')
-      .select('name, slug')
-      .eq('id', categoryParentId)
-      .maybeSingle()
-    categoryParent = parentCat
-  }
-
-  // Fetch reviews
-  const { data: reviews } = await supabase
-    .from('reviews')
-    .select('*, reviewer:profiles(full_name, avatar_url)')
-    .eq('listing_id', id)
-    .order('created_at', { ascending: false })
-    .limit(10)
+  const [parentRes, reviewsRes, similarRes] = await Promise.all([
+    categoryParentId
+      ? supabase.from('categories').select('name, slug').eq('id', categoryParentId).maybeSingle()
+      : Promise.resolve({ data: null }),
+    supabase
+      .from('reviews')
+      .select('*, reviewer:profiles(full_name, avatar_url)')
+      .eq('listing_id', id)
+      .order('created_at', { ascending: false })
+      .limit(10),
+    listing.category_id
+      ? supabase
+          .from('listings')
+          .select('*, shop:shops!inner(id, name, city, rating, is_active), category:categories(id, name, slug)')
+          .eq('category_id', listing.category_id)
+          .eq('is_active', true)
+          .eq('shop.is_active', true)
+          .eq('is_request_order', false)
+          .neq('id', id)
+          .order('created_at', { ascending: false })
+          .limit(5)
+      : Promise.resolve({ data: null }),
+  ])
+  const categoryParent: { name: string; slug: string } | null = parentRes.data
+  const reviews = reviewsRes.data
 
   const l = listing as Listing & { shop: NonNullable<Listing['shop']> & { phone?: string } }
   const shareUrl = `${SITE_URL}/listings/${id}`
 
-  // Подобни обяви — от същата категория, различни от текущата
-  let similarListings: Listing[] = []
-  if (l.category_id) {
-    const { data: similar } = await supabase
-      .from('listings')
-      .select('*, shop:shops!inner(id, name, city, rating, is_active), category:categories(id, name, slug)')
-      .eq('category_id', l.category_id)
-      .eq('is_active', true)
-      .eq('shop.is_active', true)
-      .eq('is_request_order', false)
-      .neq('id', id)
-      .order('created_at', { ascending: false })
-      .limit(5)
-    similarListings = (similar ?? []) as Listing[]
-  }
+  const similarListings = (similarRes.data ?? []) as Listing[]
 
   const productJsonLd = {
     '@context': 'https://schema.org',

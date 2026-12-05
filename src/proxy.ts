@@ -59,6 +59,26 @@ export async function proxy(request: NextRequest) {
     })
   }
 
+  // Мрежова заявка към Supabase Auth на всяка страница е най-честата причина за бавно
+  // първо зареждане. Затова:
+  //  - посетители без сесия (няма auth cookie) не викат Supabase изобщо;
+  //  - публичните страници само опресняват сесията локално (getSession чете cookie-то
+  //    и ходи в мрежата само ако токенът е изтекъл);
+  //  - защитените пътища (/dashboard, /open-shop) продължават да проверяват през getUser.
+  const pathname = request.nextUrl.pathname
+  const isProtected = ['/dashboard', '/open-shop'].some(p => pathname.startsWith(p))
+  const hasAuthCookie = request.cookies.getAll().some(c => c.name.startsWith('sb-') && c.name.includes('auth-token'))
+
+  if (!hasAuthCookie) {
+    if (isProtected) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/login'
+      url.searchParams.set('redirectTo', pathname)
+      return NextResponse.redirect(url)
+    }
+    return NextResponse.next({ request })
+  }
+
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -80,17 +100,16 @@ export async function proxy(request: NextRequest) {
     }
   )
 
-  const { data: { user } } = await supabase.auth.getUser()
-
-  // Protected routes
-  const protectedPaths = ['/dashboard', '/open-shop']
-  const isProtected = protectedPaths.some(p => request.nextUrl.pathname.startsWith(p))
-
-  if (isProtected && !user) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/login'
-    url.searchParams.set('redirectTo', request.nextUrl.pathname)
-    return NextResponse.redirect(url)
+  if (isProtected) {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/login'
+      url.searchParams.set('redirectTo', pathname)
+      return NextResponse.redirect(url)
+    }
+  } else {
+    await supabase.auth.getSession()
   }
 
   return supabaseResponse

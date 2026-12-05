@@ -1,5 +1,7 @@
 import { Suspense } from 'react'
+import { unstable_cache } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { ListingCard } from '@/components/listings/ListingCard'
 import { CategoryBar } from '@/components/listings/CategoryBar'
 import { RecentlyViewedSection } from '@/components/listings/RecentlyViewedSection'
@@ -14,16 +16,31 @@ interface SearchParams { category?: string; sub?: string; q?: string; tab?: stri
 
 const PAGE_SIZE = 15
 
+// Публични данни, които почти не се променят — кешират се и не удрят базата на всяко зареждане
+const getCategories = unstable_cache(async () => {
+  const { data } = await createAdminClient().from('categories').select('*').order('sort_order')
+  return data ?? []
+}, ['home-categories'], { revalidate: 300 })
+
+const getHeroStats = unstable_cache(async () => {
+  const admin = createAdminClient()
+  const [{ count: shopCount }, { count: listingCount }, { data: cityRows }] = await Promise.all([
+    admin.from('shops').select('id', { count: 'exact', head: true }).eq('is_active', true),
+    admin.from('listings').select('id', { count: 'exact', head: true }).eq('is_active', true).eq('is_request_order', false),
+    admin.from('shops').select('city').eq('is_active', true).not('city', 'is', null),
+  ])
+  const cityCount = new Set((cityRows ?? []).map(r => r.city?.trim().toLowerCase()).filter(Boolean)).size
+  return { shopCount: shopCount ?? 0, listingCount: listingCount ?? 0, cityCount }
+}, ['home-stats'], { revalidate: 300 })
+
 export default async function HomePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams
   const tab = params.tab ?? 'listings'
   const supabase = await createClient()
 
-  // Fetch categories
-  const { data: allCategories } = await supabase
-    .from('categories')
-    .select('*')
-    .order('sort_order')
+  // Категории и статистики от кеша, паралелно
+  const [allCategories, heroStats] = await Promise.all([getCategories(), getHeroStats()])
+  const { shopCount, listingCount, cityCount } = heroStats
 
   const parentCats = allCategories?.filter(c => !c.parent_id) ?? []
   const subCats = allCategories?.filter(c => c.parent_id) ?? []
@@ -60,7 +77,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     }
   }
 
-  const { data: listings, count: listingTotal } = await listingsQuery
+  // Магазините се зареждат само ако се гледа табът „Онлайн магазини"
+  const shopsQuery = tab === 'stores'
+    ? supabase.from('shops').select('*, plan:plans(name)').eq('is_active', true).order('rating', { ascending: false }).limit(12)
+    : null
+
+  const [{ data: listings, count: listingTotal }, shopsRes] = await Promise.all([
+    listingsQuery,
+    shopsQuery ?? Promise.resolve({ data: null }),
+  ])
+  const shops = shopsRes.data
   const totalPages = Math.max(1, Math.ceil((listingTotal ?? 0) / PAGE_SIZE))
 
   const pageHref = (n: number) => {
@@ -72,22 +98,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     const s = qs.toString()
     return s ? `/?${s}` : '/'
   }
-
-  // Fetch shops
-  const { data: shops } = await supabase
-    .from('shops')
-    .select('*, plan:plans(name)')
-    .eq('is_active', true)
-    .order('rating', { ascending: false })
-    .limit(12)
-
-  // Статистики за социално доказателство в hero секцията
-  const [{ count: shopCount }, { count: listingCount }, { data: cityRows }] = await Promise.all([
-    supabase.from('shops').select('id', { count: 'exact', head: true }).eq('is_active', true),
-    supabase.from('listings').select('id', { count: 'exact', head: true }).eq('is_active', true).eq('is_request_order', false),
-    supabase.from('shops').select('city').eq('is_active', true).not('city', 'is', null),
-  ])
-  const cityCount = new Set((cityRows ?? []).map(r => r.city?.trim().toLowerCase()).filter(Boolean)).size
 
   return (
     <div>
