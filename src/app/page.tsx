@@ -1,6 +1,5 @@
 import { Suspense } from 'react'
 import { unstable_cache } from 'next/cache'
-import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { ListingCard } from '@/components/listings/ListingCard'
 import { CategoryBar } from '@/components/listings/CategoryBar'
@@ -36,8 +35,6 @@ const getHeroStats = unstable_cache(async () => {
 export default async function HomePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams
   const tab = params.tab ?? 'listings'
-  const supabase = await createClient()
-
   // Категории и статистики от кеша, паралелно
   const [allCategories, heroStats] = await Promise.all([getCategories(), getHeroStats()])
   const { shopCount, listingCount, cityCount } = heroStats
@@ -45,48 +42,56 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const parentCats = allCategories?.filter(c => !c.parent_id) ?? []
   const subCats = allCategories?.filter(c => c.parent_id) ?? []
 
-  // Пагинация
   const page = Math.max(1, parseInt(params.page ?? '1', 10) || 1)
-  const from = (page - 1) * PAGE_SIZE
-  const to = from + PAGE_SIZE - 1
 
-  // Build query for listings
-  let listingsQuery = supabase
-    .from('listings')
-    .select('*, shop:shops!inner(id, name, city, rating, is_active), category:categories(id, name, slug)', { count: 'exact' })
-    .eq('is_active', true)
-    .eq('shop.is_active', true)
-    .eq('is_request_order', false)
-    .order('promo_rank', { ascending: false })
-    .order('created_at', { ascending: false })
-    .range(from, to)
+  // Обявите/магазините са публични данни — кешират се 60 сек. по комбинация от филтри,
+  // затова повторните зареждания са мигновени и не удрят базата.
+  const getFeed = unstable_cache(
+    async (q: string, sub: string, category: string, pg: number, withShops: boolean) => {
+      const db = createAdminClient()
+      const from = (pg - 1) * PAGE_SIZE
+      const to = from + PAGE_SIZE - 1
 
-  if (params.q) {
-    listingsQuery = listingsQuery.textSearch('title', params.q, { type: 'websearch' })
-  }
-  if (params.sub) {
-    const cat = allCategories?.find(c => c.slug === params.sub)
-    if (cat) listingsQuery = listingsQuery.eq('category_id', cat.id)
-  } else if (params.category) {
-    const parent = allCategories?.find(c => c.slug === params.category)
-    if (parent) {
-      const childIds = allCategories?.filter(c => c.parent_id === parent.id).map(c => c.id) ?? []
-      if (childIds.length > 0) {
-        listingsQuery = listingsQuery.in('category_id', [parent.id, ...childIds])
+      let listingsQuery = db
+        .from('listings')
+        .select('*, shop:shops!inner(id, name, city, rating, is_active), category:categories(id, name, slug)', { count: 'exact' })
+        .eq('is_active', true)
+        .eq('shop.is_active', true)
+        .eq('is_request_order', false)
+        .order('promo_rank', { ascending: false })
+        .order('created_at', { ascending: false })
+        .range(from, to)
+
+      if (q) listingsQuery = listingsQuery.textSearch('title', q, { type: 'websearch' })
+      if (sub) {
+        const cat = allCategories.find(c => c.slug === sub)
+        if (cat) listingsQuery = listingsQuery.eq('category_id', cat.id)
+      } else if (category) {
+        const parent = allCategories.find(c => c.slug === category)
+        if (parent) {
+          const childIds = allCategories.filter(c => c.parent_id === parent.id).map(c => c.id)
+          if (childIds.length > 0) listingsQuery = listingsQuery.in('category_id', [parent.id, ...childIds])
+        }
       }
-    }
-  }
 
-  // Магазините се зареждат само ако се гледа табът „Онлайн магазини"
-  const shopsQuery = tab === 'stores'
-    ? supabase.from('shops').select('*, plan:plans(name)').eq('is_active', true).order('rating', { ascending: false }).limit(12)
-    : null
+      const shopsQuery = withShops
+        ? db.from('shops').select('*, plan:plans(name)').eq('is_active', true).order('rating', { ascending: false }).limit(12)
+        : null
 
-  const [{ data: listings, count: listingTotal }, shopsRes] = await Promise.all([
-    listingsQuery,
-    shopsQuery ?? Promise.resolve({ data: null }),
-  ])
-  const shops = shopsRes.data
+      const [{ data: listings, count }, shopsRes] = await Promise.all([
+        listingsQuery,
+        shopsQuery ?? Promise.resolve({ data: null }),
+      ])
+      return { listings: listings ?? [], count: count ?? 0, shops: shopsRes.data }
+    },
+    ['home-feed'],
+    { revalidate: 60 },
+  )
+
+  const feed = await getFeed(params.q ?? '', params.sub ?? '', params.category ?? '', page, tab === 'stores')
+  const listings = feed.listings as unknown as Listing[]
+  const listingTotal = feed.count
+  const shops = feed.shops as unknown as Shop[] | null
   const totalPages = Math.max(1, Math.ceil((listingTotal ?? 0) / PAGE_SIZE))
 
   const pageHref = (n: number) => {

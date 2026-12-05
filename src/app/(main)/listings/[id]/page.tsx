@@ -1,6 +1,5 @@
 import { cache } from 'react'
-import { after } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -15,11 +14,14 @@ import { RecordRecentlyViewed } from '@/components/listings/RecordRecentlyViewed
 import { VerifiedSellerBadge } from '@/components/shops/VerifiedSellerBadge'
 import type { Metadata } from 'next'
 
+// Публична страница — без cookies, кешира се 60 сек. и се сервира от CDN
+export const revalidate = 60
+
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
 
 // Една и съща заявка за metadata и за страницата (React cache я изпълнява само веднъж)
 const getListing = cache(async (id: string) => {
-  const supabase = await createClient()
+  const supabase = createAdminClient()
   const { data } = await supabase
     .from('listings')
     .select(`
@@ -72,12 +74,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   const listing = await getListing(id)
   if (!listing) notFound()
 
-  const supabase = await createClient()
-
-  // Брояч на прегледи — след изпращане на отговора, не блокира рендирането
-  after(async () => {
-    await supabase.from('listings').update({ view_count: (listing.view_count ?? 0) + 1 }).eq('id', id)
-  })
+  const supabase = createAdminClient()
 
   // Всичко останало паралелно: родителска категория, ревюта, подобни обяви
   const categoryParentId = (listing.category as { parent_id?: string | null } | null)?.parent_id
