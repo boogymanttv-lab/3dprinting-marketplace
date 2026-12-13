@@ -16,9 +16,6 @@ export const metadata: Metadata = {
   description: 'Купувай и продавай филамент, принтери и 3D принтирани продукти в България',
   keywords: ['3D принтиране', 'филамент', 'PLA', 'PETG', 'marketplace', 'обяви', 'България'],
   metadataBase: new URL(SITE_URL),
-  alternates: {
-    canonical: '/',
-  },
   robots: {
     index: true,
     follow: true,

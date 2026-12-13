@@ -7,7 +7,11 @@ import { sendPlanChanged } from '@/lib/email'
 //   може да избере коя да е активна от "Мои обяви".
 // След това праща имейл на собственика (винаги — и при ръчна смяна на план).
 // `admin` трябва да е service-role клиент.
-export async function applyPlanLimitAndNotify(admin: SupabaseClient, shopId: string): Promise<number> {
+export async function applyPlanLimitAndNotify(
+  admin: SupabaseClient,
+  shopId: string,
+  opts: { onlyIfHidden?: boolean } = {},
+): Promise<number> {
   const { data: shop } = await admin
     .from('shops')
     .select('name, plan:plans(name, max_listings), owner:profiles(email, full_name)')
@@ -37,7 +41,8 @@ export async function applyPlanLimitAndNotify(admin: SupabaseClient, shopId: str
     }
   }
 
-  if (owner?.email) {
+  // При промяна на лимита от админа пишем само на засегнатите магазини
+  if (owner?.email && (!opts.onlyIfHidden || hiddenCount > 0)) {
     try {
       await sendPlanChanged(owner.email, {
         ownerName: owner.full_name ?? 'Продавач',

@@ -74,23 +74,33 @@ export async function generateStaticParams() {
   return (data ?? []).map(c => ({ slug: c.slug }))
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: {
+  params: Promise<{ slug: string }>
+  searchParams: Promise<{ sub?: string }>
+}): Promise<Metadata> {
   const { slug } = await params
+  const { sub } = await searchParams
   const category = await getCategory(slug)
-  if (!category) return { title: 'Категорията не е намерена' }
+  if (!category) return { title: 'Категорията не е намерена', robots: { index: false, follow: false } }
 
-  const { intro } = getCategoryCopy(category.name)
-  const title = `${category.name} — обяви за 3D принтиране`
+  // Подкатегория (?sub=) — собствено заглавие и canonical, за да се индексира отделно
+  const subCat = sub ? await getCategory(sub) : null
+  const isSub = !!subCat && subCat.parent_id === category.id
+  const name = isSub ? `${subCat!.name} — ${category.name}` : category.name
+  const url = isSub ? `${SITE_URL}/category/${slug}?sub=${subCat!.slug}` : `${SITE_URL}/category/${slug}`
+
+  const { intro } = getCategoryCopy(isSub ? subCat!.name : category.name)
+  const title = `${name} — обяви за 3D принтиране`
   const description = intro.slice(0, 155)
 
   return {
     title,
     description,
-    alternates: { canonical: `${SITE_URL}/category/${slug}` },
+    alternates: { canonical: url },
     openGraph: {
       title,
       description,
-      url: `${SITE_URL}/category/${slug}`,
+      url,
       type: 'website',
       images: [{ url: '/og-image.png', width: 1200, height: 630, alt: '3DPrintingBG' }],
     },
@@ -179,7 +189,7 @@ export default async function CategoryPage({
             <Link href="/" className="hover:underline">Начало</Link> / {category.name}
           </p>
           <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-3">
-            {category.name}
+            {subCategories.find(c => c.slug === sub)?.name ?? category.name}
           </h1>
           <p className="text-sm md:text-base leading-relaxed" style={{ color: 'var(--muted)' }}>
             {intro}

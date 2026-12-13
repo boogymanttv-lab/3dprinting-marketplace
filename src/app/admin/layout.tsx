@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { ROLE_LABELS } from '@/types'
-import { LayoutDashboard, Users, Package, Store, ShoppingBag, Mail, Gift, Gem, FileText } from 'lucide-react'
+import { LayoutDashboard, Users, Package, Store, ShoppingBag, Mail, Gift, Gem, FileText, Layers } from 'lucide-react'
 import type { Metadata } from 'next'
 
 export const dynamic = 'force-dynamic'
@@ -20,6 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: '/admin/shops', icon: <Store size={16} />, label: 'Магазини', show: hasMinRole(role, 'operator') },
     { href: '/admin/orders', icon: <ShoppingBag size={16} />, label: 'Поръчки', show: hasMinRole(role, 'operator') },
     { href: '/admin/users', icon: <Users size={16} />, label: 'Потребители', show: hasMinRole(role, 'operator') },
+    { href: '/admin/plans', icon: <Layers size={16} />, label: 'Планове', show: role === 'super_admin' },
     { href: '/admin/email', icon: <Mail size={16} />, label: 'Имейли', show: role === 'super_admin' },
     { href: '/admin/promo', icon: <Gift size={16} />, label: 'Промо линкове', show: role === 'super_admin' },
     { href: '/admin/blog', icon: <FileText size={16} />, label: 'Блог', show: role === 'super_admin' },

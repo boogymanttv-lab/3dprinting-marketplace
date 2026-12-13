@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     .eq('is_active', true)
     .maybeSingle()
 
-  if (!shop) return { title: 'Магазинът не е намерен' }
+  if (!shop) return { title: 'Магазинът не е намерен', robots: { index: false, follow: false } }
 
   const title = shop.name
   const description = shop.description?.slice(0, 155)

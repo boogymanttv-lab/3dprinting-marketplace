@@ -8,6 +8,13 @@ import { SearchBar } from '@/components/search/SearchBar'
 import Link from 'next/link'
 import Image from 'next/image'
 import type { Listing, Shop, Category } from '@/types'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = {
+  title: { absolute: '3DPrintingBG — Маркетплейс за 3D принтиране в България' },
+  description: 'Купувай и продавай 3D принтери, филамент, смола и 3D принтирани изделия от местни продавачи в цяла България. Сравни обяви и пиши директно на магазина.',
+  alternates: { canonical: '/' },
+}
 
 export const revalidate = 60
 

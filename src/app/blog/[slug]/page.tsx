@@ -11,7 +11,7 @@ export const revalidate = 300
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const post = await getPublishedPost(slug)
-  if (!post) return { title: 'Статията не е намерена' }
+  if (!post) return { title: 'Статията не е намерена', robots: { index: false, follow: false } }
 
   const image = post.cover_url ?? '/og-image.png'
   return {

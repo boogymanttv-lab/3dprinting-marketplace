@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const supabase = await createClient()
   const { data: request } = await supabase.from('requests').select('title, description').eq('id', id).maybeSingle()
 
-  if (!request) return { title: 'Заявката не е намерена' }
+  if (!request) return { title: 'Заявката не е намерена', robots: { index: false, follow: false } }
 
   return {
     title: `${request.title} — Заяви поръчка`,

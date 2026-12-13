@@ -46,11 +46,13 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params
   const listing = await getListing(id)
 
-  if (!listing) return { title: 'Обявата не е намерена' }
+  if (!listing) return { title: 'Обявата не е намерена', robots: { index: false, follow: false } }
 
   const shop = Array.isArray(listing.shop) ? listing.shop[0] : listing.shop
   const priceLabel = formatPrice(listing.price, listing.currency)
-  const title = `${listing.title} — ${priceLabel}`
+  const cleanTitle = listing.title.replace(/\s+/g, ' ').trim()
+  const shortTitle = cleanTitle.length > 55 ? `${cleanTitle.slice(0, 54).replace(/[\s,.;:—-]+\S*$/, '')}…` : cleanTitle
+  const title = `${shortTitle} — ${priceLabel}`
   const description = listing.description?.slice(0, 155)
     ?? `${listing.title} — ${priceLabel}${listing.city ? ` в ${listing.city}` : ''}. Купи от ${shop?.name ?? 'магазин'} в 3DPrintingBG.`
   const image = listing.images?.[0]

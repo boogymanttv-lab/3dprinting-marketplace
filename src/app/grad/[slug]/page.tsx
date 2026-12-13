@@ -29,7 +29,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const city = findCityBySlug(slug)
-  if (!city) return { title: 'Градът не е намерен' }
+  if (!city) return { title: 'Градът не е намерен', robots: { index: false, follow: false } }
 
   const title = `3D печат в ${city.name} — продавачи и обяви`
   const description = `Намери 3D принтери, филамент и 3D принтирани продукти от продавачи в ${city.name}. Разгледай магазини, обяви и услуги за 3D печат директно в твоя град.`

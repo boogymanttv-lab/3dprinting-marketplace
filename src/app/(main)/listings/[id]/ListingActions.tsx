@@ -48,7 +48,7 @@ export function ImageGallery({ images, title }: { images: string[]; title: strin
               className="w-16 h-16 rounded-lg overflow-hidden border-2 flex-shrink-0 relative"
               style={{ borderColor: i === active ? 'var(--accent)' : 'var(--border)', background: 'none', padding: 0, cursor: 'pointer' }}
             >
-              <Image src={img} alt="" fill className="object-cover" />
+              <Image src={img} alt={`${title} — снимка ${i + 1}`} fill className="object-cover" />
             </button>
           ))}
         </div>

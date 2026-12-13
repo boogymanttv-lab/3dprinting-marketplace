@@ -22,8 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .limit(2000),
     admin
       .from('categories')
-      .select('slug')
-      .is('parent_id', null),
+      .select('id, slug, parent_id'),
   ])
 
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -33,6 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/terms`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE_URL}/privacy`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.2 },
     { url: `${BASE_URL}/blog`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.5 },
+    { url: `${BASE_URL}/safety`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 },
     { url: `${BASE_URL}/faq`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.4 },
     { url: `${BASE_URL}/requests`, lastModified: new Date(), changeFrequency: 'hourly', priority: 0.7 },
   ]
@@ -64,7 +64,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }))
 
-  const categoryRoutes: MetadataRoute.Sitemap = (categories ?? []).map(c => ({
+  const parents = (categories ?? []).filter(c => !c.parent_id)
+  const subs = (categories ?? []).filter(c => c.parent_id)
+  const subRoutes: MetadataRoute.Sitemap = subs.flatMap(sc => {
+    const parent = parents.find(p => p.id === sc.parent_id)
+    return parent ? [{
+      url: `${BASE_URL}/category/${parent.slug}?sub=${sc.slug}`,
+      lastModified: new Date(),
+      changeFrequency: 'daily' as const,
+      priority: 0.6,
+    }] : []
+  })
+
+  const categoryRoutes: MetadataRoute.Sitemap = parents.map(c => ({
     url: `${BASE_URL}/category/${c.slug}`,
     lastModified: new Date(),
     changeFrequency: 'daily',
@@ -90,5 +102,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.6,
     }))
 
-  return [...staticRoutes, ...blogRoutes, ...categoryRoutes, ...cityRoutes, ...shopRoutes, ...listingRoutes]
+  return [...staticRoutes, ...blogRoutes, ...categoryRoutes, ...subRoutes, ...cityRoutes, ...shopRoutes, ...listingRoutes]
 }
