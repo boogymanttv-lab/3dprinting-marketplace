@@ -1,4 +1,4 @@
-import { BULGARIAN_CITIES } from '@/lib/cities'
+import { findCityByName } from '@/lib/cities'
 import { metaDescription } from '@/lib/seo'
 import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
@@ -67,7 +67,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
   if (error) throw error
   if (!shop) notFound()
 
-  const city = BULGARIAN_CITIES.find(item => item.name.toLowerCase() === shop.city?.trim().toLowerCase())
+  const city = findCityByName(shop.city)
   const { data: listings, error: listingError } = await supabase
     .from('listings')
     .select('*, shop:shops(id, name, city, rating), category:categories(id, name, slug)')

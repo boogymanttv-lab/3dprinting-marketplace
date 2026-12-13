@@ -44,6 +44,11 @@ export function findCityBySlug(slug: string): CityEntry | undefined {
   return BULGARIAN_CITIES.find(c => c.slug === slug)
 }
 
+export function findCityByName(name?: string | null): CityEntry | undefined {
+  const normalized = name?.trim().toLowerCase()
+  return BULGARIAN_CITIES.find(city => city.name.toLowerCase() === normalized)
+}
+
 export function cityLocation(name: string): string {
   return `${/^[вф]/i.test(name) ? 'във' : 'в'} ${name}`
 }

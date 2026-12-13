@@ -13,7 +13,7 @@ function loadTypeScript(file, modules = {}) {
 }
 
 const { catalogPage, catalogHref, categoryScope, isPublicId, metaDescription } = loadTypeScript('seo')
-const { cityLocation } = loadTypeScript('cities')
+const { cityLocation, findCityByName } = loadTypeScript('cities')
 const { getSubcategoryCopy, hasSubcategoryEditorial } = loadTypeScript('category-copy')
 const { isBlogSchemaUnavailable } = loadTypeScript('blog', { react: { cache: fn => fn } })
 
@@ -50,6 +50,9 @@ test('empty subcategories need distinct editorial copy to qualify for indexing',
 test('SEO helpers keep text readable and recognize only the expected absent blog schema', () => {
   assert.equal(cityLocation('Варна'), 'във Варна')
   assert.equal(cityLocation('Шумен'), 'в Шумен')
+  assert.equal(findCityByName(' БЛАГОЕВГРАД ')?.slug, 'blagoevgrad')
+  assert.equal(findCityByName('Асеновград')?.slug, 'asenovgrad')
+  assert.equal(findCityByName('непознат град'), undefined)
   assert.equal(metaDescription('   Печат   по поръчка  ', 15), 'Печат по…')
   assert.equal(isPublicId('00000000-0000-4000-8000-000000000000'), true)
   assert.equal(isPublicId('not-a-uuid'), false)
@@ -102,6 +105,21 @@ test('priority pages have server-rendered main headings and their canonical URLs
   }
 })
 
+test('public listings link back to their city even without a local shop', { skip: !origin }, async () => {
+  for (const slug of ['blagoevgrad', 'asenovgrad']) {
+    const path = '/grad/' + slug
+    const city = await get(path, bot)
+    if (city.status === 404) continue
+    assert.equal(city.status, 200, path)
+    const [id] = listingIds(city.html)
+    if (!id) continue
+    const listing = await get('/listings/' + id, bot)
+    assert.equal(listing.status, 200)
+    const main = listing.html.match(/<main[^>]*>(.*?)<\/main>/s)?.[1] ?? ''
+    assert.ok(main.includes(`href="${path}"`), path)
+  }
+})
+
 test('catalog page two has its own canonical, distinct items and crawlable pagination', { skip: !origin }, async () => {
   const [first, second, alias] = await Promise.all(['/', '/?page=2', '/?page=1'].map(path => get(path, bot)))
   assert.equal(second.status, 200)
@@ -132,15 +150,21 @@ test('sitemap and structured data match valid public content', { skip: !origin }
   const xml = await get('/sitemap.xml')
   assert.equal(xml.status, 200)
   assert.match(xml.html, /<loc>[^<]+\/grad\/varna<\/loc>/)
-  assert.doesNotMatch(xml.html, /\/category\/uslugi\?sub=(?:3d-dizain|skanirane)</)
-  assert.doesNotMatch(xml.html, /\/category\/printirati-izdeliq\?sub=(?:gaming|phone-accessories)</)
-  assert.match(xml.html, /\/category\/printirati-izdeliq\?sub=chasti-komponenti</)
   assert.doesNotMatch(xml.html, /<loc>[^<]+\/category\/uslugi<\/loc>\s*<lastmod>/)
-  const empty = await get('/category/uslugi?sub=3d-dizain', bot)
-  assert.equal(empty.status, 200)
-  assert.match(robots(empty.html), /\bnoindex\b/)
-  assert.equal(canonical(empty.html), canonicalOrigin + '/category/uslugi?sub=3d-dizain')
-  assert.equal(listingIds(empty.html).size, 0)
+  const subcategories = [
+    ['uslugi', '3d-dizain'], ['uslugi', 'skanirane'], ['uslugi', 'printnirane-poruchka'],
+    ['printirati-izdeliq', 'gaming'], ['printirati-izdeliq', 'phone-accessories'],
+    ['printirati-izdeliq', 'chasti-komponenti'],
+  ]
+  for (const [parent, sub] of subcategories) {
+    const path = `/category/${parent}?sub=${sub}`
+    const page = await get(path, bot)
+    assert.equal(page.status, 200, path)
+    assert.equal(canonical(page.html), canonicalOrigin + path, path)
+    const eligible = listingIds(page.html).size > 0 || hasSubcategoryEditorial(parent, sub)
+    assert.equal(/\bnoindex\b/.test(robots(page.html)), !eligible, path)
+    assert.equal(xml.html.includes(`<loc>${canonicalOrigin}${path}</loc>`), eligible, path)
+  }
   const firstProduct = xml.html.match(/<loc>[^<]+(\/listings\/[\da-f-]+)<\/loc>/)?.[1]
   assert.ok(firstProduct)
   const product = await get(firstProduct, bot)

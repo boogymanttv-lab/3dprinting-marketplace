@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { findCityByName } from '@/lib/cities'
 import { isPublicId, metaDescription } from '@/lib/seo'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { notFound } from 'next/navigation'
@@ -118,6 +119,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   const reviews = reviewsRes.data
 
   const l = listing as Listing & { shop: NonNullable<Listing['shop']> & { phone?: string } }
+  const city = l.is_request_order ? undefined : findCityByName(l.city)
   const shareUrl = `${SITE_URL}/listings/${id}`
 
   const similarListings = (similarRes.data ?? []) as Listing[]
@@ -255,7 +257,12 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
             </div>
 
             <div className="flex items-center gap-3 mb-5 text-xs" style={{ color: 'var(--muted)' }}>
-              {l.city && <span className="flex items-center gap-1"><MapPin size={11} />{l.city}</span>}
+              {l.city && (
+                <span className="flex items-center gap-1">
+                  <MapPin size={11} />
+                  {city ? <Link href={`/grad/${city.slug}`} className="hover:underline">{l.city}</Link> : l.city}
+                </span>
+              )}
               <span className="flex items-center gap-1"><Eye size={11} />{l.view_count} прегледа</span>
               <span>{formatRelativeTime(l.created_at)}</span>
             </div>
