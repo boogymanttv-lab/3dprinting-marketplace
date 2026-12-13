@@ -139,11 +139,19 @@ export function saveAnalyticsConsent(choice: AnalyticsConsent) {
 }
 
 function removeAnalyticsCookies() {
-  for (const cookie of document.cookie.split(';')) {
-    const name = cookie.split('=', 1)[0].trim()
-    if (name === `${COOKIE_PREFIX}_ga` || name === `${COOKIE_PREFIX}_ga_${GA4_ID.slice(2)}`) {
-      document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`
-    }
+  const cookieNames = new Set(document.cookie.split(';').map(cookie => cookie.split('=', 1)[0].trim()))
+  const streamCookie = `_ga_${GA4_ID.slice(2)}`
+  const namesToRemove = [`${COOKIE_PREFIX}_ga`, `${COOKIE_PREFIX}${streamCookie}`, streamCookie]
+  // A migrated destination can use the default cookie names instead of our configured prefix.
+  if (cookieNames.has(streamCookie)) namesToRemove.push('_ga')
+
+  const { hostname } = window.location
+  const domains = hostname.startsWith('www.') ? [hostname, hostname.slice(4)] : [hostname]
+  for (const name of namesToRemove) {
+    if (!cookieNames.has(name)) continue
+    const expired = `${name}=; Path=/; Max-Age=0; SameSite=Lax`
+    document.cookie = expired
+    for (const domain of domains) document.cookie = `${expired}; Domain=${domain}`
   }
 }
 

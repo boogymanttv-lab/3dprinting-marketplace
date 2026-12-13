@@ -27,8 +27,10 @@ function storage() {
   }
 }
 
-function browserFixture(measurement = measurementId, verified = 'true') {
-  const origin = 'https://marketplace.example'
+function browserFixture(measurement = measurementId, verified = 'true', {
+  origin = 'https://marketplace.example',
+  cookies = `printingbg_ga=1; printingbg_ga_${measurementId.slice(2)}=2; sb-auth-token=3`,
+} = {}) {
   const window = new EventTarget()
   window.location = new URL('/', origin)
   const localStorage = storage()
@@ -40,7 +42,7 @@ function browserFixture(measurement = measurementId, verified = 'true') {
     title: 'Private title email@example.test',
     createElement: () => ({}),
     head: { appendChild: script => scripts.push(script) },
-    get cookie() { return `printingbg_ga=1; printingbg_ga_${measurementId.slice(2)}=2; sb-auth-token=3` },
+    get cookie() { return cookies },
     set cookie(value) { cookiesRemoved.push(value) },
   }
   const globals = { window, localStorage, sessionStorage, document, navigator: {}, URLSearchParams, Event,
@@ -123,6 +125,30 @@ test('withdrawal disables the loaded tag, clears measurement state and prevents 
   assert.equal(browser.checkout.hasPendingCheckout(sessionId), false)
   assert.equal(browser.events().length, before + 1)
   assert.equal(browser.scripts.length, 1)
+})
+
+test('withdrawal clears default GA cookies on the current host and the www apex', () => {
+  const streamCookie = `_ga_${measurementId.slice(2)}`
+  const browser = browserFixture(measurementId, 'true', {
+    origin: 'https://www.marketplace.example',
+    cookies: `_ga=1; ${streamCookie}=2; _ga_OTHERSTREAM=3; sb-auth-token=4`,
+  })
+  browser.analytics.saveAnalyticsConsent('granted')
+  browser.scripts[0].onload()
+  browser.analytics.saveAnalyticsConsent('denied')
+  for (const name of ['_ga', streamCookie]) {
+    const expirations = browser.cookiesRemoved.filter(value => value.startsWith(`${name}=`))
+    assert.deepEqual(expirations, [
+      `${name}=; Path=/; Max-Age=0; SameSite=Lax`,
+      `${name}=; Path=/; Max-Age=0; SameSite=Lax; Domain=www.marketplace.example`,
+      `${name}=; Path=/; Max-Age=0; SameSite=Lax; Domain=marketplace.example`,
+    ])
+  }
+  assert.equal(browser.cookiesRemoved.some(value => /^(_ga_OTHERSTREAM|sb-auth-token)=/.test(value)), false)
+
+  const unrelated = browserFixture(measurementId, 'true', { cookies: '_ga=1; _ga_OTHERSTREAM=2' })
+  unrelated.analytics.saveAnalyticsConsent('denied')
+  assert.deepEqual(unrelated.cookiesRemoved, [])
 })
 
 test('withdrawal before gtag.js finishes loading drops queued views and actions', () => {
