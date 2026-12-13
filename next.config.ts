@@ -1,11 +1,6 @@
 import type { NextConfig } from "next";
 
-// Block hosted data sources even during prerendering on this development branch.
-if (process.env.STRIPE_MODE !== 'sandbox' || process.env.VERCEL_ENV === 'production' ||
-    process.env.NEXT_PUBLIC_GA4_STREAM_VERIFIED === 'true' ||
-    !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')) {
-  throw new Error('Mission 004B requires local Supabase. See docs/stripe-integration-report.md.')
-}
+import { verifyHostedSandbox } from './src/lib/billing/sandbox-db'
 
 const nextConfig: NextConfig = {
   images: {
@@ -26,4 +21,9 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default async function configureNext() {
+  if (!await verifyHostedSandbox(process.env)) {
+    throw new Error('Stripe Sandbox database verification failed. See docs/stripe-connect-fix.md.')
+  }
+  return nextConfig
+}

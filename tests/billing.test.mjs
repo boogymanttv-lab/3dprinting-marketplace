@@ -11,14 +11,15 @@ function load(file, modules = {}, env = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText
   const exports = {}
-  runInNewContext(code, { exports, process: { env }, require: name => {
+  runInNewContext(code, { exports, Buffer, AbortSignal, fetch: () => { throw new Error('Unexpected network request') }, process: { env }, require: name => {
     assert.ok(name in modules, name)
     return modules[name]
   } }, { filename: file })
   return exports
 }
 
-const policy = load('lib/billing/policy')
+const sandboxDb = load('lib/billing/sandbox-db',{}, {})
+const policy = load('lib/billing/policy', { './sandbox-db':sandboxDb })
 const connect = load('lib/billing/connect', { './policy':policy })
 const checkout = load('lib/billing/checkout', { './policy':policy })
 const hooks = load('lib/billing/webhook', {
@@ -26,10 +27,13 @@ const hooks = load('lib/billing/webhook', {
 })
 const metadata = { printingbg_ref: 'ref' }
 const ready = {
-  ...connect.accountParams('shop'), id:'acct_shop', details_submitted:true, charges_enabled:true, payouts_enabled:true,
-  requirements:{ currently_due:[], pending_verification:[], past_due:[], errors:[] },
-  capabilities:{ card_payments:'active', transfers:'active' },
+  ...connect.accountParams('shop','maker@example.com'), id:'acct_shop', livemode:false, closed:false,
+  defaults:{responsibilities:{fees_collector:'stripe',losses_collector:'stripe',requirements_collector:'stripe'}},
+  requirements:{ entries:[] },
+  configuration:{merchant:{applied:true,capabilities:{card_payments:{status:'active'},
+    stripe_balance:{payouts:{status:'active'}}}}},
 }
+const connectEvents = load('lib/billing/connect-events', { './policy':policy, './connect':connect })
 const order = { id:'ref',kind:'order_payment',account_id:'acct_shop',amount:250,fee:25,session_id:'cs_order' }
 const intent = { id:'pi', metadata, amount:250, amount_received:250,currency:'eur',application_fee_amount:25,
   latest_charge:'ch',status:'succeeded', livemode:false }
@@ -54,11 +58,17 @@ test('isolation refuses production, live keys, hosted DB and non-local URL', () 
 })
 
 test('hosted onboarding asks for full Dashboard and rejects unready or platform-liable sellers', () => {
-  assert.equal(policy.accountReady(ready),true)
-  for (const patch of [{charges_enabled:false},{payouts_enabled:false},{details_submitted:false},
-    {requirements:{currently_due:['document']}},{requirements:{pending_verification:['id']}},
-    {capabilities:{card_payments:'active'}},{controller:{...ready.controller,losses:{payments:'application'}}}]) {
-    assert.ok(!policy.accountReady({...ready,...patch}))
+  assert.equal(connect.sellerReadiness(ready).ready,true)
+  const params = connect.accountParams('shop','maker@example.com')
+  assert.equal(params.dashboard,'full')
+  assert.equal(params.defaults.responsibilities.losses_collector,'stripe')
+  assert.equal(params.defaults.responsibilities.fees_collector,'stripe')
+  for (const patch of [{closed:true},{livemode:true},{dashboard:'express'},{requirements:null},
+    {requirements:{entries:[{minimum_deadline:{status:'past_due'},errors:[]}]}},
+    {defaults:{responsibilities:{fees_collector:'stripe',losses_collector:'application'}}},
+    {configuration:{merchant:{applied:true,capabilities:{card_payments:{status:'active'},
+      stripe_balance:{payouts:{status:'restricted'}}}}}}]) {
+    assert.equal(connect.sellerReadiness({...ready,...patch}).ready,false)
   }
 })
 
@@ -73,7 +83,7 @@ test('server price, quantity, fee rounding and direct charge account survive cli
     plans:{fee_bps:1000},billing_checkouts:{id:'ref'},
   }
   const context = {user:{id:'buyer'},base:'http://localhost:3000',admin:{from:t=>query(tables[t])},
-    stripe:{accounts:{retrieve:async()=>ready},checkout:{sessions:{create:async(p,o)=>{
+    stripe:{v2:{core:{accounts:{retrieve:async()=>ready}}},checkout:{sessions:{create:async(p,o)=>{
       params=p; options=o
       return {...paid,url:'hosted'}
     }}}}}
@@ -153,7 +163,7 @@ test('unauthorized portal request cannot create a Stripe session even with a sup
 
 test('decline, delayed completion, fee reconciliation, refund and dispute stay account-scoped', async () => {
   const saved = []
-  const charge = { id:'ch',payment_intent:'pi',application_fee:'fee',currency:'eur',amount:250,
+  const charge = { id:'ch',payment_intent:'pi',application_fee:null,currency:'eur',amount:250,
     amount_refunded:100,paid:true,refunded:false,livemode:false }
   let session = {...paid,payment_status:'unpaid'}
   const ctx = {admin:{from:()=>query(order), rpc:(_,args)=>{
@@ -168,7 +178,7 @@ test('decline, delayed completion, fee reconciliation, refund and dispute stay a
     }}},
     paymentIntents:{retrieve:async()=>intent},charges:{retrieve:async()=>charge},
     disputes:{retrieve:async()=>({id:'dp',charge:'ch',amount:250,status:'lost',currency:'eur',balance_transactions:[]})},
-    applicationFees:{retrieve:async()=>({id:'fee',account:'acct_shop',charge:'ch',amount:25,amount_refunded:10,currency:'eur'})},
+    applicationFees:{retrieve:async()=>({id:'fee',account:'acct_shop',charge:'ch',amount:25,amount_refunded:10,currency:'eur',livemode:false})},
   }}
   const send = (type,object,account='acct_shop') => hooks.handleEvent(ctx,{type,data:{object},account})
   await assert.rejects(send('checkout.session.completed',session,'acct_other'))
@@ -183,6 +193,85 @@ test('decline, delayed completion, fee reconciliation, refund and dispute stay a
   assert.equal(saved.at(-1).refunded,100)
   await send('application_fee.refunded',{id:'fee'},null)
   assert.equal(saved.at(-1).net_fee,15)
+  charge.application_fee = 'wrong_fee'
+  await assert.rejects(send('application_fee.refunded',{id:'fee'},null))
+  charge.application_fee = 'fee'
+  await send('application_fee.refunded',{id:'fee'},null)
+  assert.equal(saved.at(-1).net_fee,15)
   await send('charge.dispute.closed',{id:'dp'})
   assert.equal(saved.at(-1).status,'lost')
+})
+
+test('v2 onboarding sends a fixed-version Account Link without configurations', async () => {
+  const mock = {rawRequest:async (method,path,data,options) => {
+    assert.equal(method,'POST')
+    assert.equal(path,'/v2/core/account_links')
+    assert.equal(options.apiVersion,'2026-11-18.endive')
+    assert.equal(data.account,'acct_shop')
+    assert.ok(!('configurations' in data.use_case.account_onboarding))
+    return {account:'acct_shop',url:'https://connect.stripe.com/fixture',livemode:false}
+  }}
+  assert.equal(await connect.createOnboardingLink(mock,'acct_shop','http://localhost:3000'),
+    'https://connect.stripe.com/fixture')
+})
+
+test('thin event verifies its own secret, refetches Sandbox event and refreshes the matching seller', async () => {
+  const stripe = new Stripe('sk_test_fixture')
+  const env = {
+    PRINTINGBG_SANDBOX_THIN_WEBHOOK_SECRET:'whsec_' + randomUUID(),
+    PRINTINGBG_SANDBOX_WEBHOOK_SECRET:'whsec_' + randomUUID(),
+  }
+  const fixture = {id:'evt_fixture',object:'v2.core.event',livemode:false,
+    type:'v2.core.account[configuration.merchant].capability_status_updated',
+    related_object:{id:'acct_shop',type:'v2.core.account',url:'/v2/core/accounts/acct_shop'}}
+  const parse = (payload,secret) => {
+    const body=JSON.stringify(payload)
+    const signed=Stripe.webhooks.generateTestHeaderString({payload:body,secret})
+    return connectEvents.verifyConnectEvent(stripe,body,signed,env)
+  }
+  const event = parse(fixture,env.PRINTINGBG_SANDBOX_THIN_WEBHOOK_SECRET)
+  assert.throws(()=>parse(fixture,env.PRINTINGBG_SANDBOX_WEBHOOK_SECRET))
+  assert.throws(()=>parse({...fixture,livemode:true},env.PRINTINGBG_SANDBOX_THIN_WEBHOOK_SECRET))
+  let pulled = fixture, calls = 0
+  const ctx = {admin:{from:()=>query({id:'shop'})},stripe:{v2:{core:{
+    events:{retrieve:async(id,_,opts)=>{
+      assert.equal(id,fixture.id)
+      assert.equal(opts.apiVersion,'2026-11-18.endive')
+      return pulled
+    }},
+    accounts:{retrieve:async id=>{assert.equal(id,'acct_shop');calls++;return ready}},
+  }}}}
+  await connectEvents.handleConnectEvent(ctx,event)
+  pulled={...fixture,related_object:{...fixture.related_object,id:'acct_other'}}
+  await assert.rejects(connectEvents.handleConnectEvent(ctx,event))
+  assert.equal(calls,1)
+})
+
+test('hosted Supabase requires the exact test ref, scoped keys and correct marker', async () => {
+  const ref = 'abcdefghijklmnopqrst'
+  const platform = 'acct_fixture'
+  const env = { STRIPE_MODE:'sandbox', PRINTINGBG_SANDBOX_SUPABASE_REF:ref, NEXT_PUBLIC_SUPABASE_URL:'https://'+ref+'.supabase.co',
+    PRINTINGBG_STRIPE_SANDBOX_ACCOUNT:platform, NEXT_PUBLIC_SUPABASE_ANON_KEY:'sb_publishable_fake',
+    SUPABASE_SERVICE_ROLE_KEY:'sb_secret_fake' }
+  const marker = [{platform,supabase_project_ref:ref}]
+  const calls=[]
+  const allow = (url, opts) => {
+    calls.push(url)
+    assert.equal(opts.redirect,'error')
+    return Promise.resolve(new Response(JSON.stringify(marker)))
+  }
+  assert.equal(await sandboxDb.verifyHostedSandbox(env,allow),true)
+  assert.equal(calls.length,2)
+  const mismatch= async()=>new Response(JSON.stringify([{platform:'acct_other',supabase_project_ref:ref}]))
+  assert.equal(await sandboxDb.verifyHostedSandbox(env,mismatch),false)
+  for(const patch of [
+    {PRINTINGBG_SANDBOX_SUPABASE_REF:''},
+    {NEXT_PUBLIC_SUPABASE_URL:'https://'+ref+'.supabase.co.evil.example'},
+    {SUPABASE_SERVICE_ROLE_KEY:'sb_publishable_fake'},
+    {NEXT_PUBLIC_SUPABASE_URL:'https://'+sandboxDb.PRODUCTION_SUPABASE_REF+'.supabase.co',
+      PRINTINGBG_SANDBOX_SUPABASE_REF:sandboxDb.PRODUCTION_SUPABASE_REF},
+  ]) {
+    assert.equal(await sandboxDb.verifyHostedSandbox({...env,...patch},allow),false)
+  }
+  assert.equal(calls.length,2)
 })

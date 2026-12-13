@@ -1,16 +1,20 @@
--- ONLY on an empty, isolated local Supabase after the project's migrations.
+-- ONLY on an empty, isolated Sandbox Supabase after the project's migrations.
 begin;
 do $$
 begin
-  if coalesce(current_setting('printingbg.sandbox_account',true),'') !~ '^acct_[A-Za-z0-9]+$'
+  if coalesce(nullif(current_setting('printingbg.supabase_project_ref',true),''),'local') !~ '^(local|[a-z]{20})$'
+    or current_setting('printingbg.supabase_project_ref',true) = 'gyzjiwuaczfjrkztwjzm'
+    or exists(select from auth.users)
+    or coalesce(current_setting('printingbg.sandbox_account',true),'') !~ '^acct_[A-Za-z0-9]+$'
     or exists(select from public.profiles) or exists(select from public.shops)
     or exists(select from public.orders) or exists(select from public.credit_transactions)
     or exists(select from public.plans where coalesce(stripe_price_id,stripe_price_id_monthly,stripe_price_id_yearly) is not null)
     then raise exception 'Expected empty Sandbox and explicit account'; end if;
 end $$;
 
-create table public.billing_sandbox (singleton boolean primary key default true check(singleton), platform text not null);
-insert into public.billing_sandbox(platform) values(current_setting('printingbg.sandbox_account'));
+create table public.billing_sandbox (singleton boolean primary key default true check(singleton), platform text not null, supabase_project_ref text);
+insert into public.billing_sandbox(platform,supabase_project_ref)
+  values(current_setting('printingbg.sandbox_account'),nullif(current_setting('printingbg.supabase_project_ref',true),''));
 
 alter table public.plans add column fee_bps integer not null default 1000 check(fee_bps between 0 and 10000);
 update public.plans p set price_monthly=v.price, price_yearly=null, max_listings=v.cap,

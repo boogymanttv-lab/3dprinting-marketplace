@@ -8,7 +8,7 @@ export async function POST() {
     const { data: shop } = await context.admin.from('shops').select('id,stripe_connect_account_id')
       .eq('owner_id', context.user.id).eq('is_active', true).maybeSingle().throwOnError()
     check(shop?.stripe_connect_account_id, 403)
-    await refreshAccount(context, shop.id, shop.stripe_connect_account_id)
+    await refreshAccount(context, shop.id, shop.stripe_connect_account_id, { requireFullDashboard: true })
     // Full dashboard users sign in themselves. Login links are for Express.
     return { url: 'https://dashboard.stripe.com/test/dashboard' }
   })

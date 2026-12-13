@@ -5,9 +5,11 @@ import { createClient } from './supabase/server'
 import { BillingError, check, sandboxSettings } from './billing/policy'
 
 export async function sandbox() {
-  const { key, platform, base } = sandboxSettings(process.env)
+  const { key, platform, base, database } = sandboxSettings(process.env)
   const admin = createAdminClient()
-  const { data } = await admin.from('billing_sandbox').select('platform').eq('platform', platform).single()
+  let marker = admin.from('billing_sandbox').select('platform').eq('platform', platform)
+  if (database.ref) marker = marker.eq('supabase_project_ref', database.ref)
+  const { data } = await marker.single()
   check(data, 503, 'Липсва Sandbox база за този акаунт.')
   const stripe = new Stripe(key, { maxNetworkRetries: 2 })
   const account = await stripe.accounts.retrieveCurrent()

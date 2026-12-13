@@ -1,7 +1,7 @@
 import Stripe from 'stripe'
 import { billingResponse, sandbox, type BillingContext } from '../stripe'
 import { BillingError, check, objectId } from './policy'
-import { refreshAccount } from './connect'
+import { refreshMappedAccount } from './connect'
 
 type Binding = {
   id: string; kind: 'order_payment' | 'subscription' | 'credits_topup'
@@ -139,8 +139,14 @@ async function adjustment(ctx: BillingContext, event: Stripe.Event, chargeId: st
   }
   const common = { action: 'observe', charge: charge.id, intent }
   if (fee) {
-    check(!fee.livemode && fee.currency === 'eur' && fee.amount === b.fee &&
-      objectId(fee.account) === b.account_id && objectId(charge.application_fee) === fee.id, 503)
+    const chargeFee = objectId(charge.application_fee)
+    // Stripe can publish the fee before its reference is visible on the connected charge.
+    check(b.kind === 'order_payment' && fee.livemode === false && fee.currency === 'eur' &&
+      fee.amount === b.fee && pi.application_fee_amount === b.fee && !pi.transfer_data &&
+      objectId(fee.account) === b.account_id && objectId(fee.charge) === charge.id &&
+      (!chargeFee || chargeFee === fee.id) &&
+      (charge.application_fee_amount == null || charge.application_fee_amount === b.fee) &&
+      Number.isInteger(fee.amount_refunded) && fee.amount_refunded >= 0 && fee.amount_refunded <= fee.amount, 503)
     return record(ctx, event, b, { ...common, object_id: fee.id,
       fee: fee.amount, fee_refunded: fee.amount_refunded, net_fee: fee.amount - fee.amount_refunded })
   }
@@ -159,10 +165,7 @@ export async function handleEvent(ctx: BillingContext, event: Stripe.Event) {
   switch (event.type) {
     case 'account.updated': {
       check(event.account && event.data.object.id === event.account)
-      const { data } = await ctx.admin.from('shops').select('id')
-        .eq('stripe_connect_account_id', event.account).maybeSingle().throwOnError()
-      if (data) await refreshAccount(ctx, data.id, event.account)
-      return
+      return refreshMappedAccount(ctx, event.account)
     }
     case 'checkout.session.completed':
     case 'checkout.session.expired':

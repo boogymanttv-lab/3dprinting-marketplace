@@ -1,29 +1,82 @@
 import type Stripe from 'stripe'
 import type { BillingContext } from '../stripe'
-import { accountReady, check } from './policy'
+import { check } from './policy'
 
-export async function refreshAccount({ stripe, admin }: BillingContext, shopId: string, accountId: string) {
-  const account = await stripe.accounts.retrieve(accountId)
-  check(account.id === accountId && account.metadata?.printingbg_shop === shopId, 403)
-  const ready = accountReady(account)
+export const connectApi = { apiVersion: '2026-11-18.endive' } as const
+const accountIncludes: Stripe.V2.Core.AccountRetrieveParams['include'] = [
+  'configuration.merchant', 'defaults', 'requirements', 'identity',
+]
+
+export function accountParams(shopId: string, email: string): Stripe.V2.Core.AccountCreateParams {
+  return {
+    contact_email: email,
+    identity: { country: 'BG' },
+    dashboard: 'full',
+    defaults: { responsibilities: { fees_collector: 'stripe', losses_collector: 'stripe' } },
+    configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
+    metadata: { printingbg_shop: shopId },
+  }
+}
+
+export function sellerReadiness(account: Stripe.V2.Core.Account) {
+  const responsibilities = account.defaults?.responsibilities
+  const merchant = account.configuration?.merchant
+  const compatible = account.livemode === false && account.closed === false && account.identity?.country === 'BG' &&
+    account.dashboard === 'full' && merchant?.applied === true &&
+    responsibilities?.fees_collector === 'stripe' && responsibilities.losses_collector === 'stripe' &&
+    responsibilities.requirements_collector === 'stripe'
+  const deadline = account.requirements?.summary?.minimum_deadline?.status
+  const noBlockingRequirements = (!deadline || deadline === 'eventually_due') &&
+    Array.isArray(account.requirements?.entries) &&
+    account.requirements.entries.every(entry => entry.minimum_deadline?.status === 'eventually_due' && !entry.errors.length)
+  const payouts = compatible && merchant?.capabilities?.stripe_balance?.payouts?.status === 'active'
+  const ready = payouts && noBlockingRequirements && merchant?.capabilities?.card_payments?.status === 'active'
+  return { compatible, ready, payouts }
+}
+
+export async function refreshAccount(
+  { stripe, admin }: BillingContext, shopId: string, accountId: string, options?: { requireFullDashboard: boolean },
+) {
+  const account = await stripe.v2.core.accounts.retrieve(accountId, { include: accountIncludes }, connectApi)
+  check(account.livemode === false && account.id === accountId && account.metadata?.printingbg_shop === shopId, 403)
+  const { ready, payouts, compatible } = sellerReadiness(account)
   await admin.from('shops').update({
-    stripe_connect_onboarded: account.details_submitted,
+    stripe_connect_onboarded: ready,
     stripe_connect_charges_enabled: ready,
-    stripe_connect_payouts_enabled: account.payouts_enabled,
+    stripe_connect_payouts_enabled: payouts,
   }).eq('id', shopId).eq('stripe_connect_account_id', accountId).select('id').single().throwOnError()
+  if (options?.requireFullDashboard) {
+    check(compatible, 409, 'Stripe акаунтът не отговаря на настройките за Full Dashboard.')
+  }
   return ready
 }
 
-export function accountParams(shopId: string): Stripe.AccountCreateParams {
-  return {
-    country: 'BG',
-    controller: {
-      stripe_dashboard: { type: 'full' },
-      requirement_collection: 'stripe',
-      fees: { payer: 'account' },
-      losses: { payments: 'stripe' },
+export async function refreshMappedAccount(context: BillingContext, accountId: string) {
+  const { data } = await context.admin.from('shops').select('id')
+    .eq('stripe_connect_account_id', accountId).maybeSingle().throwOnError()
+  if (data) await refreshAccount(context, data.id, accountId)
+}
+
+export async function createSeller(stripe: Stripe, shopId: string, email: string) {
+  const account = await stripe.v2.core.accounts.create(accountParams(shopId, email), {
+    ...connectApi, idempotencyKey: 'printingbg-onboard-v2-' + shopId,
+  })
+  check(account.livemode === false && account.metadata?.printingbg_shop === shopId, 503)
+  return account.id
+}
+
+export async function createOnboardingLink(stripe: Stripe, accountId: string, base: string) {
+  // The installed SDK types require configurations. Endive derives them from the account.
+  const link: Stripe.V2.Core.AccountLink = await stripe.rawRequest('POST', '/v2/core/account_links', {
+    account: accountId,
+    use_case: {
+      type: 'account_onboarding',
+      account_onboarding: {
+        refresh_url: base + '/api/stripe/connect/onboard',
+        return_url: base + '/dashboard/settings?connect_return=1',
+      },
     },
-    capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
-    metadata: { printingbg_shop: shopId },
-  }
+  }, connectApi)
+  check(link.livemode === false && link.account === accountId && /^https:\/\/connect\.stripe\.com\//.test(link.url), 503)
+  return link.url
 }

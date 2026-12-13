@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { authenticated, billingResponse } from '@/lib/stripe'
-import { accountParams, refreshAccount } from '@/lib/billing/connect'
+import { createOnboardingLink, createSeller, refreshAccount } from '@/lib/billing/connect'
 import { check } from '@/lib/billing/policy'
 
 export async function POST() {
@@ -12,20 +12,13 @@ export async function POST() {
     check(shop, 403)
     let id = shop.stripe_connect_account_id
     if (!id) {
-      const account = await stripe.accounts.create(accountParams(shop.id), {
-        idempotencyKey: `printingbg-onboard-${shop.id}`,
-      })
-      id = account.id
+      check(user.email, 400, 'Необходим е имейл за Stripe onboarding.')
+      id = await createSeller(stripe, shop.id, user.email)
       await admin.from('shops').update({ stripe_connect_account_id: id })
         .eq('id', shop.id).is('stripe_connect_account_id', null).select('id').single().throwOnError()
     }
-    await refreshAccount(context, shop.id, id)
-    const link = await stripe.accountLinks.create({
-      account: id, type: 'account_onboarding',
-      refresh_url: `${base}/api/stripe/connect/onboard`,
-      return_url: `${base}/dashboard/settings?connect_return=1`,
-    })
-    return { url: link.url }
+    await refreshAccount(context, shop.id, id, { requireFullDashboard: true })
+    return { url: await createOnboardingLink(stripe, id, base) }
   })
 }
 
