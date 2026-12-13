@@ -7,12 +7,15 @@ import { formatPrice } from '@/lib/utils'
 import { activePromoRank } from '@/lib/credits'
 import { MapPin } from 'lucide-react'
 import { FavoriteButton } from './FavoriteButton'
+import { trackCatalogSelection, type CatalogList } from '@/lib/analytics'
 
 interface ListingCardProps {
   listing: Listing
+  list: CatalogList
+  index: number
 }
 
-export function ListingCard({ listing }: ListingCardProps) {
+export function ListingCard({ listing, list, index }: ListingCardProps) {
   const mainImage = listing.images?.[0]
   const rank = activePromoRank(listing)   // 0 няма, 1 промо, 2 VIP, 3 ТОП
 
@@ -26,7 +29,8 @@ export function ListingCard({ listing }: ListingCardProps) {
         : null
 
   return (
-    <Link href={`/listings/${listing.id}`} className="listing-card-link">
+    <Link href={`/listings/${listing.id}`} className="listing-card-link"
+      onNavigate={() => trackCatalogSelection(list, listing.id, index)}>
       <article
         className="h-full flex flex-col rounded-2xl overflow-hidden border transition-all duration-200 hover:-translate-y-0.5"
         style={{

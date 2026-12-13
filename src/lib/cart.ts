@@ -29,12 +29,13 @@ function read(): CartItem[] {
   }
 }
 
-function write(items: CartItem[]): void {
+function write(items: CartItem[]): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
     window.dispatchEvent(new Event(CART_EVENT))
+    return true
   } catch {
-    // localStorage недостъпен (private mode) — тихо пропускаме.
+    return false
   }
 }
 
@@ -46,15 +47,17 @@ export function getCartCount(): number {
   return read().reduce((sum, i) => sum + i.qty, 0)
 }
 
-export function addToCart(item: Omit<CartItem, 'qty'>, qty = 1): void {
+export function addToCart(item: Omit<CartItem, 'qty'>, qty = 1): number {
   const items = read()
   const existing = items.find(i => i.listingId === item.listingId)
+  const previous = existing?.qty ?? 0
+  const next = Math.min(previous + qty, item.maxQty)
   if (existing) {
-    existing.qty = Math.min(existing.qty + qty, item.maxQty)
+    existing.qty = next
   } else {
-    items.push({ ...item, qty: Math.min(qty, item.maxQty) })
+    items.push({ ...item, qty: next })
   }
-  write(items)
+  return write(items) ? Math.max(0, next - previous) : 0
 }
 
 export function updateCartQty(listingId: string, qty: number): void {

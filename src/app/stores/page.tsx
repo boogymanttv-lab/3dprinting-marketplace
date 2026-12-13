@@ -6,6 +6,7 @@ import { MapPin, Star, Package, ShoppingBag, Search } from 'lucide-react'
 import type { Metadata } from 'next'
 import { StoreFilters } from '@/components/stores/StoreFilters'
 import { VerifiedSellerBadge } from '@/components/shops/VerifiedSellerBadge'
+import { SearchImpression } from '@/components/analytics/CatalogAnalytics'
 
 export const revalidate = 60
 
@@ -46,7 +47,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
     query = query.order('rating', { ascending: false })
   }
 
-  const { data: shopsRaw } = await query.limit(48)
+  const { data: shopsRaw, error: searchError } = await query.limit(48)
 
   // Count active listings per shop (shown alongside sales)
   const shopIds = (shopsRaw ?? []).map(s => s.id)
@@ -78,6 +79,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
+      {params.q?.trim() && !searchError && <SearchImpression area="stores" count={shops?.length ?? 0} />}
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-black mb-2">Онлайн магазини</h1>

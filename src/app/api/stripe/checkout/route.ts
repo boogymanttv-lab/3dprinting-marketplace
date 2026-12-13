@@ -67,13 +67,13 @@ export async function POST(request: Request) {
         mode: 'subscription',
         customer: customerId,
         line_items: [{ price: priceId, quantity: 1 }],
-        success_url: `${base}/dashboard/settings?upgraded=1`,
+        success_url: `${base}/dashboard/settings?upgraded=1&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${base}/dashboard/settings?upgrade_cancelled=1`,
         metadata: { shop_id: shopId, plan_id: planId, interval },
         subscription_data: { metadata: { shop_id: shopId, plan_id: planId, interval } },
       })
 
-      return NextResponse.json({ url: session.url })
+      return NextResponse.json({ url: session.url, sessionId: session.id })
     }
 
     // ── Create flow: no shop yet — create it only after payment ────
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
       },
     })
 
-    return NextResponse.json({ url: session.url })
+    return NextResponse.json({ url: session.url, sessionId: session.id })
   } catch (err) {
     console.error('[stripe/checkout] failed', err)
     const message = err instanceof Error ? err.message : 'Неизвестна грешка при връзка със Stripe.'

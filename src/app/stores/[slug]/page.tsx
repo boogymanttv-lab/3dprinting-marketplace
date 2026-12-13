@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ListingCard } from '@/components/listings/ListingCard'
+import { CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import { formatDate } from '@/lib/utils'
 import type { Listing } from '@/types'
 import Image from 'next/image'
@@ -244,8 +245,9 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
 
           {listings && listings.length > 0 ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-              {listings.map(l => (
-                <ListingCard key={l.id} listing={l as Listing} />
+              <CatalogListImpression list="store" ids={listings.map(l => l.id)} />
+              {listings.map((l, index) => (
+                <ListingCard key={l.id} listing={l as Listing} list="store" index={index} />
               ))}
             </div>
           ) : (

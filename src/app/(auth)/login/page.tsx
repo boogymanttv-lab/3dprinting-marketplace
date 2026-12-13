@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Turnstile } from '@/components/Turnstile'
 import { LogoMark } from '@/components/LogoMark'
+import { trackAnalytics } from '@/lib/analytics'
 
 export default function LoginPage() {
   return (
@@ -40,7 +41,7 @@ function LoginForm() {
     setLoading(true)
 
     const supabase = createClient()
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
       options: { captchaToken: captchaToken ?? undefined },
@@ -65,6 +66,7 @@ function LoginForm() {
       return
     }
 
+    if (data.session) trackAnalytics('login', { method: 'email' })
     // Ако акаунтът е бил временно затворен, влизането го връща автоматично
     try { await fetch('/api/account/reactivate', { method: 'POST' }) } catch {}
 

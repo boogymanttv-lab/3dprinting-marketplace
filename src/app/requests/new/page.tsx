@@ -1,5 +1,7 @@
 'use client'
 
+import { trackAnalytics } from '@/lib/analytics'
+
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -107,6 +109,8 @@ export default function NewRequestPage() {
       return
     }
 
+    trackAnalytics('quote_requested', undefined)
+    trackAnalytics('generate_lead', { lead_source: 'quote_request' })
     router.push(`/requests/${request.id}?new=1`)
   }
 

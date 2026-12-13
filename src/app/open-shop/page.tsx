@@ -1,5 +1,8 @@
 'use client'
 
+import { trackAnalytics } from '@/lib/analytics'
+import { trackStripeCheckout } from '@/lib/analytics-checkout'
+
 import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -105,6 +108,7 @@ function OpenShopForm() {
           setLoading(false)
           return
         }
+        if (data.slug) trackAnalytics('shop_created', { method: 'promo' })
         setShopSlug(data.slug)
         setLoading(false)
         setSuccessState('counting')
@@ -155,8 +159,9 @@ function OpenShopForm() {
           }),
         })
         const data = await res.json()
-        if (data.url) {
-          window.location.href = data.url
+        if (res.ok && data.url) {
+          trackStripeCheckout(data.sessionId, { checkout_type: 'subscription', items: [{ item_id: 'seller_subscription' }] })
+          window.location.assign(data.url)
           return
         }
         setError(data.error || 'Грешка при свързване със Stripe.')
@@ -191,6 +196,7 @@ function OpenShopForm() {
       return
     }
 
+    trackAnalytics('shop_created', { method: 'free' })
     // Start success countdown
     setShopSlug(slug)
     setLoading(false)

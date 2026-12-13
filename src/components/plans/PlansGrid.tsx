@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Check } from 'lucide-react'
 import type { Plan, BillingInterval } from '@/types'
+import { trackStripeCheckout } from '@/lib/analytics-checkout'
 
 export interface PlansShop {
   id: string
@@ -32,7 +33,11 @@ export function PlansGrid({ plans, shop = null }: { plans: Plan[]; shop?: PlansS
             body: JSON.stringify({ planId, interval, shopId: shop.id }),
           })
       const data = await res.json()
-      if (data.url) { window.location.href = data.url; return }
+      if (res.ok && data.url) {
+        if (!shop.hasSubscription) trackStripeCheckout(data.sessionId, { checkout_type: 'subscription', items: [{ item_id: 'seller_subscription' }] })
+        window.location.assign(data.url)
+        return
+      }
       setError(data.error || 'Грешка при връзка със Stripe.')
     } catch {
       setError('Грешка при връзка със Stripe.')

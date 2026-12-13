@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { formatPrice } from '@/lib/utils'
 import { addToCart } from '@/lib/cart'
+import { analyticsMoney, listingAnalyticsItem, trackAnalytics } from '@/lib/analytics'
+import { trackStripeCheckout } from '@/lib/analytics-checkout'
 import { ShoppingCart } from 'lucide-react'
 import type { Listing } from '@/types'
 
@@ -109,8 +111,13 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
           }),
         })
         const data = await res.json()
-        if (data.url) {
-          window.location.href = data.url
+        if (res.ok && data.url) {
+          trackStripeCheckout(data.sessionId, {
+            checkout_type: 'marketplace',
+            items: listingAnalyticsItem(listing.id, listing.price, qty),
+            ...analyticsMoney(listing.currency, total),
+          })
+          window.location.assign(data.url)
           return
         }
         setError(data.error || 'Грешка при връзка със Stripe.')
@@ -154,11 +161,16 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
       return
     }
 
+    trackAnalytics('begin_checkout', {
+      checkout_type: 'marketplace',
+      items: listingAnalyticsItem(listing.id, listing.price, qty),
+      ...analyticsMoney(listing.currency, total),
+    })
     router.push('/dashboard/my-orders?success=1')
   }
 
   function handleAddToCart() {
-    addToCart({
+    const added = addToCart({
       listingId: listing.id,
       title: listing.title,
       price: listing.price,
@@ -168,6 +180,12 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
       shopName,
       maxQty: listing.quantity,
     }, qty)
+    if (added > 0) {
+      trackAnalytics('add_to_cart', {
+        items: listingAnalyticsItem(listing.id, listing.price, added),
+        ...analyticsMoney(listing.currency, listing.price * added),
+      })
+    }
     setAddedToCart(true)
     setTimeout(() => setAddedToCart(false), 2000)
   }

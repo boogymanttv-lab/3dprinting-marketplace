@@ -110,7 +110,7 @@ export async function POST(request: Request) {
       },
     })
 
-    return NextResponse.json({ url: session.url })
+    return NextResponse.json({ url: session.url, sessionId: session.id })
   } catch (err) {
     console.error('[stripe/order-checkout] failed', err)
     const message = err instanceof Error ? err.message : 'Неизвестна грешка при връзка със Stripe.'

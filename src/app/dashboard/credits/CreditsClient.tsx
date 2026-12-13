@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { TOPUP_PACKAGES, formatCredits, PROMO_LABEL, activePromoRank } from '@/lib/credits'
+import { trackStripeCheckout } from '@/lib/analytics-checkout'
 
 export interface ServiceRow { code: string; kind: 'promo' | 'vip' | 'top' | 'ad'; channel: string | null; name: string; days: number; price_credits: number }
 export interface ListingOption { id: string; title: string; promo_rank: number; promo_until: string | null }
@@ -54,7 +55,11 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ packageId }),
       })
       const data = await res.json()
-      if (data.url) { window.location.href = data.url; return }
+      if (res.ok && data.url) {
+        trackStripeCheckout(data.sessionId, { checkout_type: 'credits', items: [{ item_id: 'credit_topup' }] })
+        window.location.assign(data.url)
+        return
+      }
       setMsg({ ok: false, text: data.error || 'Грешка при зареждане.' })
     } catch { setMsg({ ok: false, text: 'Грешка при зареждане.' }) }
     setBusy(null)

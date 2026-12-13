@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
+import { trackCatalogSelection } from '@/lib/analytics'
 
 interface Listing { id: string; title: string; price: number; currency: string; images: string[]; shop: { name: string } | null }
 interface Category { id: string; name: string; slug: string }
@@ -73,7 +74,10 @@ export function SearchBar({ defaultValue = '' }: Props) {
   function navigate(item: typeof allItems[0]) {
     setOpen(false)
     if (item.type === 'category') router.push(`/?category=${item.slug}`)
-    else router.push(`/listings/${item.id}`)
+    else {
+      trackCatalogSelection('search_suggestions', item.id, results?.listings.findIndex(listing => listing.id === item.id))
+      router.push(`/listings/${item.id}`)
+    }
   }
 
   function submit() {

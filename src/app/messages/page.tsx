@@ -7,6 +7,7 @@ import { formatRelativeTime, formatDate } from '@/lib/utils'
 import { Send, ArrowLeft, Flag } from 'lucide-react'
 import type { User } from '@supabase/supabase-js'
 import { Suspense } from 'react'
+import { hasAnalyticsConsent, trackAnalytics } from '@/lib/analytics'
 
 interface Message {
   id: string
@@ -131,20 +132,38 @@ function MessagesContent() {
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault()
-    if (!newMsg.trim() || !activeConv || !user) return
+    if (sending || !newMsg.trim() || !activeConv || !user) return
     setSending(true)
 
-    await supabase.from('messages').insert({
+    const { error } = await supabase.from('messages').insert({
       conversation_id: activeConv.id,
       sender_id: user.id,
       content: newMsg.trim(),
     })
 
-    await supabase.from('conversations').update({
-      last_message: newMsg.trim(),
-      last_message_at: new Date().toISOString(),
-    }).eq('id', activeConv.id)
+    if (error) {
+      setSending(false)
+      return
+    }
 
+    const sentAt = new Date().toISOString()
+    const updateConversation = () => supabase.from('conversations').update({
+      last_message: newMsg.trim(),
+      last_message_at: sentAt,
+    }).eq('id', activeConv.id)
+    const firstBuyerMessage = activeConv.buyer_id === user.id && shopId !== activeConv.shop_id && !activeConv.last_message_at
+    if (firstBuyerMessage && hasAnalyticsConsent()) {
+      // Only the sender that moves the conversation from empty to active records the contact.
+      const { data: firstContact, error: contactError } = await updateConversation().is('last_message_at', null).select('id').maybeSingle()
+      if (firstContact) trackAnalytics('contact_seller', { method: 'message' })
+      else if (contactError) await updateConversation()
+      else await updateConversation().lt('last_message_at', sentAt)
+    } else {
+      await updateConversation()
+    }
+
+    setActiveConv(current => current?.id === activeConv.id ? { ...current, last_message_at: sentAt } : current)
+    setConversations(current => current.map(conv => conv.id === activeConv.id ? { ...conv, last_message_at: sentAt } : conv))
     setNewMsg('')
     setSending(false)
   }

@@ -37,11 +37,11 @@ export async function POST(request: Request) {
         },
         quantity: 1,
       }],
-      success_url: `${base}/dashboard/credits?topup=success`,
+      success_url: `${base}/dashboard/credits?topup=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${base}/dashboard/credits?topup=cancelled`,
       metadata: { mode: 'credits_topup', user_id: user.id, credits: String(total), package_id: pkg.id },
     })
-    return NextResponse.json({ url: session.url })
+    return NextResponse.json({ url: session.url, sessionId: session.id })
   } catch (err) {
     console.error('[credits/topup] failed', err)
     return NextResponse.json({ error: 'Грешка при връзка със Stripe.' }, { status: 500 })

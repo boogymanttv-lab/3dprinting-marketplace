@@ -1,5 +1,7 @@
 'use client'
 
+import { trackAnalytics } from '@/lib/analytics'
+
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -153,11 +155,13 @@ export default function NewListingPage() {
       .select()
       .single()
 
-    if (listingError) {
+    if (listingError || !listing) {
       setError('Грешка при публикуване. Опитай отново.')
       setLoading(false)
       return
     }
+
+    trackAnalytics('listing_created', undefined)
 
     // IndexNow — известява Bing/Yandex моментално за новата обява (best-effort).
     fetch('/api/indexnow', {

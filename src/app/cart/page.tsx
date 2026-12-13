@@ -1,5 +1,7 @@
 'use client'
 
+import { analyticsMoney, listingAnalyticsItem, trackAnalytics } from '@/lib/analytics'
+
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -127,6 +129,7 @@ export default function CartPage() {
     }, {})
 
     let failedShops = 0
+    let checkoutRecorded = false
     for (const [shopId, groupItems] of Object.entries(groups)) {
       try {
         const res = await fetch('/api/orders', {
@@ -148,6 +151,16 @@ export default function CartPage() {
           }),
         })
         if (!res.ok) failedShops++
+        else if (!checkoutRecorded) {
+          const currency = okItems[0].currency
+          const sameCurrency = okItems.every(item => item.currency === currency)
+          trackAnalytics('begin_checkout', {
+            checkout_type: 'marketplace',
+            items: okItems.flatMap(item => listingAnalyticsItem(item.listingId, sameCurrency ? item.price : undefined, item.qty)),
+            ...(sameCurrency ? analyticsMoney(currency, okItems.reduce((sum, item) => sum + item.price * item.qty, 0)) : {}),
+          })
+          checkoutRecorded = true
+        }
       } catch {
         failedShops++
       }

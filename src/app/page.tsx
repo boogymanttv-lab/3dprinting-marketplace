@@ -9,6 +9,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import type { Listing, Shop, Category } from '@/types'
 import type { Metadata } from 'next'
+import { CatalogListImpression, SearchImpression } from '@/components/analytics/CatalogAnalytics'
 
 export const metadata: Metadata = {
   title: { absolute: '3DPrintingBG — Маркетплейс за 3D принтиране в България' },
@@ -85,11 +86,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         ? db.from('shops').select('*, plan:plans(name)').eq('is_active', true).order('rating', { ascending: false }).limit(12)
         : null
 
-      const [{ data: listings, count }, shopsRes] = await Promise.all([
+      const [{ data: listings, count, error }, shopsRes] = await Promise.all([
         listingsQuery,
         shopsQuery ?? Promise.resolve({ data: null }),
       ])
-      return { listings: listings ?? [], count: count ?? 0, shops: shopsRes.data }
+      return { listings: listings ?? [], count: count ?? 0, shops: shopsRes.data, failed: Boolean(error) }
     },
     ['home-feed'],
     { revalidate: 60 },
@@ -100,6 +101,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const listingTotal = feed.count
   const shops = feed.shops as unknown as Shop[] | null
   const totalPages = Math.max(1, Math.ceil((listingTotal ?? 0) / PAGE_SIZE))
+  const list = params.q?.trim() ? 'search_results' : 'marketplace'
 
   const pageHref = (n: number) => {
     const qs = new URLSearchParams()
@@ -194,11 +196,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <div className="max-w-7xl mx-auto px-4 py-7">
         {tab === 'listings' ? (
           <>
+            {list === 'search_results' && page === 1 && !feed.failed && <SearchImpression area="listings" count={listingTotal} />}
             {listings && listings.length > 0 ? (
               <>
+                <CatalogListImpression list={list} ids={listings.map(l => l.id)} />
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                  {listings.map(l => (
-                    <ListingCard key={l.id} listing={l as Listing} />
+                  {listings.map((l, index) => (
+                    <ListingCard key={l.id} listing={l} list={list} index={index} />
                   ))}
                 </div>
 

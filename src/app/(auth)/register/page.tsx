@@ -1,5 +1,7 @@
 'use client'
 
+import { trackAnalytics } from '@/lib/analytics'
+
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -210,7 +212,7 @@ function VerifyStep({ email, onBack }: { email: string; onBack: () => void }) {
 
     setLoading(true)
     const supabase = createClient()
-    const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'signup' })
+    const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: 'signup' })
     setLoading(false)
 
     if (error) {
@@ -219,6 +221,8 @@ function VerifyStep({ email, onBack }: { email: string; onBack: () => void }) {
         : error.message)
       return
     }
+
+    if (data.user) trackAnalytics('sign_up', { method: 'email' })
 
     // Промо линк (/register?promo=КОД) → закачаме промото и водим към отваряне на магазин
     let dest = '/?registered=1'

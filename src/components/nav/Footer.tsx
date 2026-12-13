@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { BULGARIAN_CITIES } from '@/lib/cities'
+import { CookieSettingsButton } from '@/components/CookieConsent'
+import { analyticsEnabled } from '@/lib/analytics'
 
 export const revalidate = 300
 
@@ -78,6 +80,7 @@ export async function Footer() {
             <li><Link href="/plans" className="text-xs hover:underline" style={{ color: 'var(--muted)' }}>Планове за продавачи</Link></li>
             <li><Link href="/terms" className="text-xs hover:underline" style={{ color: 'var(--muted)' }}>Общи условия</Link></li>
             <li><Link href="/privacy" className="text-xs hover:underline" style={{ color: 'var(--muted)' }}>Поверителност</Link></li>
+            {analyticsEnabled && <li><CookieSettingsButton /></li>}
           </ul>
         </div>
       </div>

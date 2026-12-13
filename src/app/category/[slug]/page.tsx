@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ListingCard } from '@/components/listings/ListingCard'
+import { CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import type { Listing, Category } from '@/types'
 import type { Metadata } from 'next'
 
@@ -217,8 +218,9 @@ export default async function CategoryPage({
       <div className="max-w-7xl mx-auto px-4 py-7">
         {listings && listings.length > 0 ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-            {listings.map(l => (
-              <ListingCard key={l.id} listing={l as Listing} />
+            <CatalogListImpression list="category" ids={listings.map(l => l.id)} />
+            {listings.map((l, index) => (
+              <ListingCard key={l.id} listing={l as Listing} list="category" index={index} />
             ))}
           </div>
         ) : (

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { ListingCard } from '@/components/listings/ListingCard'
+import { CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import type { Listing } from '@/types'
 import type { Metadata } from 'next'
 
@@ -54,8 +55,9 @@ export default async function FavoritesPage() {
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-          {listings.map(listing => (
-            <ListingCard key={listing.id} listing={listing} />
+          <CatalogListImpression list="favorites" ids={listings.map(listing => listing.id)} />
+          {listings.map((listing, index) => (
+            <ListingCard key={listing.id} listing={listing} list="favorites" index={index} />
           ))}
         </div>
       )}

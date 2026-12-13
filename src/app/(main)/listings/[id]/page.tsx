@@ -10,6 +10,7 @@ import { MATERIAL_LABELS, type Listing } from '@/types'
 import { MapPin, Eye, Star } from 'lucide-react'
 import { ImageGallery, ShareButton, PhoneReveal } from './ListingActions'
 import { ListingCard } from '@/components/listings/ListingCard'
+import { CatalogItemImpression, CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import { RecordRecentlyViewed } from '@/components/listings/RecordRecentlyViewed'
 import { VerifiedSellerBadge } from '@/components/shops/VerifiedSellerBadge'
 import type { Metadata } from 'next'
@@ -188,6 +189,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
+      <CatalogItemImpression id={l.id} price={l.price} currency={l.currency} />
       <RecordRecentlyViewed
         id={l.id}
         title={l.title}
@@ -347,8 +349,9 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         <div className="mt-12">
           <h2 className="text-lg font-bold mb-4">Подобни обяви</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-            {similarListings.map(sl => (
-              <ListingCard key={sl.id} listing={sl} />
+            <CatalogListImpression list="similar_listings" ids={similarListings.map(sl => sl.id)} />
+            {similarListings.map((sl, index) => (
+              <ListingCard key={sl.id} listing={sl} list="similar_listings" index={index} />
             ))}
           </div>
         </div>

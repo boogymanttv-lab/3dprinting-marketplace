@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { formatPrice, formatRelativeTime } from '@/lib/utils'
+import { trackAnalytics } from '@/lib/analytics'
 
 // ── Seller: submit an offer ──────────────────────────
 interface OfferFormProps {
@@ -42,6 +43,7 @@ export function OfferForm({ requestId, shopId, currency }: OfferFormProps) {
       return
     }
 
+    trackAnalytics('quote_submitted', undefined)
     router.refresh()
   }
 

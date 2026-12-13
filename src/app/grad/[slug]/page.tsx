@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ListingCard } from '@/components/listings/ListingCard'
+import { CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import { BULGARIAN_CITIES, findCityBySlug } from '@/lib/cities'
 import type { Listing } from '@/types'
 import type { Metadata } from 'next'
@@ -177,8 +178,9 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
           <section>
             <h2 className="text-lg font-bold mb-4">Обяви в {city.name}</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-              {listings.map(l => (
-                <ListingCard key={l.id} listing={l as Listing} />
+              <CatalogListImpression list="city" ids={listings.map(l => l.id)} />
+              {listings.map((l, index) => (
+                <ListingCard key={l.id} listing={l as Listing} list="city" index={index} />
               ))}
             </div>
           </section>
