@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { analyticsEnabled } from '@/lib/analytics'
 import { liveCheckoutId, type ConfirmedCheckout } from '@/lib/analytics-checkout'
-import { stripe } from '@/lib/stripe'
+import { sandbox } from '@/lib/stripe'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 
@@ -21,19 +21,27 @@ export async function POST(request: Request) {
   if (!user) return result(null, 401)
 
   try {
-    const session = await stripe.checkout.sessions.retrieve(sessionId)
-    const metadata = session.metadata ?? {}
-    if (!session.livemode || session.status !== 'complete') return result(null, 404)
-
+    const { stripe } = await sandbox()
     const admin = createAdminClient()
+    const { data: binding, error: bindingError } = await admin.from('billing_checkouts').select('id,account_id,user_id,kind,payload,shop_id,plan_id,state,amount')
+      .eq('session_id', sessionId).eq('user_id', user.id).maybeSingle()
+    if (bindingError) return result(null, 503)
+    if (!binding || binding.user_id !== user.id) return result(null, 404)
+    if (binding.state !== 'paid') return result(null, 202)
+    const session = await stripe.checkout.sessions.retrieve(sessionId, {}, binding.account_id
+      ? { stripeAccount: binding.account_id } : {})
+    if (!session.livemode || session.status !== 'complete' || session.id !== sessionId ||
+        session.metadata?.printingbg_ref !== binding.id || session.currency !== 'eur' ||
+        session.amount_total !== binding.amount) return result(null, 404)
+    if (session.payment_status !== 'paid') return result(null, 202)
+
     // Keep Stripe and internal account identifiers out of the analytics payload.
     const conversionId = createHash('sha256').update(`3dprintingbg:checkout:${session.id}`).digest('hex')
 
     if (session.mode === 'subscription') {
-      const { interval, plan_id: planId, shop_id: shopId, owner_id: ownerId, mode } = metadata
-      const shopCreated = mode === 'create_shop'
-      if (!planId || (interval !== 'monthly' && interval !== 'yearly') ||
-          (shopCreated ? ownerId !== user.id : !shopId)) return result(null, 404)
+      const { plan_id: planId, shop_id: shopId } = binding
+      const shopCreated = !!binding.payload?.name
+      if (binding.kind !== 'subscription' || !planId || !shopId) return result(null, 404)
       const subscription = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id
       if (!subscription) return result(null, 404)
 
@@ -42,21 +50,17 @@ export async function POST(request: Request) {
       else shops = shops.eq('id', shopId)
       const { data: shop, error } = await shops.eq('stripe_subscription_id', subscription).eq('plan_id', planId).maybeSingle()
       if (error) return result(null, 503)
-      if (!shop || session.payment_status === 'unpaid') return result(null, 202)
+      if (!shop) return result(null, 202)
       const { status } = await stripe.subscriptions.retrieve(subscription)
       if (status !== 'active' && status !== 'trialing') return result(null, 404)
-      return result({ kind: 'subscription', conversionId, interval, shopCreated })
+      return result({ kind: 'subscription', conversionId, interval: 'monthly', shopCreated })
     }
 
     if (session.mode !== 'payment') return result(null, 404)
-    const creditsTopup = metadata.mode === 'credits_topup'
-    const orderPayment = metadata.mode === 'order_payment'
-    if ((!creditsTopup && !orderPayment) || (creditsTopup ? metadata.user_id : metadata.buyer_id) !== user.id) return result(null, 404)
-    if (session.payment_status !== 'paid') return result(null, 202)
-    const currency = session.currency?.toUpperCase()
-    // These are the two-decimal currencies used by the marketplace and the credits checkout.
-    if (!currency || !/^(EUR|BGN|USD)$/.test(currency) || !session.amount_total || session.amount_total < 0) return result(null, 404)
-    const value = session.amount_total / 100
+    const creditsTopup = binding.kind === 'credits_topup'
+    if (!creditsTopup && binding.kind !== 'order_payment') return result(null, 404)
+    const currency = 'EUR'
+    const value = binding.amount / 100
 
     if (creditsTopup) {
       const { data: credit, error } = await admin.from('credit_transactions').select('id')

@@ -1,12 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { stripe } from '@/lib/stripe'
-
-// Пълно, необратимо изтриване на потребителски акаунт от главния админ —
-// отказва Stripe абонамента и изтрива Stripe клиента (ако има магазин),
-// после трие auth потребителя. Каскадно (по FK правилата в базата) се
-// трият: профил -> магазин -> обяви -> поръчки/ревюта/съобщения/любими.
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const { user, role } = await getCurrentUserAndRole()
@@ -20,24 +14,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const { data: shop } = await admin
       .from('shops')
-      .select('stripe_subscription_id, stripe_customer_id')
+      .select('stripe_subscription_id, stripe_customer_id, stripe_connect_account_id')
       .eq('owner_id', id)
-      .maybeSingle()
+      .maybeSingle().throwOnError()
 
-    if (shop?.stripe_subscription_id) {
-      try {
-        await stripe.subscriptions.cancel(shop.stripe_subscription_id)
-      } catch (err) {
-        console.error('[admin/users/delete] failed to cancel subscription', err)
-      }
-    }
-
-    if (shop?.stripe_customer_id) {
-      try {
-        await stripe.customers.del(shop.stripe_customer_id)
-      } catch (err) {
-        console.error('[admin/users/delete] failed to delete Stripe customer', err)
-      }
+    if (shop?.stripe_subscription_id || shop?.stripe_customer_id || shop?.stripe_connect_account_id) {
+      return NextResponse.json({ error: 'Акаунтът има Stripe връзка. Необходима е ръчна проверка.' }, { status: 409 })
     }
 
     const { error } = await admin.auth.admin.deleteUser(id)

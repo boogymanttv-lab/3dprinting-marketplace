@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { stripe } from '@/lib/stripe'
 import { applyPlanLimitAndNotify } from '@/lib/plan-limits'
 
 async function requireSuperAdmin() {
@@ -15,38 +14,6 @@ async function requireSuperAdmin() {
 function money(v: unknown): number | null {
   const n = Math.round(parseFloat(String(v ?? '').replace(',', '.')) * 100) / 100
   return Number.isFinite(n) && n >= 0 ? n : null
-}
-
-// Stripe цените са непроменими — при нова цена създаваме нов Price в същия продукт.
-// Съществуващите абонати остават на старата цена, новите плащат новата.
-async function newStripePrice(opts: {
-  oldPriceId: string | null
-  planId: string
-  planName: string
-  amount: number
-  interval: 'month' | 'year'
-}): Promise<string> {
-  let product: string | null = null
-  if (opts.oldPriceId) {
-    const old = await stripe.prices.retrieve(opts.oldPriceId)
-    product = typeof old.product === 'string' ? old.product : old.product.id
-  }
-  if (!product) {
-    const p = await stripe.products.create({ name: `3DPrintingBG ${opts.planName}`, metadata: { plan_id: opts.planId } })
-    product = p.id
-  }
-  const price = await stripe.prices.create({
-    product,
-    currency: 'eur',
-    unit_amount: Math.round(opts.amount * 100),
-    recurring: { interval: opts.interval },
-    metadata: { plan_id: opts.planId },
-  })
-  if (opts.oldPriceId) {
-    // старата цена остава активна за текущите абонати, но не се предлага повече
-    await stripe.prices.update(opts.oldPriceId, { active: false }).catch(() => {})
-  }
-  return price.id
 }
 
 export async function PATCH(request: Request) {
@@ -87,24 +54,11 @@ export async function PATCH(request: Request) {
     features,
     max_listings: maxListings,
     price_monthly: priceMonthly,
-    price_yearly: priceYearly,
+    price_yearly: plan.price_yearly,
   }
 
-  // Нова цена → нов Stripe Price (само за платени планове)
-  try {
-    if (plan.id !== 'free' && priceMonthly > 0 && (Number(plan.price_monthly) !== priceMonthly || !plan.stripe_price_id_monthly)) {
-      patch.stripe_price_id_monthly = await newStripePrice({
-        oldPriceId: plan.stripe_price_id_monthly, planId: plan.id, planName: name, amount: priceMonthly, interval: 'month',
-      })
-    }
-    if (plan.id !== 'free' && priceYearly > 0 && (Number(plan.price_yearly ?? 0) !== priceYearly || !plan.stripe_price_id_yearly)) {
-      patch.stripe_price_id_yearly = await newStripePrice({
-        oldPriceId: plan.stripe_price_id_yearly, planId: plan.id, planName: name, amount: priceYearly, interval: 'year',
-      })
-    }
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : 'Stripe грешка'
-    return NextResponse.json({ error: `Цената не е сменена — Stripe върна грешка: ${msg}` }, { status: 502 })
+  if (priceMonthly !== Number(plan.price_monthly) || priceYearly !== Number(plan.price_yearly ?? 0)) {
+    return NextResponse.json({ error: 'Цените са заключени за Sandbox.' }, { status: 409 })
   }
 
   const { error } = await admin.from('plans').update(patch).eq('id', plan.id)

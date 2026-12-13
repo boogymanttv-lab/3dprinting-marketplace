@@ -8,6 +8,7 @@ const FROM     = `${APP_NAME} <noreply@3dprintingbg.com>`
 
 // Lazy-load Resend so the app works even without the package installed yet
 async function getResend() {
+  if (process.env.STRIPE_MODE === 'sandbox') return null
   try {
     const { Resend } = await import('resend')
     return new Resend(process.env.RESEND_API_KEY)

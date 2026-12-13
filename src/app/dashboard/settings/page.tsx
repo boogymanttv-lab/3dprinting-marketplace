@@ -143,7 +143,7 @@ export default function SettingsPage() {
           priceMonthly: planInfo?.price_monthly ?? 0,
           interval: shopData.billing_interval ?? null,
           expiresAt: shopData.plan_expires_at ?? null,
-          hasStripeCustomer: !!shopData.stripe_customer_id,
+          hasStripeCustomer: !!shopData.stripe_customer_id && !!shopData.stripe_subscription_id,
         })
         setConnect({
           hasAccount: !!shopData.stripe_connect_account_id,
@@ -632,8 +632,8 @@ export default function SettingsPage() {
                 <h3 className="font-bold flex items-center gap-2 mb-1.5"><Landmark size={15} /> Плащания с карта от купувачи</h3>
                 <p className="text-xs mb-3" style={{ color: 'var(--muted)' }}>
                   Свържи се със Stripe, за да можеш да получаваш плащания с карта директно за поръчките си
-                  (в допълнение на наложен платеж). Платформата удържа 10% комисионна на поръчка, останалото
-                  отива директно към теб.
+                  (в допълнение на наложен платеж). Платформата удържа 10% комисионна на поръчка, а Stripe начислява
+                  отделни платежни такси на твоя акаунт.
                 </p>
 
                 {connect.chargesEnabled ? (
@@ -767,7 +767,7 @@ export default function SettingsPage() {
             </div>
             <p className="text-sm mb-4" style={{ color: 'var(--muted)' }}>
               Това е <strong style={{ color: '#f87171' }}>необратимо</strong>. Ще бъдат изтрити профилът,
-              магазинът, всички обяви, съобщения и запазени карти. Активният ти абонамент ще бъде отменен автоматично.
+              магазинът, всички обяви, съобщения и запазени карти. Профил със Stripe връзки изисква отделна проверка преди изтриване.
             </p>
             <label className="text-xs block mb-1.5" style={{ color: 'var(--muted)' }}>
               Напиши <strong>ИЗТРИЙ</strong>, за да потвърдиш:

@@ -51,7 +51,7 @@ function SuccessContent() {
     return (
       <div className="max-w-lg mx-auto px-4 py-24 text-center">
         <div className="mx-auto mb-6 animate-pulse w-14 h-14"><LogoMark size={56} /></div>
-        <h2 className="text-2xl font-black mb-2">Плащането мина успешно!</h2>
+        <h2 className="text-2xl font-black mb-2">Проверяваме плащането</h2>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>
           Довършваме настройката на магазина ти — това отнема само няколко секунди...
         </p>

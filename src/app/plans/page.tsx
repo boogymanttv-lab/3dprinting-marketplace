@@ -5,7 +5,7 @@ import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
   title: 'Планове за магазин',
-  description: 'Отвори онлайн магазин за 3D принтирани продукти в 3DPrintingBG. Избери план — Free, Starter, Pro, Business или Unlimited.',
+  description: 'Отвори онлайн магазин за 3D принтирани продукти в 3DPrintingBG. Избери план — Free, Pro или Business.',
   alternates: { canonical: '/plans' },
 }
 
@@ -21,6 +21,7 @@ export default async function PlansPage({
   const { data: plans } = await supabase
     .from('plans')
     .select('*')
+    .in('id', ['free', 'pro', 'business'])
     .order('sort_order')
 
   // Ако потребителят вече има магазин, планът е смяна/надграждане, не отваряне на нов магазин
@@ -36,7 +37,7 @@ export default async function PlansPage({
           className="max-w-2xl mx-auto mb-8 rounded-xl px-5 py-3.5 text-sm text-center font-semibold"
           style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}
         >
-          Плащането беше отказано. Избери план по-долу, за да опиташ отново.
+          Плащането не е завършено. Избери план по-долу, за да опиташ отново.
         </div>
       )}
 
@@ -73,7 +74,7 @@ export default async function PlansPage({
       <div className="text-center mb-10">
         <h1 className="text-3xl font-black mb-2">Избери своя план</h1>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>
-          Започни безплатно, надгради когато растеш. Можеш да смениш по всяко време.
+          Започни безплатно, надгради когато растеш. Прекратяването влиза в сила в края на платения период.
         </p>
       </div>
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { TOPUP_PACKAGES, formatCredits, PROMO_LABEL, activePromoRank } from '@/lib/credits'
 import { trackStripeCheckout } from '@/lib/analytics-checkout'
@@ -32,9 +32,10 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
   services: ServiceRow[]; listings: ListingOption[]; txs: TxRow[]; orders: OrderRow[]
 }) {
   const router = useRouter()
+  const attempts = useRef<Record<string,string>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(
-    topupStatus === 'success' ? { ok: true, text: 'Плащането е прието. Кредитите се добавят до няколко секунди — обнови страницата, ако още не се виждат.' }
+    topupStatus === 'success' ? { ok: true, text: 'Проверяваме плащането. Обнови страницата след потвърждение.' }
     : topupStatus === 'cancelled' ? { ok: false, text: 'Зареждането беше отказано.' } : null
   )
   const [basket, setBasket] = useState<BasketItem[]>([])
@@ -52,7 +53,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
     setMsg(null); setBusy(packageId)
     try {
       const res = await fetch('/api/credits/topup', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ packageId }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ packageId, attempt: attempts.current[packageId] ??= crypto.randomUUID() }),
       })
       const data = await res.json()
       if (res.ok && data.url) {

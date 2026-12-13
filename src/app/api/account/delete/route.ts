@@ -1,11 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { stripe } from '@/lib/stripe'
-
-// Permanent account deletion — cancels billing, removes stored payment
-// methods, then deletes the auth user (cascades profile -> shop -> listings
-// -> orders/reviews/favorites/messages per FK rules).
 export async function POST() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -16,24 +11,12 @@ export async function POST() {
   try {
     const { data: shop } = await admin
       .from('shops')
-      .select('stripe_subscription_id, stripe_customer_id')
+      .select('stripe_subscription_id, stripe_customer_id, stripe_connect_account_id')
       .eq('owner_id', user.id)
-      .maybeSingle()
+      .maybeSingle().throwOnError()
 
-    if (shop?.stripe_subscription_id) {
-      try {
-        await stripe.subscriptions.cancel(shop.stripe_subscription_id)
-      } catch (err) {
-        console.error('[account/delete] failed to cancel subscription', err)
-      }
-    }
-
-    if (shop?.stripe_customer_id) {
-      try {
-        await stripe.customers.del(shop.stripe_customer_id)
-      } catch (err) {
-        console.error('[account/delete] failed to delete Stripe customer', err)
-      }
+    if (shop?.stripe_subscription_id || shop?.stripe_customer_id || shop?.stripe_connect_account_id) {
+      return NextResponse.json({ error: 'Акаунтът има Stripe връзка. Необходима е ръчна проверка.' }, { status: 409 })
     }
 
     const { error } = await admin.auth.admin.deleteUser(user.id)

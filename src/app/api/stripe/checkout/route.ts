@@ -1,127 +1,51 @@
-import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
-import { stripe } from '@/lib/stripe'
-
-const MAX_META = 480 // Stripe metadata value limit is 500 chars — leave margin
-
-function trim(v: string | null | undefined) {
-  return (v ?? '').slice(0, MAX_META)
-}
+import { authenticated, billingResponse } from '@/lib/stripe'
+import { checkout } from '@/lib/billing/checkout'
+import { cents, check, priceMatches } from '@/lib/billing/policy'
 
 export async function POST(request: Request) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  const body = await request.json().catch(() => null)
-  if (!body) return NextResponse.json({ error: 'Invalid body' }, { status: 400 })
-
-  const planId = body.planId as string | undefined
-  const interval = body.interval as string | undefined
-  const shopId = body.shopId as string | undefined // present when upgrading an existing shop
-  const shopDraft = body.shopDraft as Record<string, string> | undefined // present when creating a new shop
-
-  if (!planId || (interval !== 'monthly' && interval !== 'yearly')) {
-    return NextResponse.json({ error: 'Invalid body' }, { status: 400 })
-  }
-  if (!shopId && !shopDraft) {
-    return NextResponse.json({ error: 'Missing shopId or shopDraft' }, { status: 400 })
-  }
-
-  const admin = createAdminClient()
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
-
-  try {
-    const { data: plan } = await admin.from('plans').select('*').eq('id', planId).maybeSingle()
-    if (!plan) return NextResponse.json({ error: 'Plan not found' }, { status: 404 })
-
-    const priceId = interval === 'yearly' ? plan.stripe_price_id_yearly : plan.stripe_price_id_monthly
-    if (!priceId) {
-      return NextResponse.json({ error: 'Този план все още няма зададена Stripe цена.' }, { status: 400 })
-    }
-
-    // ── Upgrade flow: shop already exists ──────────────────────────
-    if (shopId) {
-      const { data: shop } = await admin
-        .from('shops')
-        .select('id, owner_id, stripe_customer_id')
-        .eq('id', shopId)
-        .maybeSingle()
-
-      if (!shop || shop.owner_id !== user.id) {
-        return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  return billingResponse(async () => {
+    const context = await authenticated()
+    const { admin, user, stripe } = context
+    const body = await request.json().catch(() => null)
+    check(body?.interval === 'monthly' && ['pro', 'business'].includes(body.planId))
+    const { planId, shopId, shopDraft } = body
+    const { data: shop } = await admin.from('shops')
+      .select('id,stripe_subscription_id,stripe_customer_id,is_active').eq('owner_id', user.id)
+      .maybeSingle().throwOnError()
+    check(shop ? shop.id === shopId && shop.is_active && !shopDraft : !shopId && shopDraft, 403)
+    check(!shop?.stripe_subscription_id, 409, 'Вече има абонамент.')
+    const payload: Record<string, string> = {}
+    if (!shop) {
+      for (const field of ['name', 'slug', 'description', 'city', 'phone', 'company_name', 'eik', 'vat_number', 'company_address']) {
+        const value = shopDraft[field] ?? ''
+        check(typeof value === 'string' && value.length <= 3000)
+        payload[field] = value.trim()
       }
-
-      let customerId = shop.stripe_customer_id as string | null
-      if (!customerId) {
-        const customer = await stripe.customers.create({
-          email: user.email ?? undefined,
-          metadata: { shop_id: shopId, user_id: user.id },
-        })
-        customerId = customer.id
-        await admin.from('shops').update({ stripe_customer_id: customerId }).eq('id', shopId)
-      }
-
-      const session = await stripe.checkout.sessions.create({
-        mode: 'subscription',
-        customer: customerId,
-        line_items: [{ price: priceId, quantity: 1 }],
-        success_url: `${base}/dashboard/settings?upgraded=1&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${base}/dashboard/settings?upgrade_cancelled=1`,
-        metadata: { shop_id: shopId, plan_id: planId, interval },
-        subscription_data: { metadata: { shop_id: shopId, plan_id: planId, interval } },
-      })
-
-      return NextResponse.json({ url: session.url, sessionId: session.id })
+      check(payload.name && /^[a-z0-9_-]{1,150}$/.test(payload.slug))
     }
+    const pro = process.env.PRINTINGBG_SANDBOX_PRO_PRICE
+    const business = process.env.PRINTINGBG_SANDBOX_BUSINESS_PRICE
+    const priceId = planId === 'pro' ? pro : business
+    check(priceId && /^price_[a-zA-Z0-9]+$/.test(priceId) && pro !== business, 503)
+    const { data: plan } = await admin.from('plans').select('price_monthly').eq('id', planId).single().throwOnError()
+    const amount = cents(plan?.price_monthly)
+    const price = await stripe.prices.retrieve(priceId, { expand: ['product'] })
+    check(priceMatches(price, priceId, amount) && typeof price.product === 'object' &&
+      !price.product.deleted && price.product.active && !price.product.livemode &&
+      price.product.name === '3DPrintingBG ' + (planId === 'pro' ? 'Pro' : 'Business'), 503)
 
-    // ── Create flow: no shop yet — create it only after payment ────
-    if (!shopDraft?.name || !shopDraft?.slug) {
-      return NextResponse.json({ error: 'Missing shop name/slug' }, { status: 400 })
-    }
-
-    // Reject duplicates early (shops.owner_id is unique)
-    const { data: existing } = await admin.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
-    if (existing) {
-      return NextResponse.json({ error: 'Вече имаш магазин.' }, { status: 409 })
-    }
-
-    const customer = await stripe.customers.create({
-      email: user.email ?? undefined,
-      metadata: { user_id: user.id },
+    const { data: previous } = await admin.from('billing_checkouts').select('customer')
+      .eq('user_id', user.id).eq('kind', 'subscription').order('created_at', { ascending: false })
+      .limit(1).maybeSingle().throwOnError()
+    check(!shop?.stripe_customer_id || shop.stripe_customer_id === previous?.customer, 409)
+    const customer = previous ? await stripe.customers.retrieve(previous.customer) :
+      await stripe.customers.create({ metadata: { printingbg_user: user.id } }, { idempotencyKey: 'buyer-' + user.id })
+    check(!customer.deleted && !customer.livemode && customer.metadata.printingbg_user === user.id, 403)
+    const current = await stripe.subscriptions.list({ customer: customer.id, status: 'all', limit: 100 })
+    check(!current.has_more && current.data.every(s => ['canceled', 'incomplete_expired'].includes(s.status)), 409)
+    return checkout(context, {
+      kind: 'subscription', plan_id: planId, price_id: priceId, amount, payload,
+      shop_id: shop?.id ?? null, customer: customer.id,
     })
-
-    const session = await stripe.checkout.sessions.create({
-      mode: 'subscription',
-      customer: customer.id,
-      line_items: [{ price: priceId, quantity: 1 }],
-      success_url: `${base}/open-shop/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${base}/open-shop?plan=${planId}&interval=${interval}&cancelled=1`,
-      metadata: {
-        mode: 'create_shop',
-        owner_id: user.id,
-        plan_id: planId,
-        interval,
-        name: trim(shopDraft.name),
-        slug: trim(shopDraft.slug),
-        description: trim(shopDraft.description),
-        city: trim(shopDraft.city),
-        phone: trim(shopDraft.phone),
-        company_name: trim(shopDraft.company_name),
-        eik: trim(shopDraft.eik),
-        vat_number: trim(shopDraft.vat_number),
-        company_address: trim(shopDraft.company_address),
-      },
-      subscription_data: {
-        metadata: { owner_id: user.id, plan_id: planId, interval },
-      },
-    })
-
-    return NextResponse.json({ url: session.url, sessionId: session.id })
-  } catch (err) {
-    console.error('[stripe/checkout] failed', err)
-    const message = err instanceof Error ? err.message : 'Неизвестна грешка при връзка със Stripe.'
-    return NextResponse.json({ error: message }, { status: 500 })
-  }
+  })
 }

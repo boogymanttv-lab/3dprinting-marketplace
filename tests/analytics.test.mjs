@@ -199,14 +199,19 @@ test('server issues analytics data only after validating identity, live payment 
     'next/server': { NextResponse: { json: (body, { status }) => ({ body, status }) } },
     '@/lib/analytics': { analyticsEnabled: true },
     '@/lib/analytics-checkout': { liveCheckoutId: /^cs_live_[A-Za-z0-9]{10,150}$/ },
-    '@/lib/supabase/admin': { createAdminClient: () => ({ from: () => query }) },
+    '@/lib/supabase/admin': { createAdminClient: () => ({ from: table => table === 'billing_checkouts' ? { select() { return this }, eq() { return this }, maybeSingle: async () => ({ data: {
+      id:'ref',user_id:'buyer',account_id:'acct_shop',kind:'order_payment',amount:4200,state:'paid',
+    } }) } : query }) },
     '@/lib/supabase/server': { createClient: () => ({ auth: { getUser: () => ({ data: { user } }) } }) },
-    '@/lib/stripe': { stripe: { checkout: { sessions: { retrieve: () => ({
+    '@/lib/stripe': { stripe: { checkout: { sessions: { retrieve: (_,params,opts) => {
+      assert.equal(opts.stripeAccount,'acct_shop')
+      return {
       id: sessionId, livemode, payment_status: stripeStatus, status: 'complete', mode: 'payment',
-      metadata: { mode: 'order_payment', buyer_id: 'buyer', phone: 'secret-phone' },
+      metadata: { printingbg_ref:'ref', phone: 'secret-phone' },
       payment_intent: 'pi_secret', currency: 'eur', amount_total: 4200,
-    }) } } } },
+    } } } } } },
   }
+  modules['@/lib/stripe'].sandbox = async () => ({ stripe: modules['@/lib/stripe'].stripe })
   const { POST } = loadTypeScript('src/app/api/analytics/checkout/route.ts', {}, modules)
   const request = () => POST(new Request('https://marketplace.example/api/analytics/checkout', { method: 'POST', body: JSON.stringify({ sessionId }) }))
   assert.equal((await request()).status, 202)
@@ -229,7 +234,9 @@ test('server issues analytics data only after validating identity, live payment 
 })
 
 test('credits and subscriptions require records for the exact checkout and authenticated owner', async () => {
-  const rows = { shops: [], credit_transactions: [] }
+  const rows = { shops: [], credit_transactions: [], billing_checkouts: [{
+    id:'ref',session_id:sessionId,user_id:'owner',state:'paid',amount:2500,kind:'credits_topup',
+  }] }
   let mode = 'payment'
   let subscriptionStatus = 'incomplete'
   const modules = {
@@ -250,13 +257,12 @@ test('credits and subscriptions require records for the exact checkout and authe
       checkout: { sessions: { retrieve: () => ({
         id: sessionId, livemode: true, payment_status: 'paid', status: 'complete', mode,
         customer: 'cus_expected', subscription: 'sub_expected', currency: 'eur', amount_total: 2500,
-        metadata: mode === 'payment'
-          ? { mode: 'credits_topup', user_id: 'owner' }
-          : { mode: 'create_shop', owner_id: 'owner', interval: 'monthly', plan_id: 'pro' },
+        metadata: { printingbg_ref:'ref' },
       }) } },
       subscriptions: { retrieve: () => ({ status: subscriptionStatus }) },
     } },
   }
+  modules['@/lib/stripe'].sandbox = async () => ({ stripe: modules['@/lib/stripe'].stripe })
   const { POST } = loadTypeScript('src/app/api/analytics/checkout/route.ts', {}, modules)
   const request = () => POST(new Request('https://marketplace.example/api/analytics/checkout', { method: 'POST', body: JSON.stringify({ sessionId }) }))
 
@@ -269,6 +275,7 @@ test('credits and subscriptions require records for the exact checkout and authe
   assert.equal(credits.body.value, 25)
 
   mode = 'subscription'
+  Object.assign(rows.billing_checkouts[0],{kind:'subscription',plan_id:'pro',payload:{name:'shop'},shop_id:'shop'})
   rows.shops.push({ owner_id: 'other-owner', stripe_customer_id: 'cus_expected', stripe_subscription_id: 'sub_expected', plan_id: 'pro' })
   assert.equal((await request()).status, 202)
   rows.shops.push({ owner_id: 'owner', stripe_customer_id: 'cus_expected', stripe_subscription_id: 'sub_expected', plan_id: 'pro' })

@@ -48,7 +48,7 @@ export function PlansGrid({ plans, shop = null }: { plans: Plan[]; shop?: PlansS
   return (
     <>
       {/* Interval toggle */}
-      <div className="flex items-center justify-center mb-8">
+      {plans.some(plan => plan.price_yearly) && <div className="flex items-center justify-center mb-8">
         <div className="inline-flex p-1 rounded-xl gap-1" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
           {(['monthly', 'yearly'] as BillingInterval[]).map(opt => (
             <button
@@ -77,7 +77,7 @@ export function PlansGrid({ plans, shop = null }: { plans: Plan[]; shop?: PlansS
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
       {error && (
         <p className="text-sm text-center mb-4 rounded-lg px-4 py-2.5 max-w-xl mx-auto"
@@ -92,7 +92,7 @@ export function PlansGrid({ plans, shop = null }: { plans: Plan[]; shop?: PlansS
         </p>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-left">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-left">
         {plans.map(plan => {
           const isPro = plan.id === 'pro'
           const isFree = plan.price_monthly === 0
@@ -176,7 +176,7 @@ export function PlansGrid({ plans, shop = null }: { plans: Plan[]; shop?: PlansS
                       opacity: busyPlan !== null ? 0.6 : 1,
                     }}
                   >
-                    {busyPlan === plan.id ? 'Зареждане...' : shop.hasSubscription ? 'Смени плана →' : 'Надгради →'}
+                    {busyPlan === plan.id ? 'Зареждане...' : shop.hasSubscription ? 'Управлявай абонамента →' : 'Надгради →'}
                   </button>
                 )
               ) : (

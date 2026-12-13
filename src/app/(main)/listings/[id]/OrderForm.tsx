@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { formatPrice } from '@/lib/utils'
@@ -51,6 +51,7 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
   const router = useRouter()
   const [qty, setQty] = useState(1)
   const [addedToCart, setAddedToCart] = useState(false)
+  const attempt = useRef<string | null>(null)
   const [deliveryType, setDeliveryType] = useState<DeliveryType>('office')
   const [payment, setPayment] = useState<PaymentMethod>('cod')
   const [courier, setCourier] = useState<Courier>('econt')
@@ -101,6 +102,7 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            attempt: attempt.current ??= crypto.randomUUID(),
             listingId: listing.id,
             quantity: qty,
             deliveryType,
