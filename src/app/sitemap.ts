@@ -27,7 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .limit(2000),
     admin
       .from('categories')
-      .select('id, slug, parent_id, name'),
+      .select('id, slug, parent_id'),
   ])
 
   const error = listingError ?? shopError ?? categoryError
@@ -79,7 +79,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const liveCategoryIds = new Set((listings ?? []).map(listing => listing.category_id))
   const subRoutes: MetadataRoute.Sitemap = subs.flatMap(sc => {
     const parent = parents.find(p => p.id === sc.parent_id)
-    return parent && (liveCategoryIds.has(sc.id) || hasSubcategoryEditorial(sc.name, parent.name)) ? [{
+    return parent && (liveCategoryIds.has(sc.id) || hasSubcategoryEditorial(parent.slug, sc.slug)) ? [{
       url: BASE_URL + catalogHref(`/category/${parent.slug}`, { sub: sc.slug }),
       changeFrequency: 'daily' as const,
       priority: 0.6,

@@ -1,6 +1,11 @@
 // ── Уникално SEO съдържание по категория ──────────────────────────
 // Търсим по ключова дума в името, за да работи независимо от точния slug.
-export function getCategoryCopy(name: string): { intro: string; tips: string } {
+interface CategoryCopy {
+  intro: string
+  tips: string
+}
+
+export function getCategoryCopy(name: string): CategoryCopy {
   const n = name.toLowerCase()
 
   if (n.includes('принтер')) {
@@ -46,13 +51,27 @@ export function getCategoryCopy(name: string): { intro: string; tips: string } {
     }
   }
 
+  return getGenericCopy(name)
+}
+
+function getGenericCopy(name: string): CategoryCopy {
   return {
     intro: `Разгледай обявите в категория "${name}" от продавачи и магазини за 3D печат в цяла България — директно от хора, които сами принтират и познават продуктите, които предлагат.`,
     tips: `Пиши директно на продавача през вградените съобщения за въпроси относно материал, размери или срок на изработка, преди да поръчаш.`,
   }
 }
 
-export function hasSubcategoryEditorial(name: string, parentName: string): boolean {
-  const { intro } = getCategoryCopy(name)
-  return intro !== getCategoryCopy(parentName).intro && !intro.includes(`"${name}"`)
+const subcategoryEditorial: Readonly<Record<string, CategoryCopy>> = {
+  'printirati-izdeliq/chasti-komponenti': {
+    intro: 'Адаптери, държачи и резервни компоненти могат да се изработят с 3D печат, когато стандартна част не пасва. За да сравниш обяви или да опишеш какво търсиш, уточни предназначението на детайла и размерите на местата, където ще се монтира.',
+    tips: 'При индивидуална поръчка приложи чертеж или снимка с размери. Опиши натоварването, работната температура и допустимите отклонения, за да може изпълнителят да прецени материала и начина на изработка.',
+  },
+}
+
+export function hasSubcategoryEditorial(parentSlug: string, slug: string): boolean {
+  return Object.hasOwn(subcategoryEditorial, `${parentSlug}/${slug}`)
+}
+
+export function getSubcategoryCopy(parentSlug: string, slug: string, name: string): CategoryCopy {
+  return subcategoryEditorial[`${parentSlug}/${slug}`] ?? getGenericCopy(name)
 }

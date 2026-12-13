@@ -1,6 +1,6 @@
 import { cache } from 'react'
 import { catalogHref, categoryScope, metaDescription } from '@/lib/seo'
-import { getCategoryCopy, hasSubcategoryEditorial } from '@/lib/category-copy'
+import { getCategoryCopy, getSubcategoryCopy, hasSubcategoryEditorial } from '@/lib/category-copy'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { notFound } from 'next/navigation'
@@ -36,7 +36,8 @@ const getCategoryView = cache(async (slug: string, sub: unknown) => {
   if (listingError) throw new Error('Unable to load category listings', { cause: listingError })
   const url = SITE_URL + catalogHref(`/category/${slug}`, { sub: subCategory?.slug })
   const name = subCategory?.name ?? category.name
-  return { category, subCategory, subCategories, listings: listings ?? [], url, name, ...getCategoryCopy(name) }
+  const copy = subCategory ? getSubcategoryCopy(slug, subCategory.slug, name) : getCategoryCopy(name)
+  return { category, subCategory, subCategories, listings: listings ?? [], url, name, ...copy }
 })
 
 export async function generateStaticParams() {
@@ -55,7 +56,7 @@ export async function generateMetadata({ params, searchParams }: {
   const { category, subCategory, listings, url, name, intro } = await getCategoryView(slug, sub)
   const title = `${subCategory ? `${name} — ${category.name}` : name} — обяви за 3D принтиране`
   const description = metaDescription(subCategory ? `${name} — ${intro}` : intro)
-  const emptySubcategory = subCategory && !listings.length && !hasSubcategoryEditorial(name, category.name)
+  const emptySubcategory = subCategory && !listings.length && !hasSubcategoryEditorial(slug, subCategory.slug)
 
   return {
     title,

@@ -14,7 +14,7 @@ function loadTypeScript(file, modules = {}) {
 
 const { catalogPage, catalogHref, categoryScope, isPublicId, metaDescription } = loadTypeScript('seo')
 const { cityLocation } = loadTypeScript('cities')
-const { hasSubcategoryEditorial } = loadTypeScript('category-copy')
+const { getSubcategoryCopy, hasSubcategoryEditorial } = loadTypeScript('category-copy')
 const { isBlogSchemaUnavailable } = loadTypeScript('blog', { react: { cache: fn => fn } })
 
 test('pagination accepts clean positive integers and preserves encoded filters', () => {
@@ -40,9 +40,11 @@ test('category scope rejects unrelated and repeated subcategory values', () => {
 })
 
 test('empty subcategories need distinct editorial copy to qualify for indexing', () => {
-  assert.equal(hasSubcategoryEditorial('3D дизайн', 'Услуги'), false)
-  assert.equal(hasSubcategoryEditorial('FDM принтери', '3D принтери'), false)
-  assert.equal(hasSubcategoryEditorial('Resin', 'Материали'), true)
+  assert.equal(hasSubcategoryEditorial('uslugi', '3d-dizain'), false)
+  assert.equal(hasSubcategoryEditorial('printirati-izdeliq', 'gaming'), false)
+  assert.equal(hasSubcategoryEditorial('rezervni-chasti', 'chasti-komponenti'), false)
+  assert.equal(hasSubcategoryEditorial('printirati-izdeliq', 'chasti-komponenti'), true)
+  assert.match(getSubcategoryCopy('printirati-izdeliq', 'chasti-komponenti', 'Части и компоненти').tips, /чертеж/)
 })
 
 test('SEO helpers keep text readable and recognize only the expected absent blog schema', () => {
@@ -131,6 +133,8 @@ test('sitemap and structured data match valid public content', { skip: !origin }
   assert.equal(xml.status, 200)
   assert.match(xml.html, /<loc>[^<]+\/grad\/varna<\/loc>/)
   assert.doesNotMatch(xml.html, /\/category\/uslugi\?sub=(?:3d-dizain|skanirane)</)
+  assert.doesNotMatch(xml.html, /\/category\/printirati-izdeliq\?sub=(?:gaming|phone-accessories)</)
+  assert.match(xml.html, /\/category\/printirati-izdeliq\?sub=chasti-komponenti</)
   assert.doesNotMatch(xml.html, /<loc>[^<]+\/category\/uslugi<\/loc>\s*<lastmod>/)
   const empty = await get('/category/uslugi?sub=3d-dizain', bot)
   assert.equal(empty.status, 200)
