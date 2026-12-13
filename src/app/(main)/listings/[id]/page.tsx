@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { isPublicId, metaDescription } from '@/lib/seo'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
@@ -28,8 +29,9 @@ const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.co
 
 // Една и съща заявка за metadata и за страницата (React cache я изпълнява само веднъж)
 const getListing = cache(async (id: string) => {
+  if (!isPublicId(id)) return null
   const supabase = createAdminClient()
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('listings')
     .select(`
       *,
@@ -40,6 +42,7 @@ const getListing = cache(async (id: string) => {
     .eq('is_active', true)
     .eq('shop.is_active', true)
     .maybeSingle()
+  if (error) throw error
   return data
 })
 
@@ -54,7 +57,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const cleanTitle = listing.title.replace(/\s+/g, ' ').trim()
   const shortTitle = cleanTitle.length > 55 ? `${cleanTitle.slice(0, 54).replace(/[\s,.;:—-]+\S*$/, '')}…` : cleanTitle
   const title = `${shortTitle} — ${priceLabel}`
-  const description = listing.description?.slice(0, 155)
+  const description = (listing.description?.trim() ? metaDescription(listing.description) : undefined)
     ?? `${listing.title} — ${priceLabel}${listing.city ? ` в ${listing.city}` : ''}. Купи от ${shop?.name ?? 'магазин'} в 3DPrintingBG.`
   const image = listing.images?.[0]
 
@@ -62,6 +65,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     title,
     description,
     alternates: { canonical: `${SITE_URL}/listings/${id}` },
+    robots: listing.is_request_order ? { index: false, follow: true } : undefined,
     openGraph: {
       title,
       description,
@@ -118,6 +122,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
 
   const similarListings = (similarRes.data ?? []) as Listing[]
 
+  const condition = l.condition ? { new: 'NewCondition', used: 'UsedCondition', refurbished: 'RefurbishedCondition' }[l.condition] : undefined
   const productJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -126,34 +131,15 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
     image: l.images && l.images.length > 0 ? l.images : undefined,
     sku: l.id,
     material: l.material ? MATERIAL_LABELS[l.material] : undefined,
-    // Продуктите са уникални/по поръчка на отделни продавачи — няма
-    // единен глобален идентификатор (GTIN/MPN). Това казва на Google,
-    // че липсата е нарочна, не пропусната.
-    identifierExists: false,
     offers: {
       '@type': 'Offer',
       url: shareUrl,
       priceCurrency: l.currency,
       price: l.price,
       availability: l.quantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      itemCondition: l.condition === 'new' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition',
+      itemCondition: condition ? `https://schema.org/${condition}` : undefined,
       seller: { '@type': 'Organization', name: l.shop.name },
-      hasMerchantReturnPolicy: {
-        '@type': 'MerchantReturnPolicy',
-        returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
-        merchantReturnDays: 14,
-        returnMethod: 'https://schema.org/ReturnByMail',
-        returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
-        applicableCountry: 'BG',
-      },
     },
-    ...(l.shop.review_count > 0 ? {
-      aggregateRating: {
-        '@type': 'AggregateRating',
-        ratingValue: l.shop.rating,
-        reviewCount: l.shop.review_count,
-      },
-    } : {}),
   }
 
   const breadcrumbItems = [
@@ -181,10 +167,10 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
-      <script
+      {!l.is_request_order && <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
-      />
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd).replace(/</g, '\\u003c') }}
+      />}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
@@ -298,7 +284,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               <div className="w-12 h-12 rounded-xl flex items-center justify-center text-xl flex-shrink-0 overflow-hidden relative"
                 style={{ background: l.shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
                 {l.shop.logo_url
-                  ? <Image src={l.shop.logo_url} alt={`${l.shop.name} лого`} fill className="object-cover" />
+                  ? <Image src={l.shop.logo_url} alt={`${l.shop.name} лого`} fill sizes="48px" className="object-cover" />
                   : null
                 }
               </div>

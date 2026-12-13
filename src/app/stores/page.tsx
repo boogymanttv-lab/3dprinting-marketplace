@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import Image from 'next/image'
 import { MapPin, Star, Package, ShoppingBag, Search } from 'lucide-react'
 import type { Metadata } from 'next'
@@ -10,7 +11,7 @@ import { SearchImpression } from '@/components/analytics/CatalogAnalytics'
 
 export const revalidate = 60
 
-export const metadata: Metadata = {
+const metadata: Metadata = {
   title: 'Онлайн магазини',
   description: 'Разгледай всички магазини за 3D принтиране, филамент и принтери в 3DPrintingBG.',
   alternates: { canonical: '/stores' },
@@ -18,8 +19,15 @@ export const metadata: Metadata = {
 
 interface SearchParams { q?: string; city?: string; sort?: string; invoice?: string }
 
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  const params = await searchParams
+  const filtered = params.q || params.city || params.sort || params.invoice
+  return filtered ? { ...metadata, robots: { index: false, follow: true } } : metadata
+}
+
 export default async function StoresPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams
+  if ([params.q, params.city, params.sort, params.invoice].some(value => value !== undefined && typeof value !== 'string')) notFound()
   const supabase = await createClient()
 
   let query = supabase
@@ -27,12 +35,13 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
     .select('*, plan:plans(name, id)')
     .eq('is_active', true)
 
-  if (params.city) {
-    query = query.ilike('city', `%${params.city}%`)
+  if (typeof params.city === 'string' && params.city) {
+    query = query.ilike('city', params.city.replace(/[\\%_]/g, character => `\\${character}`))
   }
 
-  if (params.q) {
-    query = query.ilike('name', `%${params.q}%`)
+  if (typeof params.q === 'string' && params.q) {
+    const search = params.q.replace(/[\\%_]/g, character => `\\${character}`)
+    query = query.ilike('name', `%${search}%`)
   }
 
   if (params.invoice === '1') {
@@ -48,6 +57,8 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
   }
 
   const { data: shopsRaw, error: searchError } = await query.limit(48)
+
+  if (searchError) throw searchError
 
   // Count active listings per shop (shown alongside sales)
   const shopIds = (shopsRaw ?? []).map(s => s.id)
@@ -79,7 +90,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
-      {params.q?.trim() && !searchError && <SearchImpression area="stores" count={shops?.length ?? 0} />}
+      {typeof params.q === 'string' && params.q.trim() && <SearchImpression area="stores" count={shops?.length ?? 0} />}
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-black mb-2">Онлайн магазини</h1>
@@ -150,7 +161,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
                   style={{ background: shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}
                 >
                   {shop.logo_url
-                    ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill className="object-cover" />
+                    ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="56px" className="object-cover" />
                     : null
                   }
                 </div>

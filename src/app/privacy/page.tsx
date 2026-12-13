@@ -2,7 +2,9 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 
 export const metadata = {
-  title: 'Политика за поверителност — 3DPrintingBG',
+  title: 'Политика за поверителност',
+  description: 'Как 3DPrintingBG обработва лични данни, използва бисквитки и управлява съгласие за измерване.',
+  alternates: { canonical: '/privacy' },
 }
 
 export default function PrivacyPage() {

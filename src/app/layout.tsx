@@ -19,11 +19,6 @@ export const metadata: Metadata = {
   description: 'Купувай и продавай филамент, принтери и 3D принтирани продукти в България',
   keywords: ['3D принтиране', 'филамент', 'PLA', 'PETG', 'marketplace', 'обяви', 'България'],
   metadataBase: new URL(SITE_URL),
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: { index: true, follow: true },
-  },
   openGraph: {
     title: '3DPrintingBG — Маркетплейс за 3D принтиране',
     description: 'Купувай и продавай филамент, принтери и 3D принтирани продукти в България',
@@ -71,11 +66,6 @@ const websiteJsonLd = {
   '@type': 'WebSite',
   name: '3DPrintingBG',
   url: SITE_URL,
-  potentialAction: {
-    '@type': 'SearchAction',
-    target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}/?q={search_term_string}` },
-    'query-input': 'required name=search_term_string',
-  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

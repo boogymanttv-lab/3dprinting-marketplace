@@ -36,7 +36,7 @@ export function ImageGallery({ images, title }: { images: string[]; title: strin
         onClick={() => images[active] && setLightboxOpen(true)}
       >
         {images[active] ? (
-          <Image src={images[active]} alt={title} fill className="object-cover" />
+          <Image src={images[active]} alt={title} fill sizes="(min-width: 1024px) 480px, 100vw" className="object-cover" />
         ) : null}
       </div>
       {images.length > 1 && (
@@ -48,7 +48,7 @@ export function ImageGallery({ images, title }: { images: string[]; title: strin
               className="w-16 h-16 rounded-lg overflow-hidden border-2 flex-shrink-0 relative"
               style={{ borderColor: i === active ? 'var(--accent)' : 'var(--border)', background: 'none', padding: 0, cursor: 'pointer' }}
             >
-              <Image src={img} alt={`${title} — снимка ${i + 1}`} fill className="object-cover" />
+              <Image src={img} alt={`${title} — снимка ${i + 1}`} fill sizes="64px" className="object-cover" />
             </button>
           ))}
         </div>
@@ -95,7 +95,7 @@ export function ImageGallery({ images, title }: { images: string[]; title: strin
             className="relative w-[92vw] h-[80vh] max-w-5xl z-0"
             onClick={e => e.stopPropagation()}
           >
-            <Image src={images[active]} alt={title} fill className="object-contain" />
+            <Image src={images[active]} alt={title} fill sizes="90vw" className="object-contain" />
           </div>
 
           {images.length > 1 && (

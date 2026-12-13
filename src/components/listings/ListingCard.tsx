@@ -43,7 +43,7 @@ export function ListingCard({ listing, list, index }: ListingCardProps) {
         {/* Image */}
         <div className="relative aspect-[4/3] bg-[var(--bg3)] flex items-center justify-center flex-shrink-0">
           {mainImage ? (
-            <Image src={mainImage} alt={listing.title} fill className="object-cover" />
+            <Image src={mainImage} alt={listing.title} fill sizes="(min-width: 1280px) 270px, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, calc((100vw - 48px) / 2)" className="object-cover" />
           ) : null}
 
           {badge && (

@@ -1,3 +1,5 @@
+import { cache } from 'react'
+import { isPublicId, metaDescription } from '@/lib/seo'
 import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
@@ -11,16 +13,23 @@ import type { Metadata } from 'next'
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
 
+const getRequest = cache(async (id: string) => {
+  if (!isPublicId(id)) return null
+  const supabase = await createClient()
+  const { data, error } = await supabase.from('requests').select('*, category:categories(id, name, slug)').eq('id', id).maybeSingle()
+  if (error) throw error
+  return data
+})
+
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
-  const supabase = await createClient()
-  const { data: request } = await supabase.from('requests').select('title, description').eq('id', id).maybeSingle()
+  const request = await getRequest(id)
 
   if (!request) return { title: 'Заявката не е намерена', robots: { index: false, follow: false } }
 
   return {
     title: `${request.title} — Заяви поръчка`,
-    description: request.description.slice(0, 155),
+    description: metaDescription(request.description),
     alternates: { canonical: `${SITE_URL}/requests/${id}` },
     robots: { index: false, follow: true }, // индивидуалните заявки не са SEO-ценни, но остават достъпни
   }
@@ -31,11 +40,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  const { data: request } = await supabase
-    .from('requests')
-    .select('*, category:categories(id, name, slug)')
-    .eq('id', id)
-    .maybeSingle()
+  const request = await getRequest(id)
 
   if (!request) notFound()
 

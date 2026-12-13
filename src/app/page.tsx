@@ -6,12 +6,14 @@ import { CategoryBar } from '@/components/listings/CategoryBar'
 import { RecentlyViewedSection } from '@/components/listings/RecentlyViewedSection'
 import { SearchBar } from '@/components/search/SearchBar'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { catalogHref, catalogPage, categoryScope } from '@/lib/seo'
 import Image from 'next/image'
 import type { Listing, Shop, Category } from '@/types'
 import type { Metadata } from 'next'
 import { CatalogListImpression, SearchImpression } from '@/components/analytics/CatalogAnalytics'
 
-export const metadata: Metadata = {
+const metadata: Metadata = {
   title: { absolute: '3DPrintingBG — Маркетплейс за 3D принтиране в България' },
   description: 'Купувай и продавай 3D принтери, филамент, смола и 3D принтирани изделия от местни продавачи в цяла България. Сравни обяви и пиши директно на магазина.',
   alternates: { canonical: '/' },
@@ -21,11 +23,26 @@ export const revalidate = 60
 
 interface SearchParams { category?: string; sub?: string; q?: string; tab?: string; deactivated?: string; account_deleted?: string; page?: string }
 
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  const params = await searchParams
+  const page = catalogPage(params.page) ?? 1
+  const filtered = Boolean(params.q || params.category || params.sub || params.deactivated || params.account_deleted || params.tab === 'stores')
+  const canonical = filtered ? '/' : catalogHref('/', {}, page)
+
+  return {
+    ...metadata,
+    title: page > 1 && !filtered ? `Обяви за 3D принтиране — страница ${page}` : metadata.title,
+    alternates: { canonical },
+    robots: filtered ? { index: false, follow: true } : undefined,
+  }
+}
+
 const PAGE_SIZE = 15
 
 // Публични данни, които почти не се променят — кешират се и не удрят базата на всяко зареждане
 const getCategories = unstable_cache(async () => {
-  const { data } = await createAdminClient().from('categories').select('*').order('sort_order')
+  const { data, error } = await createAdminClient().from('categories').select('*').order('sort_order')
+  if (error) throw new Error('Unable to load public categories', { cause: error })
   return data ?? []
 }, ['home-categories'], { revalidate: 300 })
 
@@ -43,6 +60,9 @@ const getHeroStats = unstable_cache(async () => {
 export default async function HomePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams
   const tab = params.tab ?? 'listings'
+  const page = catalogPage(params.page)
+  if (page === null || (tab !== 'listings' && tab !== 'stores') || (tab === 'stores' && page > 1)) notFound()
+  if (params.q !== undefined && typeof params.q !== 'string') notFound()
   // Категории и статистики от кеша, паралелно
   const [allCategories, heroStats] = await Promise.all([getCategories(), getHeroStats()])
   const { shopCount, listingCount, cityCount } = heroStats
@@ -50,68 +70,58 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const parentCats = allCategories?.filter(c => !c.parent_id) ?? []
   const subCats = allCategories?.filter(c => c.parent_id) ?? []
 
-  const page = Math.max(1, parseInt(params.page ?? '1', 10) || 1)
+  const selectedSub = subCats.find(category => category.slug === params.sub)
+  const parent = parentCats.find(category => params.category === undefined
+    ? category.id === selectedSub?.parent_id
+    : category.slug === params.category)
+  const scope = parent ? categoryScope(allCategories, parent, params.sub) : null
+  if ((params.category !== undefined || params.sub !== undefined) && !scope) notFound()
 
-  // Обявите/магазините са публични данни — кешират се 60 сек. по комбинация от филтри,
-  // затова повторните зареждания са мигновени и не удрят базата.
   const getFeed = unstable_cache(
-    async (q: string, sub: string, category: string, pg: number, withShops: boolean) => {
+    async (q: string, categoryIds: string[], pg: number, withShops: boolean) => {
       const db = createAdminClient()
-      const from = (pg - 1) * PAGE_SIZE
-      const to = from + PAGE_SIZE - 1
+      const results = () => {
+        let query = db.from('listings')
+          .select('*, shop:shops!inner(id, name, city, rating, is_active), category:categories(id, name, slug)', { count: 'exact' })
+          .eq('is_active', true)
+          .eq('shop.is_active', true)
+          .eq('is_request_order', false)
 
-      let listingsQuery = db
-        .from('listings')
-        .select('*, shop:shops!inner(id, name, city, rating, is_active), category:categories(id, name, slug)', { count: 'exact' })
-        .eq('is_active', true)
-        .eq('shop.is_active', true)
-        .eq('is_request_order', false)
-        .order('promo_rank', { ascending: false })
-        .order('created_at', { ascending: false })
-        .range(from, to)
-
-      if (q) listingsQuery = listingsQuery.textSearch('title', q, { type: 'websearch' })
-      if (sub) {
-        const cat = allCategories.find(c => c.slug === sub)
-        if (cat) listingsQuery = listingsQuery.eq('category_id', cat.id)
-      } else if (category) {
-        const parent = allCategories.find(c => c.slug === category)
-        if (parent) {
-          const childIds = allCategories.filter(c => c.parent_id === parent.id).map(c => c.id)
-          if (childIds.length > 0) listingsQuery = listingsQuery.in('category_id', [parent.id, ...childIds])
-        }
+        if (q) query = query.textSearch('title', q, { type: 'websearch' })
+        if (categoryIds.length) query = query.in('category_id', categoryIds)
+        return query
       }
 
-      const shopsQuery = withShops
-        ? db.from('shops').select('*, plan:plans(name)').eq('is_active', true).order('rating', { ascending: false }).limit(12)
-        : null
+      const from = (pg - 1) * PAGE_SIZE
+      if (pg > 1) {
+        const { count, error } = await results().range(0, 0)
+        if (error && error.code !== 'PGRST103') throw new Error('Unable to count public listings', { cause: error })
+        if (from >= (count ?? 0)) return null
+      }
 
-      const [{ data: listings, count, error }, shopsRes] = await Promise.all([
-        listingsQuery,
-        shopsQuery ?? Promise.resolve({ data: null }),
+      const [{ data: listings, count, error }, shops] = await Promise.all([
+        results().order('promo_rank', { ascending: false }).order('created_at', { ascending: false }).order('id')
+          .range(from, from + PAGE_SIZE - 1),
+        withShops ? db.from('shops').select('*, plan:plans(name)').eq('is_active', true)
+          .order('rating', { ascending: false }).limit(12) : null,
       ])
-      return { listings: listings ?? [], count: count ?? 0, shops: shopsRes.data, failed: Boolean(error) }
+      if (error?.code === 'PGRST103' && pg > 1) return null
+      if (error || shops?.error) throw new Error('Unable to load the public catalog', { cause: error ?? shops?.error })
+      return { listings: listings ?? [], count: count ?? 0, shops: shops?.data ?? null }
     },
-    ['home-feed'],
+    ['home-feed-seo'],
     { revalidate: 60 },
   )
 
-  const feed = await getFeed(params.q ?? '', params.sub ?? '', params.category ?? '', page, tab === 'stores')
+  const feed = await getFeed(params.q ?? '', scope?.map(category => category.id) ?? [], page, tab === 'stores')
+  if (!feed) notFound()
   const listings = feed.listings as unknown as Listing[]
   const listingTotal = feed.count
   const shops = feed.shops as unknown as Shop[] | null
-  const totalPages = Math.max(1, Math.ceil((listingTotal ?? 0) / PAGE_SIZE))
+  const totalPages = Math.max(1, Math.ceil(listingTotal / PAGE_SIZE))
   const list = params.q?.trim() ? 'search_results' : 'marketplace'
-
-  const pageHref = (n: number) => {
-    const qs = new URLSearchParams()
-    if (params.category) qs.set('category', params.category)
-    if (params.sub) qs.set('sub', params.sub)
-    if (params.q) qs.set('q', params.q)
-    if (n > 1) qs.set('page', String(n))
-    const s = qs.toString()
-    return s ? `/?${s}` : '/'
-  }
+  const filters = { category: params.category, sub: params.sub, q: params.q }
+  const pageHref = (n: number) => catalogHref('/', filters, n)
 
   return (
     <div>
@@ -180,7 +190,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         ].map(t => (
           <Link
             key={t.key}
-            href={`/?tab=${t.key}${params.category ? `&category=${params.category}` : ''}${params.q ? `&q=${params.q}` : ''}`}
+            href={catalogHref('/', { ...filters, tab: t.key === 'stores' ? t.key : undefined })}
             className="px-5 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors"
             style={{
               color: tab === t.key ? 'var(--accent)' : 'var(--muted)',
@@ -196,7 +206,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <div className="max-w-7xl mx-auto px-4 py-7">
         {tab === 'listings' ? (
           <>
-            {list === 'search_results' && page === 1 && !feed.failed && <SearchImpression area="listings" count={listingTotal} />}
+            {list === 'search_results' && page === 1 && <SearchImpression area="listings" count={listingTotal} />}
             {listings && listings.length > 0 ? (
               <>
                 <CatalogListImpression list={list} ids={listings.map(l => l.id)} />
@@ -208,7 +218,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
                 {totalPages > 1 && (
                   <div className="flex items-center justify-center gap-2 mt-8">
-                    <Link
+                    {page > 1 && <Link
                       href={pageHref(page - 1)}
                       aria-disabled={page <= 1}
                       className="px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
@@ -221,11 +231,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                       }}
                     >
                       ← Назад
-                    </Link>
+                    </Link>}
                     <span className="text-sm px-3" style={{ color: 'var(--muted)' }}>
                       Страница {page} от {totalPages}
                     </span>
-                    <Link
+                    {page < totalPages && <Link
                       href={pageHref(page + 1)}
                       aria-disabled={page >= totalPages}
                       className="px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
@@ -238,7 +248,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                       }}
                     >
                       Напред →
-                    </Link>
+                    </Link>}
                   </div>
                 )}
               </>
@@ -260,7 +270,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   <div className="w-14 h-14 rounded-xl flex items-center justify-center text-2xl mb-3 overflow-hidden relative flex-shrink-0"
                     style={{ background: shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
                     {shop.logo_url
-                      ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill className="object-cover" />
+                      ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="56px" className="object-cover" />
                       : null
                     }
                   </div>

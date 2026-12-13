@@ -2,7 +2,9 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 
 export const metadata = {
-  title: 'Общи условия — 3DPrintingBG',
+  title: 'Общи условия',
+  description: 'Условия за използване на 3DPrintingBG, публикуване на обяви и поръчки между купувачи и продавачи.',
+  alternates: { canonical: '/terms' },
 }
 
 export default function TermsPage() {

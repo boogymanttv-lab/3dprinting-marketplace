@@ -1,3 +1,6 @@
+import { cache } from 'react'
+import { catalogHref, categoryScope, metaDescription } from '@/lib/seo'
+import { getCategoryCopy, hasSubcategoryEditorial } from '@/lib/category-copy'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { notFound } from 'next/navigation'
@@ -9,69 +12,37 @@ import type { Metadata } from 'next'
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
 
-// ── Уникално SEO съдържание по категория ──────────────────────────
-// Търсим по ключова дума в името, за да работи независимо от точния slug.
-function getCategoryCopy(name: string): { intro: string; tips: string } {
-  const n = name.toLowerCase()
-
-  if (n.includes('принтер')) {
-    return {
-      intro: `Разгледай обяви за 3D принтери от продавачи и магазини в цяла България — нови и употребявани, за начинаещи и за напреднали хобисти. Тук ще намериш FDM принтери за филамент (PLA, PETG, ABS) и resin принтери за детайлна смола, директно от собственици и малки бизнеси, без посредници.`,
-      tips: `Преди да купиш втора употреба принтер, провери часовете на работа, състоянието на дюзата и дали продавачът предлага гаранция или тестов печат. За нов принтер сравнявай обема на печат, скоростта и съвместимостта с материалите, които планираш да ползваш.`,
-    }
-  }
-  if (n.includes('филамент')) {
-    return {
-      intro: `Купи филамент за 3D принтиране на изгодни цени от продавачи в цяла България — PLA, PETG, ABS, TPU, ASA, Nylon и специализирани материали. Всички обяви са публикувани директно от магазини и хобисти, които сами принтират и познават материалите, които продават.`,
-      tips: `PLA е най-лесен за печат и подходящ за начинаещи, PETG предлага по-добра якост и устойчивост на температура, а ABS е избор за детайли, изложени на топлина или механично натоварване. Провери диаметъра (обикновено 1.75мм) преди поръчка, за да съвпада с твоя принтер.`,
-    }
-  }
-  if (n.includes('смола') || n.includes('resin')) {
-    return {
-      intro: `Обяви за resin (смола) и аксесоари за детайлен 3D печат — от стандартна до водоустойчива и inженерна смола, плюс консумативи като FEP фолио, почистващи разтвори и UV лампи за втвърдяване. Идеално за миниатюри, бижута и високодетайлни модели.`,
-      tips: `Работата със смола изисква проветриво помещение и защитни ръкавици/очила — тя е токсична в течно състояние. Провери срока на годност на смолата и условията на съхранение, посочени в обявата, преди да поръчаш.`,
-    }
-  }
-  if (n.includes('изделия') || n.includes('принтиран')) {
-    return {
-      intro: `Готови 3D принтирани продукти от български майстори — декорации, органайзери, резервни части, играчки, бижута и персонализирани подаръци. Всеки продукт е произведен по поръчка или на склад от независим продавач, с възможност за директна комуникация за индивидуални изисквания.`,
-      tips: `Много продавачи предлагат персонализация на цвят, размер или надпис — просто им пиши през вградените съобщения преди поръчка. Провери материала на изделието (PLA, PETG, resin), ако продуктът ще стои на открито или под слънце.`,
-    }
-  }
-  if (n.includes('аксесоар')) {
-    return {
-      intro: `Аксесоари за 3D принтери — плотове за печат, дюзи, вентилатори, кабели, ремъци и всичко необходимо за поддръжка и ъпгрейд на принтера ти. Продавачите тук са предимно активни потребители на 3D печат, които препоръчват само изпробвани от тях части.`,
-      tips: `Провери съвместимостта на аксесоара с модела на твоя принтер (напр. размер на плота за печат или диаметър на дюзата), преди да поръчаш.`,
-    }
-  }
-  if (n.includes('резервни') || n.includes('части')) {
-    return {
-      intro: `Резервни части за 3D принтери — дюзи, хотенди, платки, стъпкови мотори и други компоненти за ремонт или ъпгрейд. Намери оригинални и съвместими части директно от продавачи, които сами поддържат и ремонтират принтери.`,
-      tips: `Уточни модела на принтера си в съобщение до продавача, за да си сигурен, че частта е съвместима, преди да платиш.`,
-    }
-  }
-  if (n.includes('услуг')) {
-    return {
-      intro: `Услуги за 3D печат по поръчка от независими майстори в цяла България — качи свой 3D модел или опиши идеята си, и получи персонализиран печат без да купуваш собствен принтер. Подходящо за прототипи, резервни части, подаръци и уникални предмети.`,
-      tips: `Питай продавача за цена по обем/тегло на материала и очаквано време за изработка — те варират според сложността на модела и избрания материал.`,
-    }
-  }
-
-  return {
-    intro: `Разгледай обявите в категория "${name}" от продавачи и магазини за 3D печат в цяла България — директно от хора, които сами принтират и познават продуктите, които предлагат.`,
-    tips: `Пиши директно на продавача през вградените съобщения за въпроси относно материал, размери или срок на изработка, преди да поръчаш.`,
-  }
-}
-
-async function getCategory(slug: string) {
-  const admin = createAdminClient()
-  const { data } = await admin.from('categories').select('*').eq('slug', slug).maybeSingle()
-  return data as Category | null
-}
+const getCategoryView = cache(async (slug: string, sub: unknown) => {
+  const db = await createClient()
+  const { data, error } = await db.from('categories').select('*').order('sort_order')
+  if (error) throw new Error('Unable to load public categories', { cause: error })
+  const categories = (data ?? []) as Category[]
+  const category = categories.find(item => item.slug === slug && !item.parent_id)
+  if (!category) notFound()
+  const scope = categoryScope(categories, category, sub)
+  if (!scope) notFound()
+  const subCategory = sub === undefined ? undefined : scope[0]
+  const subCategories = categories.filter(item => item.parent_id === category.id)
+  const { data: listings, error: listingError } = await db.from('listings')
+    .select('*, shop:shops!inner(id, name, city, rating, is_active), category:categories(id, name, slug)')
+    .eq('is_active', true)
+    .eq('shop.is_active', true)
+    .eq('is_request_order', false)
+    .in('category_id', scope.map(item => item.id))
+    .order('promo_rank', { ascending: false })
+    .order('created_at', { ascending: false })
+    .order('id')
+    .limit(48)
+  if (listingError) throw new Error('Unable to load category listings', { cause: listingError })
+  const url = SITE_URL + catalogHref(`/category/${slug}`, { sub: subCategory?.slug })
+  const name = subCategory?.name ?? category.name
+  return { category, subCategory, subCategories, listings: listings ?? [], url, name, ...getCategoryCopy(name) }
+})
 
 export async function generateStaticParams() {
   const admin = createAdminClient()
-  const { data } = await admin.from('categories').select('slug').is('parent_id', null)
+  const { data, error } = await admin.from('categories').select('slug').is('parent_id', null)
+  if (error) throw new Error('Unable to build category routes', { cause: error })
   return (data ?? []).map(c => ({ slug: c.slug }))
 }
 
@@ -81,23 +52,16 @@ export async function generateMetadata({ params, searchParams }: {
 }): Promise<Metadata> {
   const { slug } = await params
   const { sub } = await searchParams
-  const category = await getCategory(slug)
-  if (!category) return { title: 'Категорията не е намерена', robots: { index: false, follow: false } }
-
-  // Подкатегория (?sub=) — собствено заглавие и canonical, за да се индексира отделно
-  const subCat = sub ? await getCategory(sub) : null
-  const isSub = !!subCat && subCat.parent_id === category.id
-  const name = isSub ? `${subCat!.name} — ${category.name}` : category.name
-  const url = isSub ? `${SITE_URL}/category/${slug}?sub=${subCat!.slug}` : `${SITE_URL}/category/${slug}`
-
-  const { intro } = getCategoryCopy(isSub ? subCat!.name : category.name)
-  const title = `${name} — обяви за 3D принтиране`
-  const description = intro.slice(0, 155)
+  const { category, subCategory, listings, url, name, intro } = await getCategoryView(slug, sub)
+  const title = `${subCategory ? `${name} — ${category.name}` : name} — обяви за 3D принтиране`
+  const description = metaDescription(subCategory ? `${name} — ${intro}` : intro)
+  const emptySubcategory = subCategory && !listings.length && !hasSubcategoryEditorial(name, category.name)
 
   return {
     title,
     description,
     alternates: { canonical: url },
+    robots: emptySubcategory ? { index: false, follow: true } : undefined,
     openGraph: {
       title,
       description,
@@ -120,41 +84,14 @@ export default async function CategoryPage({
 }) {
   const { slug } = await params
   const { sub } = await searchParams
-  const supabase = await createClient()
-
-  const { data: allCategories } = await supabase.from('categories').select('*').order('sort_order')
-  const category = allCategories?.find(c => c.slug === slug)
-  if (!category || category.parent_id) notFound()
-
-  const subCategories = (allCategories ?? []).filter(c => c.parent_id === category.id)
-  const { intro, tips } = getCategoryCopy(category.name)
-
-  let listingsQuery = supabase
-    .from('listings')
-    .select('*, shop:shops!inner(id, name, city, rating, is_active), category:categories(id, name, slug)')
-    .eq('is_active', true)
-    .eq('shop.is_active', true)
-    .eq('is_request_order', false)
-    .order('promo_rank', { ascending: false })
-    .order('created_at', { ascending: false })
-    .limit(48)
-
-  if (sub) {
-    const subCat = subCategories.find(c => c.slug === sub)
-    if (subCat) listingsQuery = listingsQuery.eq('category_id', subCat.id)
-  } else {
-    const childIds = subCategories.map(c => c.id)
-    listingsQuery = listingsQuery.in('category_id', [category.id, ...childIds])
-  }
-
-  const { data: listings } = await listingsQuery
+  const { category, subCategory, subCategories, listings, url, name, intro, tips } = await getCategoryView(slug, sub)
 
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    name: `${category.name} — 3DPrintingBG`,
+    name: `${name} — 3DPrintingBG`,
     description: intro,
-    url: `${SITE_URL}/category/${slug}`,
+    url,
     mainEntity: {
       '@type': 'ItemList',
       itemListElement: (listings ?? []).slice(0, 20).map((l, i) => ({
@@ -172,6 +109,7 @@ export default async function CategoryPage({
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Начало', item: SITE_URL },
       { '@type': 'ListItem', position: 2, name: category.name, item: `${SITE_URL}/category/${slug}` },
+      ...(subCategory ? [{ '@type': 'ListItem', position: 3, name, item: url }] : []),
     ],
   }
 
@@ -187,14 +125,17 @@ export default async function CategoryPage({
       >
         <div className="max-w-3xl mx-auto text-center">
           <p className="text-xs mb-2" style={{ color: 'var(--muted)' }}>
-            <Link href="/" className="hover:underline">Начало</Link> / {category.name}
+            <Link href="/" className="hover:underline">Начало</Link> / {subCategory ? <><Link href={`/category/${slug}`} className="hover:underline">{category.name}</Link> / {name}</> : name}
           </p>
           <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-3">
-            {subCategories.find(c => c.slug === sub)?.name ?? category.name}
+            {name}
           </h1>
           <p className="text-sm md:text-base leading-relaxed" style={{ color: 'var(--muted)' }}>
             {intro}
           </p>
+          {slug === 'uslugi' && <p className="text-sm mt-3">
+            <Link href="/requests" className="underline">Индивидуални заявки за 3D печат</Link>
+          </p>}
         </div>
       </section>
 

@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { formatPrice, formatRelativeTime, formatDate } from '@/lib/utils'
 import { REQUEST_STATUS_LABELS, REQUEST_STATUS_COLORS, type RequestStatus } from '@/types'
 import { Plus, Clock, MapPin } from 'lucide-react'
@@ -7,9 +8,9 @@ import type { Metadata } from 'next'
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
 
-export const metadata: Metadata = {
-  title: 'Заяви поръчка — Кажи какво искаш, продавачите наддават',
-  description: 'Публикувай заявка за 3D печат или продукт, който търсиш, и получи оферти от продавачи в 3DPrintingBG. Обратен маркетплейс — ти казваш какво искаш, те се борят за теб.',
+const metadata: Metadata = {
+  title: 'Индивидуални заявки за 3D печат — публикувай поръчка',
+  description: 'Опиши какво искаш да бъде изработено с 3D печат и получи индивидуални оферти от независими продавачи в България.',
   alternates: { canonical: `${SITE_URL}/requests` },
 }
 
@@ -17,18 +18,30 @@ export const revalidate = 60
 
 interface SearchParams { category?: string; tab?: string }
 
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  const params = await searchParams
+  const filtered = params.category || params.tab === 'mine'
+  return filtered ? { ...metadata, robots: { index: false, follow: true } } : metadata
+}
+
 export default async function RequestsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams
+  if (params.tab !== undefined && params.tab !== 'mine' && params.tab !== 'open') notFound()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
   const tab = params.tab === 'mine' && user ? 'mine' : 'open'
 
-  const { data: categories } = await supabase
+  const { data: categories, error: categoriesError } = await supabase
     .from('categories')
     .select('id, name, slug, icon')
     .is('parent_id', null)
     .order('sort_order')
+
+  if (categoriesError) throw categoriesError
+
+  const category = params.category === undefined ? undefined : categories?.find(item => item.slug === params.category)
+  if (params.category !== undefined && !category) notFound()
 
   let query = supabase
     .from('requests')
@@ -40,13 +53,11 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
     query = query.eq('buyer_id', user!.id)
   } else {
     query = query.eq('status', 'open')
-    if (params.category) {
-      const cat = categories?.find(c => c.slug === params.category)
-      if (cat) query = query.eq('category_id', cat.id)
-    }
+    if (category) query = query.eq('category_id', category.id)
   }
 
-  const { data: requests } = await query
+  const { data: requests, error } = await query
+  if (error) throw error
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
@@ -57,6 +68,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
           <p className="text-sm max-w-lg" style={{ color: 'var(--muted)' }}>
             Не намираш готово? Кажи какво търсиш и продавачите ще ти предложат оферти.
           </p>
+          <Link href="/category/uslugi" className="text-sm underline">Разгледай обявите за услуги за 3D печат</Link>
         </div>
         <Link
           href={user ? '/requests/new' : '/login?redirectTo=/requests/new'}

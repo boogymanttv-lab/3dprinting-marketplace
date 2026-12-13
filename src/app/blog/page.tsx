@@ -6,10 +6,15 @@ const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.co
 
 export const revalidate = 300
 
-export const metadata: Metadata = {
+const metadata: Metadata = {
   title: 'Блог — съвети за 3D печат',
   description: 'Наръчници и съвети за 3D печат: избор на филамент, поддръжка на принтер, цени, идеи за подаръци и как да продаваш в 3DPrintingBG.',
   alternates: { canonical: `${SITE_URL}/blog` },
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const posts = await getPublishedPosts()
+  return { ...metadata, robots: posts.length ? undefined : { index: false, follow: true } }
 }
 
 export default async function BlogIndexPage() {

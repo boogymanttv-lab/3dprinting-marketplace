@@ -1,3 +1,5 @@
+import { BULGARIAN_CITIES } from '@/lib/cities'
+import { metaDescription } from '@/lib/seo'
 import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
@@ -17,18 +19,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params
   const supabase = await createClient()
 
-  const { data: shop } = await supabase
+  const { data: shop, error } = await supabase
     .from('shops')
     .select('name, description, city, logo_url, banner_url')
     .eq('slug', slug)
     .eq('is_active', true)
     .maybeSingle()
 
+  if (error) throw error
   if (!shop) return { title: 'Магазинът не е намерен', robots: { index: false, follow: false } }
 
   const title = shop.name
-  const description = shop.description?.slice(0, 155)
-    ?? `${shop.name}${shop.city ? ` — ${shop.city}` : ''}. Разгледай обявите на магазина в 3DPrintingBG.`
+  const description = shop.description?.trim() ? metaDescription(shop.description) : `${shop.name}${shop.city ? ` — ${shop.city}` : ''}. Разгледай обявите на магазина в 3DPrintingBG.`
   const image = shop.banner_url ?? shop.logo_url
 
   return {
@@ -55,16 +57,18 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
   const { slug } = await params
   const supabase = await createClient()
 
-  const { data: shop } = await supabase
+  const { data: shop, error } = await supabase
     .from('shops')
     .select('*, plan:plans(name, id), owner:profiles(full_name, created_at)')
     .eq('slug', slug)
     .eq('is_active', true)
     .maybeSingle()
 
+  if (error) throw error
   if (!shop) notFound()
 
-  const { data: listings } = await supabase
+  const city = BULGARIAN_CITIES.find(item => item.name.toLowerCase() === shop.city?.trim().toLowerCase())
+  const { data: listings, error: listingError } = await supabase
     .from('listings')
     .select('*, shop:shops(id, name, city, rating), category:categories(id, name, slug)')
     .eq('shop_id', shop.id)
@@ -72,6 +76,8 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
     .eq('is_request_order', false)
     .order('promo_rank', { ascending: false })
     .order('created_at', { ascending: false })
+
+  if (listingError) throw listingError
 
   const { data: reviews } = await supabase
     .from('reviews')
@@ -138,7 +144,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
           style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.3), rgba(139,92,246,0.3))' }}
         >
           {shop.banner_url
-            ? <Image src={shop.banner_url} alt={`${shop.name} банер`} fill className="object-cover" />
+            ? <Image src={shop.banner_url} alt={`${shop.name} банер`} fill sizes="(min-width: 1152px) 1120px, 100vw" className="object-cover" />
             : null
           }
         </div>
@@ -154,7 +160,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
               }}
             >
               {shop.logo_url
-                ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill className="object-cover" />
+                ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="80px" className="object-cover" />
                 : null
               }
             </div>
@@ -182,7 +188,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
                 )}
                 {shop.city && (
                   <span className="flex items-center gap-1">
-                    <MapPin size={14} /> {shop.city}
+                    <MapPin size={14} /> {city ? <Link href={`/grad/${city.slug}`} className="hover:underline">{shop.city}</Link> : shop.city}
                   </span>
                 )}
                 <span className="flex items-center gap-1">

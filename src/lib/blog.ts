@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 export interface BlogPost {
@@ -44,25 +45,32 @@ export function readMinutes(content: string): number {
   return Math.max(1, Math.round(words / 200))
 }
 
-export async function getPublishedPosts(): Promise<BlogPost[]> {
+// The blog is optional on deployments that have not installed its schema.
+export function isBlogSchemaUnavailable(error: { code: string; message: string }): boolean {
+  return error.code === 'PGRST205' && error.message.includes("'public.blog_posts'")
+}
+
+export const getPublishedPosts = cache(async (): Promise<BlogPost[]> => {
   const supabase = createAdminClient()
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('blog_posts')
     .select('*')
     .eq('is_published', true)
     .lte('published_at', new Date().toISOString())
     .order('published_at', { ascending: false })
+  if (error && !isBlogSchemaUnavailable(error)) throw error
   return (data ?? []) as BlogPost[]
-}
+})
 
-export async function getPublishedPost(slug: string): Promise<BlogPost | null> {
+export const getPublishedPost = cache(async (slug: string): Promise<BlogPost | null> => {
   const supabase = createAdminClient()
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('blog_posts')
     .select('*')
     .eq('slug', slug)
     .eq('is_published', true)
     .lte('published_at', new Date().toISOString())
     .maybeSingle()
+  if (error && !isBlogSchemaUnavailable(error)) throw error
   return (data as BlogPost | null) ?? null
-}
+})

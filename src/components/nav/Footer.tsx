@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { BULGARIAN_CITIES } from '@/lib/cities'
+import { cityLocation, BULGARIAN_CITIES } from '@/lib/cities'
 import { CookieSettingsButton } from '@/components/CookieConsent'
 import { analyticsEnabled } from '@/lib/analytics'
 
@@ -62,7 +62,7 @@ export async function Footer() {
               {cities.map(c => (
                 <li key={c.slug}>
                   <Link href={`/grad/${c.slug}`} className="text-xs hover:underline" style={{ color: 'var(--muted)' }}>
-                    3D печат в {c.name}
+                    3D печат {cityLocation(c.name)}
                   </Link>
                 </li>
               ))}

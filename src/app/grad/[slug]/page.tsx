@@ -5,7 +5,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { ListingCard } from '@/components/listings/ListingCard'
 import { CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
-import { BULGARIAN_CITIES, findCityBySlug } from '@/lib/cities'
+import { BULGARIAN_CITIES, cityLocation, findCityBySlug } from '@/lib/cities'
 import type { Listing } from '@/types'
 import type { Metadata } from 'next'
 
@@ -13,10 +13,11 @@ const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.co
 
 async function cityHasContent(cityName: string): Promise<boolean> {
   const admin = createAdminClient()
-  const [{ count: shopCount }, { count: listingCount }] = await Promise.all([
+  const [{ count: shopCount, error: shopError }, { count: listingCount, error: listingError }] = await Promise.all([
     admin.from('shops').select('id', { count: 'exact', head: true }).eq('is_active', true).ilike('city', `%${cityName}%`),
-    admin.from('listings').select('id', { count: 'exact', head: true }).eq('is_active', true).ilike('city', `%${cityName}%`),
+    admin.from('listings').select('id, shop:shops!inner(id)', { count: 'exact', head: true }).eq('is_active', true).eq('shop.is_active', true).eq('is_request_order', false).ilike('city', `%${cityName}%`),
   ])
+  if (shopError || listingError) throw new Error('Unable to check city inventory', { cause: shopError ?? listingError })
   return (shopCount ?? 0) > 0 || (listingCount ?? 0) > 0
 }
 
@@ -32,8 +33,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const city = findCityBySlug(slug)
   if (!city) return { title: 'Градът не е намерен', robots: { index: false, follow: false } }
 
-  const title = `3D печат в ${city.name} — продавачи и обяви`
-  const description = `Намери 3D принтери, филамент и 3D принтирани продукти от продавачи в ${city.name}. Разгледай магазини, обяви и услуги за 3D печат директно в твоя град.`
+  const title = `3D печат ${cityLocation(city.name)} — продавачи и обяви`
+  const description = `Намери 3D принтери, филамент и 3D принтирани продукти от продавачи ${cityLocation(city.name)}. Разгледай магазини, обяви и услуги за 3D печат директно в твоя град.`
 
   return {
     title,
@@ -59,7 +60,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
 
   const supabase = await createClient()
 
-  const [{ data: listings }, { data: shops }] = await Promise.all([
+  const [{ data: listings, error: listingError }, { data: shops, error: shopError }] = await Promise.all([
     supabase
       .from('listings')
       .select('*, shop:shops!inner(id, name, city, rating, is_active), category:categories(id, name, slug)')
@@ -79,12 +80,13 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
       .limit(24),
   ])
 
+  if (listingError || shopError) throw new Error('Unable to load public city inventory', { cause: listingError ?? shopError })
   if ((!listings || listings.length === 0) && (!shops || shops.length === 0)) notFound()
 
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    name: `3D печат в ${city.name} — 3DPrintingBG`,
+    name: `3D печат ${cityLocation(city.name)} — 3DPrintingBG`,
     url: `${SITE_URL}/grad/${slug}`,
     mainEntity: {
       '@type': 'ItemList',
@@ -102,7 +104,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Начало', item: SITE_URL },
-      { '@type': 'ListItem', position: 2, name: `3D печат в ${city.name}`, item: `${SITE_URL}/grad/${slug}` },
+      { '@type': 'ListItem', position: 2, name: `3D печат ${cityLocation(city.name)}`, item: `${SITE_URL}/grad/${slug}` },
     ],
   }
 
@@ -121,12 +123,17 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
             <Link href="/" className="hover:underline">Начало</Link> / {city.name}
           </p>
           <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-3">
-            3D печат в {city.name}
+            3D печат {cityLocation(city.name)}
           </h1>
           <p className="text-sm md:text-base leading-relaxed" style={{ color: 'var(--muted)' }}>
-            Намери 3D принтери, филамент, готови 3D принтирани продукти и услуги по поръчка от продавачи в {city.name}.
+            Намери 3D принтери, филамент, готови 3D принтирани продукти и услуги по поръчка от продавачи {cityLocation(city.name)}.
             Всички магазини и обяви тук са от независими продавачи и малки бизнеси, свързани директно с купувачите —
             без посредници.
+          </p>
+          <p className="text-sm mt-3">
+            <Link href="/category/uslugi" className="underline">Услуги за 3D печат</Link>
+            {' · '}
+            <Link href="/requests" className="underline">Индивидуални заявки</Link>
           </p>
         </div>
       </section>
@@ -135,7 +142,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
         {/* Shops */}
         {shops && shops.length > 0 && (
           <section>
-            <h2 className="text-lg font-bold mb-4">Магазини в {city.name}</h2>
+            <h2 className="text-lg font-bold mb-4">Магазини {cityLocation(city.name)}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {shops.map(shop => (
                 <Link key={shop.id} href={`/stores/${shop.slug}`}>
@@ -146,7 +153,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
                     <div className="w-14 h-14 rounded-xl flex items-center justify-center text-2xl mb-3 overflow-hidden relative flex-shrink-0"
                       style={{ background: shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
                       {shop.logo_url
-                        ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill className="object-cover" />
+                        ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="56px" className="object-cover" />
                         : null
                       }
                     </div>
@@ -176,7 +183,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
         {/* Listings */}
         {listings && listings.length > 0 && (
           <section>
-            <h2 className="text-lg font-bold mb-4">Обяви в {city.name}</h2>
+            <h2 className="text-lg font-bold mb-4">Обяви {cityLocation(city.name)}</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               <CatalogListImpression list="city" ids={listings.map(l => l.id)} />
               {listings.map((l, index) => (
