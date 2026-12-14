@@ -6,8 +6,13 @@ do $$
 begin
   if current_setting('printingbg.supabase_project_ref',true) is distinct from 'gyzjiwuaczfjrkztwjzm'
     or to_regclass('public.billing_sandbox') is not null
-    or to_regprocedure('public.accept_request_offer(uuid)') is null then
-    raise exception 'Expected verified Production and the existing request offer function';
+    or not exists (
+      select from pg_catalog.pg_proc p
+      where p.oid = pg_catalog.to_regprocedure('public.accept_request_offer(uuid)')
+        and p.prorettype = 'uuid'::regtype
+        and pg_catalog.pg_get_userbyid(p.proowner) = 'postgres'
+    ) then
+    raise exception 'Expected verified Production and the postgres-owned request offer function';
   end if;
 end $$;
 
@@ -72,7 +77,15 @@ begin
 end;
 $$;
 
-revoke execute on function public.accept_request_offer(uuid) from public,anon;
+revoke execute on function public.accept_request_offer(uuid) from public,anon,service_role;
 grant execute on function public.accept_request_offer(uuid) to authenticated;
+do $$
+begin
+  if has_function_privilege('anon','public.accept_request_offer(uuid)','EXECUTE')
+    or has_function_privilege('service_role','public.accept_request_offer(uuid)','EXECUTE')
+    or not has_function_privilege('authenticated','public.accept_request_offer(uuid)','EXECUTE') then
+    raise exception 'Unexpected request offer grants';
+  end if;
+end $$;
 notify pgrst,'reload schema';
 commit;

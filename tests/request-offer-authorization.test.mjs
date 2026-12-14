@@ -16,6 +16,7 @@ test('hardened request acceptance requires the authenticated buyer and preserves
   await db.exec(`
     create role anon;
     create role authenticated;
+    create role service_role;
     create schema auth;
     grant usage on schema auth to authenticated;
     create function auth.uid() returns uuid language sql stable as $$
@@ -29,10 +30,16 @@ test('hardened request acceptance requires the authenticated buyer and preserves
     create table public.request_offers (id uuid primary key, request_id uuid references public.requests(id),
       shop_id uuid, price numeric, currency text, status text, message text, listing_id uuid);
     create function public.accept_request_offer(uuid) returns uuid language sql as $$ select null::uuid $$;
-    grant execute on function public.accept_request_offer(uuid) to anon,authenticated;
+    grant execute on function public.accept_request_offer(uuid) to anon,authenticated,service_role;
     set printingbg.supabase_project_ref='gyzjiwuaczfjrkztwjzm';
   `)
   await db.exec(sql)
+  const { rows:[catalog] } = await db.query(`select
+    to_regclass('public.billing_live_configuration') is null as standalone,
+    pg_get_userbyid(proowner) as owner,
+    has_function_privilege('service_role',oid,'execute') as service_exec
+    from pg_proc where oid = 'public.accept_request_offer(uuid)'::regprocedure`)
+  assert.deepEqual(catalog,{ standalone:true,owner:'postgres',service_exec:false })
   await db.query("insert into public.requests (id,buyer_id,status,title,description) values ($1,$2,'open','Fixture','Synthetic')",[request,buyer])
   await db.query("insert into public.request_offers (id,request_id,shop_id,price,status) values ($1,$2,$3,10,'pending')",[offer,request,shop])
   const accept = () => db.query('select public.accept_request_offer($1) as id',[offer])
