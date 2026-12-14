@@ -17,7 +17,12 @@ create policy staging_public_plan_read on public.plans
 
 grant usage on schema public to anon,authenticated,service_role;
 revoke all on all tables in schema public from public,anon,authenticated;
-grant all on all tables in schema public to service_role;
+revoke all on all tables in schema public from service_role;
+grant select on all tables in schema public to service_role;
+grant insert,update,delete on public.profiles,public.shops,public.listings,public.orders,
+  public.order_items,public.blog_posts,public.promo_links,public.promo_claims,public.services,
+  public.service_orders to service_role;
+grant update on public.plans to service_role;
 grant select on public.categories,public.shops,public.listings,public.reviews,public.requests,public.plans,public.blog_posts to anon;
 do $$
 declare p record;
