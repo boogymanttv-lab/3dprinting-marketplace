@@ -20,11 +20,22 @@ export async function sellerFinance(shopId: string, ownerId: string) {
     const { data: shop } = await admin.from('shops').select('stripe_connect_account_id').eq('id',shopId)
       .eq('owner_id',ownerId).maybeSingle().throwOnError()
     if (!shop) return null
-    const { data: bindings,count } = await admin.from('billing_checkouts').select('amount,fee,charge,intent,account_id',{count:'exact'})
+    const { data: bindings } = await admin.from('billing_checkouts').select('id,amount,fee,charge,intent,account_id')
       .eq('kind','order_payment').eq('state','paid').eq('shop_id',shopId).order('created_at',{ascending:false}).limit(25).throwOnError()
     const account = shop.stripe_connect_account_id
     const history = bindings ?? []
-    const totals = history.reduce((n,row) => n + row.amount,0)
+    const turnover = await admin.rpc('confirmed_card_turnover',{p_shop:shopId,p_owner:ownerId}).single().throwOnError()
+    const { total, payments } = turnover.data as { total: number; payments:number }
+    const disputes = history.length ? await admin.from('billing_objects').select('snapshot')
+      .in('ref',history.map(row => row.id)).not('snapshot->>disputed','is',null).throwOnError() : {data:[]}
+    const disputeRows = disputes.data ?? []
+    const disputed = disputeRows.reduce((n,row) => n + Number(row.snapshot.disputed ?? 0),0)
+    const changes = new Map<string,{ currency:string; net:number }>()
+    for (const row of disputeRows) {
+      for (const change of row.snapshot.balance_changes ?? []) changes.set(change.id,change)
+    }
+    const disputeBalance = [...changes.values()].every(row => row.currency === 'eur')
+      ? [...changes.values()].reduce((n,row) => n + row.net,0) : null
     const source = account ? await stripe.balance.retrieve({}, {stripeAccount:account}).catch(() => null) : null
     const pending = source?.livemode === false ? source.pending.filter(b => b.currency === 'eur').reduce((n,b) => n + b.amount,0) : null
     const amounts = await Promise.all(history.map(async row => {
@@ -39,6 +50,7 @@ export async function sellerFinance(shopId: string, ownerId: string) {
       platform:out.platform + (row?.platform ?? 0), processing:out.processing + (row?.processing ?? 0),
       other:out.other + (row?.other ?? 0), net:out.net + (row?.net ?? 0), refunded:out.refunded + (row?.refunded ?? 0),
     }),{platform:0,processing:0,other:0,net:0,refunded:0}) : null
-    return { totals, count:count ?? history.length, shown:history.length, pending, details }
+    return { totals:Number(total), count:Number(payments), shown:history.length, pending, details, disputed, disputeBalance,
+      netWithoutAdjustments:details && !disputed && !details.refunded ? details.net : null }
   } catch { return null }
 }

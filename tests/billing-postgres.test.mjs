@@ -125,6 +125,23 @@ test('Sandbox billing transactions on PostgreSQL', {
     const card = await one("select id from orders where stripe_payment_intent_id='pi_last_2'")
     assert.equal((await one('select count(*)::int as n from order_notifications where order_id=$1',[card.id])).n,2)
     assert.equal((await one("select has_column_privilege('authenticated','public.order_notifications','recipient_id','UPDATE') as can")).can,false)
+    await db.exec(readFileSync(file('sandbox/004b-email-outbox.sql'),'utf8'))
+    const queued=(await db.query('select * from claim_order_emails(20)')).rows
+    const notification=queued.find(row=>row.order_id===card.id&&row.audience==='buyer')
+    assert.ok(notification)
+    assert.equal(notification.payload.orderId,card.id)
+    assert.equal((await one('select count(*)::int as n from claim_order_emails(20)')).n,0)
+    const finish='select finish_order_email($1,$2,$3,$4) as ok'
+    assert.equal((await one(finish,[card.id,'buyer','97ae1673-533b-4847-a5c6-7dc7cf01f00f','test_sent'])).ok,false)
+    assert.equal((await one(finish,[card.id,'buyer',notification.lease,'retry'])).ok,true)
+    await one("update order_notifications set email_next_attempt_at=now() where order_id=$1 and audience='buyer'",[card.id])
+    const retry=await one('select * from claim_order_emails(1)')
+    assert.notEqual(retry.lease,notification.lease)
+    assert.deepEqual(retry.payload,notification.payload)
+    assert.equal((await one(finish,[card.id,'buyer',retry.lease,'test_sent'])).ok,true)
+    assert.equal((await one("select email_state from order_notifications where order_id=$1 and audience='buyer'",[card.id])).email_state,'test_sent')
+    const turnover=await one('select * from confirmed_card_turnover($1,$2)',[shop,user])
+    assert.equal(Number(turnover.total),375)
     const offline = await one("insert into listings(shop_id,title,price,quantity) values($1,'offline',1.25,1) returning id",[shop])
     const args = [{shop_id:shop,buyer_id:user,listing_id:offline.id,listing_title:'offline',listing_price:1.25,
       quantity:1,total_amount:1.25,payment_method:'cod'},

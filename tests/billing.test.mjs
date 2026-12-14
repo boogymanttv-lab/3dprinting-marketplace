@@ -306,3 +306,30 @@ test('seller fees come from matching Stripe fee detail and balance transaction',
   assert.equal(finance.verifiedCharge({...ch,livemode:true},expected),null)
   assert.equal(finance.verifiedCharge(ch,{...expected,fee:100}),null)
 })
+
+test('paid email renders escaped content and exact order links, then retries safely without real transport', async () => {
+  const email=load('lib/email',{}, { NEXT_PUBLIC_APP_URL:'http://127.0.0.1:3300',STRIPE_MODE:'sandbox' })
+  const worker=load('lib/billing/paid-email-outbox',{'@/lib/email':email},{ STRIPE_MODE:'sandbox' })
+  const order='1a4a0ea5-1a19-432f-a29b-019de280df1f'
+  const payload={to:'dummy@example.com',orderId:order,buyerName:'<script>',shopName:'A & B',
+    listingTitle:'<item>',items:[{title:'<item>',quantity:2,price:1.25}],total:2.5}
+  const captured=[]
+  const outcomes=[]
+  const rpc=(name,data)=>name==='claim_order_emails'?{
+    throwOnError:async()=>({data:['buyer','seller'].map(audience=>({order_id:order,audience,lease:'lease',payload}))}),
+  }: (outcomes.push(data.p_result),Promise.resolve({data:true}))
+  await assert.rejects(worker.drainPaidEmails({rpc}))
+  const transport=async(message,key)=>{
+    assert.match(message.html,/&lt;item&gt;/)
+    assert.ok(message.html.includes('?order='+order))
+    assert.ok(message.html.includes('2.50'))
+    assert.ok(!message.html.includes('<script>'))
+    captured.push(key)
+    if(key.endsWith('/buyer')&&captured.length===1) throw Error('simulated outage')
+  }
+  assert.equal((await worker.drainPaidEmails({rpc},{testTransport:transport})).retry,1)
+  assert.equal((await worker.drainPaidEmails({rpc},{testTransport:transport})).testSent,2)
+  assert.equal(captured[0],captured[2])
+  assert.notEqual(captured[0],captured[1])
+  assert.deepEqual(outcomes,['retry','test_sent','test_sent','test_sent'])
+})

@@ -118,7 +118,7 @@ export default async function DashboardPage() {
           {[
             { icon: <Package size={18} />, num: `${listingCount ?? 0}${maxListings ? `/${maxListings}` : ''}`, label: 'Активни обяви' },
             { icon: <ShoppingBag size={18} />, num: newOrderCount ?? 0, label: 'Поръчки със статус Нова', highlight: true },
-            { icon: <TrendingUp size={18} />, num: finance ? formatPrice(finance.totals / 100) : '—', label: 'Потвърден картов оборот' },
+            { icon: <TrendingUp size={18} />, num: finance ? formatPrice(finance.totals / 100) : '—', label: 'Потвърден картов оборот · всички записи' },
             { icon: <Star size={18} />, num: shop.rating > 0 ? `${shop.rating.toFixed(1)} ` : '—', label: 'Рейтинг' },
           ].map((stat, i) => (
             <div key={i} className="rounded-xl border p-4"
@@ -144,7 +144,10 @@ export default async function DashboardPage() {
               ['Комисиона', finance.details?.platform],
               ['Stripe такси', finance.details?.processing],
               ['Други такси', finance.details?.other],
-              ['Нето преди възстановявания', finance.details?.net],
+              ['Нето на първоначалните плащания', finance.details?.net],
+              ['Нето без корекции', finance.netWithoutAdjustments],
+              ['Оспорено · вкл. приключили случаи', finance.disputed],
+              ['Stripe балансов ефект от спорове', finance.disputeBalance],
               ['Възстановено на клиенти', finance.details?.refunded],
               ['В Stripe баланс в изчакване (EUR)', finance.pending],
             ] as const).map(([label, amount]) => <div key={label}>
@@ -152,6 +155,8 @@ export default async function DashboardPage() {
               <dd className="font-bold">{typeof amount === 'number' ? formatPrice(amount / 100) : '—'}</dd>
             </div>)}
           </dl>
+          {(finance.disputed > 0 || (finance.details?.refunded ?? 0) > 0) &&
+            <p className="text-xs mt-3" style={{ color:'var(--muted)' }}>Окончателното нето изисква сверяване на балансовите корекции.</p>}
         </section>}
 
         {/* Orders */}

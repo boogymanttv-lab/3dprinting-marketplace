@@ -143,6 +143,31 @@ function listingFlagged(data: { ownerName: string; listingTitle: string; note: s
 
 // ─── Send functions ───────────────────────────────────
 
+type PaidOrderMail = Parameters<typeof orderConfirmationBuyer>[0] & { to: string }
+
+export function renderPaidOrderEmail(audience: 'buyer' | 'seller', data: PaidOrderMail) {
+  const escape = (value: string | null) => (value ?? '').replace(/[&<>"']/g, ch =>
+    ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]!)
+  const safe = { ...data, buyerName:escape(data.buyerName), shopName:escape(data.shopName),
+    listingTitle:escape(data.listingTitle),
+    items:data.items.map(item => ({ ...item,title:escape(item.title) })) }
+  const template = audience === 'buyer' ? orderConfirmationBuyer(safe) : orderNotificationSeller(safe)
+  const orderId = encodeURIComponent(data.orderId)
+  const path = audience === 'buyer' ? '/dashboard/my-orders' : '/dashboard/orders'
+  return { from:FROM,to:data.to,subject:template.subject,
+    html:template.html.replace(APP_URL + path + '"', APP_URL + path + '?order=' + orderId + '#order-' + orderId + '"') }
+}
+
+export async function sendPaidOrderEmail(message: ReturnType<typeof renderPaidOrderEmail>, key: string) {
+  if (process.env.STRIPE_MODE !== 'live' || process.env.PRINTINGBG_ENABLE_PAID_EMAIL !== 'true') {
+    throw new Error('Paid order email sending is disabled.')
+  }
+  const resend = await getResend()
+  if (!resend) throw new Error('Email transport unavailable.')
+  const result = await resend.emails.send(message,{ idempotencyKey:key })
+  if (result.error || !result.data?.id) throw new Error('Email transport failed.')
+}
+
 export async function sendOrderConfirmation(
   buyerEmail: string,
   sellerEmail: string,
