@@ -9,6 +9,8 @@
 
 ## Синтетична проверка в госта
 
+**PASS по потвърждение на собственика.** Конзолата върна `PASS VM isolation, LUKS2, PostgreSQL 17 extensions and synthetic restore`. Отделното одобрение за трансфер на реални данни остава необходимо.
+
 В Basic Session като recovery изпълни веднъж. Въведи Ubuntu паролата само в конзолата.
 
     sudo mount -o ro /dev/sr0 /mnt && bash /mnt/setup.sh
