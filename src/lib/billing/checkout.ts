@@ -54,6 +54,7 @@ export async function checkout({ admin, stripe, user, base }: Buyer, draft: Draf
   let id: string
   const { data, error } = await table().insert({ ...draft, user_id: user.id }).select('id').single()
   if (error) {
+    if (draft.kind === 'order_payment') check(error.code !== 'P0001', 409, 'Наличността или цената се промени.')
     check(error.code === '23505', 503)
     let query = table().select('*').eq('user_id', user.id).eq('kind', draft.kind).eq('state', 'pending')
     if (draft.attempt) query = query.eq('attempt', draft.attempt)

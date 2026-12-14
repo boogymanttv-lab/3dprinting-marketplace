@@ -64,9 +64,8 @@ export async function POST(request: Request) {
   const summaryTitle = items.length > 1 ? `${first.title} + още ${items.length - 1}` : first.title
 
   const writer = createAdminClient()
-  const { data: order, error } = await writer
-    .from('orders')
-    .insert({
+  const { data: order, error } = await writer.rpc('create_offline_order', {
+    p_order: {
       shop_id: shopId,
       buyer_id: user.id,
       listing_id: first.listing_id,
@@ -79,25 +78,17 @@ export async function POST(request: Request) {
       buyer_phone: body.buyer_phone ?? null,
       shipping_address: body.shipping_address ?? null,
       needs_invoice: !!body.needs_invoice,
-      status: 'new',
-    })
-    .select()
-    .single()
+    },
+    p_items: items.map(i => ({
+      listing_id: i.listing_id, listing_title: i.title, listing_price: i.price,
+      listing_image: i.image, quantity: i.quantity,
+    })),
+  }).single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 })
-
-  // Line items
-  const { error: itemsError } = await writer.from('order_items').insert(
-    items.map(i => ({
-      order_id: order.id,
-      listing_id: i.listing_id,
-      listing_title: i.title,
-      listing_price: i.price,
-      listing_image: i.image,
-      quantity: i.quantity,
-    }))
-  )
-  if (itemsError) console.error('[api/orders] order_items insert failed:', itemsError)
+  if (error || !order) {
+    return NextResponse.json({ error: 'Поръчката не е записана. Провери наличностите и опитай отново.' },
+      { status: error?.code === 'P0001' ? 409 : 503 })
+  }
 
   // Fetch buyer + seller emails for notifications
   const [{ data: buyer }, { data: shop }] = await Promise.all([
@@ -117,7 +108,7 @@ export async function POST(request: Request) {
         listingTitle: summaryTitle,
         items: items.map(i => ({ title: i.title, quantity: i.quantity, price: i.price })),
         total: totalAmount,
-        orderId: order.id,
+        orderId: (order as { id: string }).id,
       })
     } catch {
       // Email failure shouldn't break the order

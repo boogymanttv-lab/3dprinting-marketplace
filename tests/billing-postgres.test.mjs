@@ -98,4 +98,29 @@ test('Sandbox billing transactions on PostgreSQL', {
     await apply(ref,'s5',data)
     assert.equal((await plan()).plan_id,'free')
   })
+  await t.test('stock reservations block the last unit, expire once and consume paid stock once', async () => {
+    await db.exec(readFileSync(file('sandbox/004b-stock.sql'), 'utf8'))
+    const stocked = await one("insert into listings(shop_id,title,price,quantity,is_active) values($1,'last unit',1.25,1,false) returning id",[shop])
+    await one("update shops set plan_id='business' where id=$1",[shop])
+    await one("update listings set is_active=true where id=$1",[stocked.id])
+    const sql = `insert into billing_checkouts(user_id,shop_id,kind,account_id,amount,fee,payload,session_id)
+      values($1,$2,'order_payment','acct_shop',125,13,$3,$4) returning id`
+    const reserve = session => one(sql,[user,shop,{unit:125,quantity:1,listing_id:stocked.id,title:'last unit',needs_invoice:false},session])
+    const first = await reserve('cs_last_1')
+    await assert.rejects(reserve('cs_last_2'),/Stock or price unavailable/)
+    await assert.rejects(one('update listings set quantity=0 where id=$1',[stocked.id]),/active Checkout reservations/)
+    const event = {session:'cs_last_1',amount:125,fee:13,intent:'pi_last_1',charge:'ch_last_1'}
+    await apply(first.id,'expire_stock',{...event,action:'expired'},'acct_shop')
+    await apply(first.id,'expire_stock',{...event,action:'expired'},'acct_shop')
+    assert.equal((await one('select quantity from listings where id=$1',[stocked.id])).quantity,1)
+    const second = await reserve('cs_last_2')
+    await assert.rejects(apply(first.id,'late_stock',{...event,action:'pay'},'acct_shop'),/requires reconciliation/)
+    for(const id of ['pay_stock','pay_stock','pay_stock_2']){
+      await apply(second.id,id,{...event,session:'cs_last_2',intent:'pi_last_2',charge:'ch_last_2',action:'pay'},'acct_shop')
+    }
+    assert.equal((await one('select quantity from listings where id=$1',[stocked.id])).quantity,0)
+    assert.equal((await one("select count(*)::int as n from orders where stripe_payment_intent_id='pi_last_2'")).n,1)
+    await assert.rejects(reserve('cs_last_3'),/Stock or price unavailable/)
+  })
+
 })
