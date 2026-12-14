@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { sendOrderConfirmation } from '@/lib/email'
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const body = await request.json()
+  const body = await request.json().catch(() => null)
   if (body?.payment_method !== 'cod' && body?.payment_method !== 'in_person') {
     return NextResponse.json({ error: 'Невалиден начин на плащане.' }, { status: 400 })
   }
@@ -36,19 +37,47 @@ export async function POST(request: Request) {
   const invalid = () => NextResponse.json({ error: 'Невалидна поръчка.' }, { status: 400 })
   if (!requested.length || requested.length > 100 ||
       requested.some(i => typeof i?.listing_id !== 'string' || !Number.isSafeInteger(i.quantity) || i.quantity < 1)) return invalid()
-  const ids = requested.map(i => i.listing_id)
+  const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
+  if (typeof body.attempt !== 'string' || !uuid.test(body.attempt)) return invalid()
+  const ids = requested.map(i => i.listing_id.toLowerCase())
+  if (ids.some(id => !uuid.test(id))) return invalid()
   if (new Set(ids).size !== ids.length) return invalid()
+  const phone = typeof body.buyer_phone === 'string' ? body.buyer_phone.trim() : ''
+  const delivery = body.shipping_address
+  const address = typeof delivery?.address === 'string' ? delivery.address.trim() : ''
+  if (phone.replace(/[\s()-]/g, '').length < 6 || phone.length > 60) return invalid()
+  if (body.payment_method === 'cod' && (!['office', 'address'].includes(delivery?.delivery_type) ||
+      !['econt', 'speedy', 'pigeon'].includes(delivery?.courier) || !address || address.length > 500)) return invalid()
+  const shipping = body.payment_method === 'cod'
+    ? { delivery_type: delivery.delivery_type, courier: delivery.courier, address }
+    : { delivery_type: 'in_person' }
+  const hashItems = requested.map(i => [i.listing_id.toLowerCase(), i.quantity] as const)
+    .sort(([a],[b]) => a.localeCompare(b))
+  const requestHash = createHash('sha256').update(JSON.stringify([
+    hashItems, body.shop_id ?? null, body.payment_method, phone, shipping, !!body.needs_invoice,
+  ])).digest('hex')
+  const writer = createAdminClient()
+  const prior = await writer.from('orders').select('id,offline_request_hash')
+    .eq('buyer_id', user.id).eq('offline_attempt', body.attempt).maybeSingle()
+  if (prior.error) return NextResponse.json({ error: 'Не успяхме да проверим поръчката. Опитай отново.' }, { status: 503 })
+  if (prior.data) {
+    if (prior.data.offline_request_hash !== requestHash) return invalid()
+    return NextResponse.json({ order: { id: prior.data.id } })
+  }
+  const stockError = () => NextResponse.json({ error: 'Наличността или цената се промени. Провери артикулите в този магазин.' }, { status: 409 })
   const { data: listings, error: lookupError } = await supabase.from('listings')
     .select('id,title,price,currency,images,quantity,shop_id,is_request_order').eq('is_active', true).in('id', ids)
-  if (lookupError || !listings || listings.length !== ids.length) return invalid()
+  if (lookupError) return NextResponse.json({ error: 'Временно не можем да проверим наличността.' }, { status: 503 })
+  if (!listings || listings.length !== ids.length) return stockError()
   const shopId = listings[0].shop_id
+  if (body.shop_id && body.shop_id !== shopId) return invalid()
   const { data: seller } = await supabase.from('shops').select('owner_id')
     .eq('id', shopId).eq('is_active', true).maybeSingle()
   if (!seller || seller.owner_id === user.id) return invalid()
   const items: IncomingItem[] = []
   for (const i of requested) {
-    const row = listings.find(l => l.id === i.listing_id)
-    if (!row || row.shop_id !== shopId || row.currency?.toUpperCase() !== 'EUR' || i.quantity > row.quantity) return invalid()
+    const row = listings.find(l => l.id === i.listing_id.toLowerCase())
+    if (!row || row.shop_id !== shopId || row.currency?.toUpperCase() !== 'EUR') return invalid()
     if (row.is_request_order) {
       const { data } = await supabase.from('request_offers').select('id,requests!request_id!inner(buyer_id)')
         .eq('listing_id', row.id).eq('shop_id', shopId).eq('status', 'accepted')
@@ -63,8 +92,9 @@ export async function POST(request: Request) {
   const first = items[0]
   const summaryTitle = items.length > 1 ? `${first.title} + още ${items.length - 1}` : first.title
 
-  const writer = createAdminClient()
-  const { data: order, error } = await writer.rpc('create_offline_order', {
+  const { data: order, error } = await writer.rpc('create_offline_order_once', {
+    p_attempt: body.attempt,
+    p_hash: requestHash,
     p_order: {
       shop_id: shopId,
       buyer_id: user.id,
@@ -75,8 +105,8 @@ export async function POST(request: Request) {
       quantity: totalQuantity,
       total_amount: totalAmount,
       payment_method: body.payment_method,
-      buyer_phone: body.buyer_phone ?? null,
-      shipping_address: body.shipping_address ?? null,
+      buyer_phone: phone,
+      shipping_address: shipping,
       needs_invoice: !!body.needs_invoice,
     },
     p_items: items.map(i => ({
@@ -85,11 +115,15 @@ export async function POST(request: Request) {
     })),
   }).single()
 
-  if (error || !order) {
-    return NextResponse.json({ error: 'Поръчката не е записана. Провери наличностите и опитай отново.' },
-      { status: error?.code === 'P0001' ? 409 : 503 })
-  }
+  if (error?.code === 'P0001') return stockError()
+  if (error?.code === '22023') return invalid()
+  if (error || !order) return NextResponse.json({
+    error: 'Не получихме потвърждение за поръчката. Повтори опита със същите артикули.',
+  }, { status: 503 })
 
+  if (process.env.STRIPE_MODE === 'sandbox') {
+    return NextResponse.json({ order: { id: (order as { id: string }).id } })
+  }
   // Fetch buyer + seller emails for notifications
   const [{ data: buyer }, { data: shop }] = await Promise.all([
     supabase.from('profiles').select('full_name, email').eq('id', user.id).single(),
@@ -115,5 +149,5 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ order })
+  return NextResponse.json({ order: { id: (order as { id: string }).id } })
 }

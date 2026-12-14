@@ -636,7 +636,7 @@ export default function SettingsPage() {
                   отделни платежни такси на твоя акаунт.
                 </p>
 
-                {connect.chargesEnabled ? (
+                {connect.chargesEnabled && connect.payoutsEnabled ? (
                   <div className="rounded-lg px-3 py-2.5 text-xs flex items-center gap-2 mb-3"
                     style={{ background: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.2)' }}>
                     <CheckCircle2 size={14} /> Свързан — купувачите вече могат да плащат с карта
@@ -651,12 +651,12 @@ export default function SettingsPage() {
                 {connectError && <p className="text-xs mb-3" style={{ color: '#f87171' }}>{connectError}</p>}
 
                 <div className="flex flex-wrap gap-3">
-                  <button onClick={startConnectOnboarding} disabled={connectLoading}
+                  {!(connect.chargesEnabled && connect.payoutsEnabled) && <button onClick={startConnectOnboarding} disabled={connectLoading}
                     className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
                     style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: connectLoading ? 0.7 : 1 }}>
                     {connectLoading ? 'Зареждане...' : connect.hasAccount ? 'Довърши регистрацията' : 'Свържи се със Stripe'}
-                  </button>
-                  {connect.chargesEnabled && (
+                  </button>}
+                  {connect.hasAccount && (
                     <button onClick={openConnectDashboard} disabled={connectLoading}
                       className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
                       style={{ border: '1.5px solid var(--border)', color: 'var(--text)', background: 'transparent', opacity: connectLoading ? 0.7 : 1 }}>

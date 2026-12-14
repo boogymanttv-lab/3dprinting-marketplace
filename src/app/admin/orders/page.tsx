@@ -1,9 +1,11 @@
+import { OrderState } from '@/components/orders/OrderState'
+import { OrderRefresh } from '@/components/orders/OrderRefresh'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { formatPrice, formatDate } from '@/lib/utils'
-import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, PAYMENT_METHOD_LABELS, type OrderStatus, type PaymentMethod } from '@/types'
+import { PAYMENT_METHOD_LABELS, type OrderStatus, type PaymentMethod } from '@/types'
 import { AdminOrderActions } from './AdminOrderActions'
 
 export const dynamic = 'force-dynamic'
@@ -47,6 +49,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
 
   return (
     <div>
+      <OrderRefresh />
       <div className="mb-5">
         <h2 className="text-lg font-bold">Поръчки</h2>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>Всички поръчки в платформата</p>
@@ -92,7 +95,6 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
               </thead>
               <tbody>
                 {orders.map(o => {
-                  const statusStyle = ORDER_STATUS_COLORS[o.status as OrderStatus]
                   const items = (o.items ?? []) as { id: string; listing_title: string; quantity: number }[]
                   return (
                     <tr key={o.id} style={{ borderBottom: '1px solid var(--border)' }}>
@@ -132,10 +134,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
                         {PAYMENT_METHOD_LABELS[o.payment_method as PaymentMethod]}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <span className="text-xs font-bold px-2.5 py-1 rounded-full"
-                          style={{ background: statusStyle.bg, color: statusStyle.text }}>
-                          {ORDER_STATUS_LABELS[o.status as OrderStatus]}
-                        </span>
+                        <OrderState status={o.status as OrderStatus} method={o.payment_method} intent={o.stripe_payment_intent_id} />
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap" style={{ color: 'var(--muted)' }}>
                         {formatDate(o.created_at)}

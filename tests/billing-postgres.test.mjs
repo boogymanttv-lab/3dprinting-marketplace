@@ -100,6 +100,7 @@ test('Sandbox billing transactions on PostgreSQL', {
   })
   await t.test('stock reservations block the last unit, expire once and consume paid stock once', async () => {
     await db.exec(readFileSync(file('sandbox/004b-stock.sql'), 'utf8'))
+    await db.exec(readFileSync(file('sandbox/004b-order-experience.sql'), 'utf8'))
     const stocked = await one("insert into listings(shop_id,title,price,quantity,is_active) values($1,'last unit',1.25,1,false) returning id",[shop])
     await one("update shops set plan_id='business' where id=$1",[shop])
     await one("update listings set is_active=true where id=$1",[stocked.id])
@@ -121,6 +122,20 @@ test('Sandbox billing transactions on PostgreSQL', {
     assert.equal((await one('select quantity from listings where id=$1',[stocked.id])).quantity,0)
     assert.equal((await one("select count(*)::int as n from orders where stripe_payment_intent_id='pi_last_2'")).n,1)
     await assert.rejects(reserve('cs_last_3'),/Stock or price unavailable/)
+    const card = await one("select id from orders where stripe_payment_intent_id='pi_last_2'")
+    assert.equal((await one('select count(*)::int as n from order_notifications where order_id=$1',[card.id])).n,2)
+    assert.equal((await one("select has_column_privilege('authenticated','public.order_notifications','recipient_id','UPDATE') as can")).can,false)
+    const offline = await one("insert into listings(shop_id,title,price,quantity) values($1,'offline',1.25,1) returning id",[shop])
+    const args = [{shop_id:shop,buyer_id:user,listing_id:offline.id,listing_title:'offline',listing_price:1.25,
+      quantity:1,total_amount:1.25,payment_method:'cod'},
+    JSON.stringify([{listing_id:offline.id,listing_title:'offline',listing_price:1.25,quantity:1}]),
+    '594247a9-8151-43b6-9e80-345e2aa35066','1'.repeat(64)]
+    const rpc = 'select (create_offline_order_once($1,$2,$3,$4)).id'
+    const original = await one(rpc,args)
+    assert.equal((await one(rpc,args)).id,original.id)
+    assert.equal((await one('select quantity from listings where id=$1',[offline.id])).quantity,0)
+    await assert.rejects(one(rpc,[...args.slice(0,3),'2'.repeat(64)]),/another request/)
+
   })
 
 })

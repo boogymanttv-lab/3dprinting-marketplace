@@ -1,9 +1,13 @@
+import { OrderNotifications } from '@/components/orders/OrderNotifications'
+import { cardSessionId, orderUuid } from '@/lib/order-display'
+import { OrderState } from '@/components/orders/OrderState'
+import { OrderRefresh } from '@/components/orders/OrderRefresh'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { formatPrice, formatRelativeTime, formatDate } from '@/lib/utils'
-import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, type OrderStatus } from '@/types'
+import { ORDER_STATUS_LABELS, type OrderStatus } from '@/types'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
@@ -20,19 +24,25 @@ const COURIER_LABELS: Record<string, string> = {
   pigeon: 'Pigeon Express',
 }
 
-interface Props { searchParams: Promise<{ success?: string; processing?: string }> }
+interface Props { searchParams: Promise<{ success?: string; processing?: string; session_id?: string; order?: string }> }
 
 export default async function MyOrdersPage({ searchParams }: Props) {
-  const { success, processing } = await searchParams
+  const { success, processing, session_id: session, order: selected } = await searchParams
+  if (processing === '1' && typeof session === 'string' && cardSessionId.test(session)) {
+    redirect('/dashboard/my-orders/payment?session_id=' + session)
+  }
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?redirectTo=/dashboard/my-orders')
 
-  const { data: orders } = await supabase
+  const query = supabase
     .from('orders')
     .select('*, shop:shops(id, name, slug, city), items:order_items(*)')
     .eq('buyer_id', user.id)
     .order('created_at', { ascending: false })
+
+  if (typeof selected === 'string' && orderUuid.test(selected)) query.eq('id', selected)
+  const { data: orders } = await query
 
   // Fetch existing reviews by this user so we can show "вече ревюирано"
   const completedOrderIds = orders
@@ -52,13 +62,12 @@ export default async function MyOrdersPage({ searchParams }: Props) {
   const pastOrders = orders?.filter(o => ['completed', 'cancelled'].includes(o.status)) ?? []
 
   function OrderCard({ order, reviewed }: { order: NonNullable<typeof orders>[0]; reviewed: boolean }) {
-    const statusStyle = ORDER_STATUS_COLORS[order.status as OrderStatus]
     const shipping = order.shipping_address as Record<string, string> | null
     const courierKey = shipping?.courier
     const trackUrl = courierKey ? COURIER_TRACK[courierKey] : null
 
     return (
-      <div className="rounded-2xl border overflow-hidden"
+      <div id={'order-' + order.id} className="rounded-2xl border overflow-hidden"
         style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b"
@@ -71,10 +80,7 @@ export default async function MyOrdersPage({ searchParams }: Props) {
               {formatDate(order.created_at)}
             </span>
           </div>
-          <span className="text-xs px-2.5 py-1 rounded-full font-bold"
-            style={{ background: statusStyle.bg, color: statusStyle.text }}>
-            {ORDER_STATUS_LABELS[order.status as OrderStatus]}
-          </span>
+          <OrderState status={order.status as OrderStatus} method={order.payment_method} intent={order.stripe_payment_intent_id} />
         </div>
 
         <div className="p-5">
@@ -221,6 +227,7 @@ export default async function MyOrdersPage({ searchParams }: Props) {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
+      <OrderRefresh />
       {/* Header */}
       <div className="flex items-center gap-3 mb-8">
         <Link href="/" className="p-2 rounded-lg" style={{ background: 'var(--bg3)', color: 'var(--text)', textDecoration: 'none' }}>
@@ -234,11 +241,11 @@ export default async function MyOrdersPage({ searchParams }: Props) {
         </div>
       </div>
 
-      {processing === '1' && <p>Поръчката се появява в списъка след потвърждение на плащането.</p>}
+      <OrderNotifications db={supabase} userId={user.id} audience="buyer" />
       {success === '1' && processing !== '1' && (
         <div className="rounded-xl p-4 mb-6 text-sm font-semibold"
           style={{ background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.3)', color: 'var(--green)' }}>
-          Поръчката е направена успешно! Продавачът е известен и скоро ще я обработи.
+          Поръчката е записана. Тук можеш да проследиш обработката ѝ.
         </div>
       )}
 

@@ -306,7 +306,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   processing: 'Обработва се',
   shipped:    'Изпратена',
   completed:  'Завършена',
-  cancelled:  'Отказана',
+  cancelled:  'Отменена',
 }
 
 export const ORDER_STATUS_COLORS: Record<OrderStatus, { bg: string; text: string }> = {

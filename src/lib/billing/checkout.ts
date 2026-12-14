@@ -41,7 +41,7 @@ export function checkoutParams(draft: Draft, id: string, base: string): Stripe.C
       quantity: order ? Number(item.quantity) : 1,
     }],
     payment_intent_data: order ? { metadata, application_fee_amount: draft.fee } : { metadata },
-    success_url: base + (order ? '/dashboard/my-orders?processing=1&' : '/dashboard/credits?topup=success&') + suffix,
+    success_url: base + (order ? '/dashboard/my-orders/payment?' : '/dashboard/credits?topup=success&') + suffix,
     cancel_url: base + (order ? '/listings/' + item.listing_id + '?order_cancelled=1' : '/dashboard/credits?topup=cancelled'),
   }
 }

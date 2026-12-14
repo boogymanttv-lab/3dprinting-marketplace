@@ -1,9 +1,13 @@
+import { OrderNotifications } from '@/components/orders/OrderNotifications'
+import { sellerFinance } from '@/lib/billing/seller-finance'
+import { OrderState } from '@/components/orders/OrderState'
+import { OrderRefresh } from '@/components/orders/OrderRefresh'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { formatPrice, formatRelativeTime } from '@/lib/utils'
-import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, type OrderStatus } from '@/types'
+import { type OrderStatus } from '@/types'
 import { Plus, Package, ShoppingBag, Star, TrendingUp } from 'lucide-react'
 import { OrderActions } from './orders/OrderActions'
 
@@ -42,10 +46,12 @@ export default async function DashboardPage() {
     .eq('shop_id', shop.id)
     .eq('status', 'new')
 
+  const finance = await sellerFinance(shop.id, user.id)
   const maxListings = shop.plan?.max_listings
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-6">
+      <OrderRefresh />
       {/* Sidebar */}
       <aside>
         <div className="rounded-2xl border p-5 mb-4" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
@@ -111,8 +117,8 @@ export default async function DashboardPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           {[
             { icon: <Package size={18} />, num: `${listingCount ?? 0}${maxListings ? `/${maxListings}` : ''}`, label: 'Активни обяви' },
-            { icon: <ShoppingBag size={18} />, num: newOrderCount ?? 0, label: 'Нови поръчки', highlight: true },
-            { icon: <TrendingUp size={18} />, num: `€${shop.total_sales ?? 0}`, label: 'Общи приходи' },
+            { icon: <ShoppingBag size={18} />, num: newOrderCount ?? 0, label: 'Поръчки със статус Нова', highlight: true },
+            { icon: <TrendingUp size={18} />, num: finance ? formatPrice(finance.totals / 100) : '—', label: 'Потвърден картов оборот' },
             { icon: <Star size={18} />, num: shop.rating > 0 ? `${shop.rating.toFixed(1)} ` : '—', label: 'Рейтинг' },
           ].map((stat, i) => (
             <div key={i} className="rounded-xl border p-4"
@@ -126,6 +132,27 @@ export default async function DashboardPage() {
             </div>
           ))}
         </div>
+
+        <OrderNotifications db={supabase} userId={user.id} audience="seller" />
+        {finance && <section className="rounded-xl border p-4 mb-5" style={{ background:'var(--card)', borderColor:'var(--border)' }}>
+          <h2 className="font-bold mb-1">Stripe разчет</h2>
+          <p className="text-xs mb-3" style={{ color:'var(--muted)' }}>
+            Последни {finance.shown} от {finance.count} потвърдени картови продажби. Офлайн плащанията са извън разчета.
+          </p>
+          <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+            {([
+              ['Комисиона', finance.details?.platform],
+              ['Stripe такси', finance.details?.processing],
+              ['Други такси', finance.details?.other],
+              ['Нето преди възстановявания', finance.details?.net],
+              ['Възстановено на клиенти', finance.details?.refunded],
+              ['В Stripe баланс в изчакване (EUR)', finance.pending],
+            ] as const).map(([label, amount]) => <div key={label}>
+              <dt style={{ color:'var(--muted)' }}>{label}</dt>
+              <dd className="font-bold">{typeof amount === 'number' ? formatPrice(amount / 100) : '—'}</dd>
+            </div>)}
+          </dl>
+        </section>}
 
         {/* Orders */}
         <div className="flex items-center justify-between mb-4">
@@ -142,7 +169,6 @@ export default async function DashboardPage() {
             </div>
           )}
           {orders?.map(order => {
-            const statusStyle = ORDER_STATUS_COLORS[order.status as OrderStatus]
 
             return (
               <div key={order.id} className="rounded-xl border p-4 flex items-center gap-4"
@@ -161,10 +187,7 @@ export default async function DashboardPage() {
                   {formatPrice(order.total_amount)}
                 </p>
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-full"
-                    style={{ background: statusStyle.bg, color: statusStyle.text }}>
-                    {ORDER_STATUS_LABELS[order.status as OrderStatus]}
-                  </span>
+                  <OrderState status={order.status as OrderStatus} method={order.payment_method} intent={order.stripe_payment_intent_id} />
                   <OrderActions orderId={order.id} status={order.status as OrderStatus} />
                 </div>
               </div>

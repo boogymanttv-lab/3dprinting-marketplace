@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { subscribeToAnalyticsConsent, syncAnalytics } from '@/lib/analytics'
 import { hasPendingCheckout, reportConfirmedCheckout, type ConfirmedCheckout } from '@/lib/analytics-checkout'
 
-const CHECKOUT_RETURN_PATHS = new Set(['/dashboard/my-orders', '/dashboard/credits', '/dashboard/settings', '/open-shop/success'])
+const CHECKOUT_RETURN_PATHS = new Set(['/dashboard/my-orders', '/dashboard/my-orders/payment', '/dashboard/credits', '/dashboard/settings', '/open-shop/success'])
 
 export function AnalyticsNavigation() {
   const pathname = usePathname()

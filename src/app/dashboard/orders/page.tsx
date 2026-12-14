@@ -1,8 +1,12 @@
+import { OrderNotifications } from '@/components/orders/OrderNotifications'
+import { orderUuid, orderNumber } from '@/lib/order-display'
+import { OrderState } from '@/components/orders/OrderState'
+import { OrderRefresh } from '@/components/orders/OrderRefresh'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { formatPrice, formatRelativeTime, formatDate } from '@/lib/utils'
-import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, type OrderStatus } from '@/types'
+import { ORDER_STATUS_COLORS, ORDER_STATUS_LABELS, type OrderStatus } from '@/types'
 import { ArrowLeft } from 'lucide-react'
 import { OrderActions } from './OrderActions'
 
@@ -18,10 +22,10 @@ const TABS: { key: string; label: string }[] = [
   { key: 'cancelled',  label: 'Анулирани' },
 ]
 
-interface Props { searchParams: Promise<{ status?: string }> }
+interface Props { searchParams: Promise<{ status?: string; order?: string }> }
 
 export default async function OrdersPage({ searchParams }: Props) {
-  const { status: filterStatus } = await searchParams
+  const { status: filterStatus, order: selected } = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?redirectTo=/dashboard/orders')
@@ -40,7 +44,8 @@ export default async function OrdersPage({ searchParams }: Props) {
     .eq('shop_id', shop.id)
     .order('created_at', { ascending: false })
 
-  if (filterStatus && filterStatus !== 'all') {
+  if (typeof selected === 'string' && orderUuid.test(selected)) query = query.eq('id',selected)
+  else if (filterStatus && filterStatus !== 'all') {
     query = query.eq('status', filterStatus)
   }
 
@@ -53,6 +58,8 @@ export default async function OrdersPage({ searchParams }: Props) {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
+      <OrderRefresh />
+      <OrderNotifications db={supabase} userId={user.id} audience="seller" />
       {/* Header */}
       <div className="flex items-center gap-3 mb-8">
         <Link href="/dashboard" className="p-2 rounded-lg" style={{ background: 'var(--bg3)', color: 'var(--text)', textDecoration: 'none' }}>
@@ -109,12 +116,11 @@ export default async function OrdersPage({ searchParams }: Props) {
       {orders && orders.length > 0 ? (
         <div className="space-y-3">
           {orders.map(order => {
-            const statusStyle = ORDER_STATUS_COLORS[order.status as OrderStatus]
             const shipping = order.shipping_address as Record<string, string> | null
             const items = (order.items ?? []) as { id: string; listing_title: string; quantity: number; listing_price: number }[]
 
             return (
-              <div key={order.id} className="rounded-2xl border p-5"
+              <div key={order.id} id={'order-' + order.id} className="rounded-2xl border p-5"
                 style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
                 <div className="flex items-start gap-4">
                   <div className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl flex-shrink-0"
@@ -122,13 +128,11 @@ export default async function OrdersPage({ searchParams }: Props) {
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
+                      <span className="text-xs font-mono">{orderNumber(order.id)}</span>
                       <h3 className="font-bold text-sm">
                         {items.length > 1 ? `${items.length} артикула` : order.listing_title}
                       </h3>
-                      <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold"
-                        style={{ background: statusStyle.bg, color: statusStyle.text }}>
-                        {ORDER_STATUS_LABELS[order.status as OrderStatus]}
-                      </span>
+                      <OrderState status={order.status as OrderStatus} method={order.payment_method} intent={order.stripe_payment_intent_id} />
                     </div>
 
                     {items.length > 1 && (

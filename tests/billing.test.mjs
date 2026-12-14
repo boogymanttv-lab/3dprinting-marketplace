@@ -275,3 +275,34 @@ test('hosted Supabase requires the exact test ref, scoped keys and correct marke
   }
   assert.equal(calls.length,2)
 })
+
+test('paid return needs matching business order and the fulfillment state is separate', () => {
+  const view = load('lib/order-display')
+  const binding = {state:'paid',intent:'pi_a',amount:2500}
+  const order = {payment_method:'card',stripe_payment_intent_id:'pi_a',total_amount:25,status:'new'}
+  assert.equal(view.confirmedOrder(binding,order),true)
+  assert.equal(view.confirmedOrder(binding,{...order,status:'completed'}),true)
+  assert.equal(view.confirmedOrder({...binding,state:'pending'},order),false)
+  assert.equal(view.confirmedOrder(binding,null),false)
+  assert.equal(view.confirmedOrder(binding,{...order,total_amount:24}),false)
+  assert.equal(view.confirmedOrder(binding,{...order,stripe_payment_intent_id:'pi_b'}),false)
+  assert.equal(view.paymentLabel('cod'),'Наложен платеж')
+  assert.equal(checkout.checkoutParams({kind:'order_payment',payload:{unit:125,quantity:20},fee:250},'ref','http://localhost:3300').success_url,
+    'http://localhost:3300/dashboard/my-orders/payment?session_id={CHECKOUT_SESSION_ID}')
+})
+
+test('seller fees come from matching Stripe fee detail and balance transaction', () => {
+  const finance=load('lib/billing/seller-finance',{'@/lib/stripe':{}})
+  const expected={id:'ch_a',intent:'pi_a',amount:2500,fee:250}
+  const tx={source:'ch_a',amount:2500,currency:'eur',fee:354,net:2146,fee_details:[
+    {type:'application_fee',amount:250,currency:'eur'},{type:'stripe_fee',amount:104,currency:'eur'},
+  ]}
+  const ch={id:'ch_a',payment_intent:'pi_a',amount:2500,currency:'eur',paid:true,livemode:false,amount_refunded:0,balance_transaction:tx}
+  const parsed=finance.verifiedCharge(ch,expected)
+  assert.equal(parsed.processing,104)
+  assert.equal(parsed.platform,250)
+  assert.equal(parsed.net,2146)
+  assert.equal(finance.verifiedCharge({...ch,balance_transaction:'txn_pending'},expected),null)
+  assert.equal(finance.verifiedCharge({...ch,livemode:true},expected),null)
+  assert.equal(finance.verifiedCharge(ch,{...expected,fee:100}),null)
+})
