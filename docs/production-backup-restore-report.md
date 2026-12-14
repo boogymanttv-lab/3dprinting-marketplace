@@ -1,0 +1,53 @@
+# Mission 004C.4 — Production Backup & Restore Preparation
+
+**14 декември 2026 г. · Database backup PASS · Storage backup PASS · Реален restore BLOCKED.** Production deployment остава **NO-GO**. Архивът е локален в посочената EFS директория `C:\Users\welle\3DPrintingBG-Backup-20261214-130722`. Branch `codex/mission-004b-stripe-sandbox`. Commit на кода и отчета `git log -1 --format=%H -- docs/production-backup-restore-report.md`. Отделният security commit е `5f9900448bf759179252913a2f86aa6c4ffe65db`. Production snapshot е взет при Git `2df688d70124d6a66185ae3372b44e3e0e3637b8`.
+
+## Архив и цялост
+
+| Проверка | Резултат |
+| --- | --- |
+| ACL, owner, EFS, sync | **PASS.** Owner е локалният потребител. Allow ACL съдържа само текущия потребител, SYSTEM и Administrators. Пътят и архивното дърво са без reparse points и извън установените cloud sync корени. Преди архива имаше приблизително 15 GB свободно място. Новият временен файл наследи EFS. Крайно проверени 346 архивни файла и поддиректориите им, с 0 некриптирани записа. |
+| Database backup | **PASS.** `pg_dump` 18.7 през потвърдената връзка с TLS verify-full и официалния Supabase CA. Използван е експортиран read-only snapshot. `database.dump` е **2 073 674 bytes**. |
+| Database integrity | **PASS.** Повторният SHA-256 е `3102e72394dbe57db4cf586aac205ea46de2e4b910ef4c8c970badf5430d0976`. TOC има 920 записа и потвърждава критичните Auth и business таблици, Storage metadata, plan и credit balances, ACL, constraints, RLS policies, functions и triggers. Пълно декодиране с `pg_restore --exit-on-error --file=NUL` премина без връзка към база. |
+| Storage backup | **PASS.** Двата bucket-а имат 316 обекта от database snapshot. Изтеглени 316 файла, общо **316 424 318 bytes**, чрез удостоверени GET заявки. Проверени са размерите и наличните ETag данни. SHA-256 и големината на 316 файла са сверени повторно от диска. |
+| Storage reconciliation | **PASS.** Сравнени са изходният snapshot и последващият read-only инвентар. 0 липсващи, 0 добавени и 0 променени обекта. Първият автоматичен отчет отбеляза 316 разлики заради различното представяне на timestamp в Node и JSON. След уеднаквяване на UTC формата отделният `storage-verification.json` потвърди нулеви разлики. Файловете не са теглени повторно. |
+| Миграционна история | **PASS за локалните SQL файлове.** Запазени са 17 базови SQL файла и 6 файла за подготвен Production SQL и preflight. SHA-256 са в защитените инвентари. `supabase_migrations.schema_migrations` липсва в Production. Подготвената корекция 05 е означена като неприложена. |
+| Общ архивен размер | **319 005 873 bytes** за database dump, Storage файловете, SQL файловете и инвентарите. |
+| EFS recovery | **PENDING за експорт и тест.** Windows store на текущия потребител има EFS сертификат с частен ключ. Частен ключ или PFX не е експортиран. |
+| Реален restore | **BLOCKED.** Изисква отделно одобрение на target и съвместими PostgreSQL extensions. Не са зареждани реални данни. |
+
+Агрегати от database snapshot: **69 Auth потребители, 69 профила, 29 магазина, 66 обяви, 16 поръчки, 18 order items, 0 съобщения, 0 кредитни транзакции и 316 Storage metadata записа**. Данните за права и планове са в TOC на същия архив. Защитените `storage-manifest.json` и `storage-verification.json` пазят оригиналното съответствие между object key и относителен локален път, размер и SHA‑256. Обектните пътища, съдържание и URL адреси остават извън отчета. При възстановяване използвай manifest-а, защото локалните файлове имат хеширани имена.
+
+## Конфигурационен инвентар
+
+- `configuration-inventory.json` съдържа два bucket-а, шест Storage RLS политики, агрегирани Auth факти, роли, PostgreSQL extensions с версии, график и fingerprint на единствената активна cron задача, имената на променливи от локалната конфигурация и планираните имена за релийза. Проверено е, че TOC включва `cron.job` и Vault данните. Източникът на конфигурацията е записан в защитения инвентар.
+- `handoff-inventory.json` съдържа проверените Stripe идентификатори и наблюдения от 004C.3, както и SHA-256 на неприложената корекция за достъп. Stripe API и Maistorix не са проверявани повторно.
+- **Ръчно потвърждение от Dashboard.** При Supabase запази Auth Site URL, redirect allowlist, provider settings, signup/OTP режим и шаблон, както и SMTP host/port/sender и препратка към съществуващата парола. В Resend провери verified domain и sender. Във Vercel запиши само действително конфигурираните имена и scopes. В Stripe потвърди актуалните Portal и destinations и препратките към въведените ключове. Изнеси конфигурационните данни в същата защитена среда, като стойностите на ключовете, SMTP паролите и signing secrets останат в текущото им хранилище. Изключи outbound cron и управляемите интеграции при репетицията.
+
+## EFS recovery
+
+1. С `cipher /c "<архивна директория>\database.dump"` провери кой сертификат криптира самия файл. Съпостави го с EFS сертификата в `certmgr.msc` → Current User → Personal → Certificates. Ако Windows показва отделен recovery agent, инвентаризирай и него с упълномощения му собственик.
+2. От Certificate Export Wizard избери **Yes, export the private key** и PFX/P12, с AES‑256 когато е налично, или изпълни интерактивно `cipher /x:"<архивна директория>\database.dump" "<отделен-офлайн-носител>\3DPrintingBG-EFS-recovery"`. Въведи паролата в prompt-а. Съхрани PFX на отделен защитен офлайн носител и паролата в password manager. Провери достъпа до носителя при загуба на текущия Windows профил.
+3. Потвърди PFX чрез импорт само в разрешен временен офлайн Windows профил и отваряне на копие на нечуствителен EFS тестов файл, криптиран със същия сертификат. Провери копирането да е запазило EFS атрибутите. Запиши резултата без частния ключ и паролата. [Microsoft cipher](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cipher) · [Microsoft PFX export](https://learn.microsoft.com/en-us/windows-server/identity/ad-cs/export-certificate-private-key)
+
+## Native restore target за отделно одобрение
+
+**Предложен target** е временен офлайн Windows VM или изолиран Windows host под контрола на собственика с нативен PostgreSQL, `listen_addresses='127.0.0.1'`, порт `55433`, празна база `printingbg_restore_rehearsal` и отделна EFS-криптирана data directory `C:\3DPrintingBG-Rehearsal\pgdata` вътре в одобрения host. Изключи VM network adapter за репетицията или приложи еквивалентни проверени входящи и изходящи блокировки. `pg_hba.conf` допуска само loopback и локално създадена SCRAM роля. Без Production ключове, SMTP, Resend, Stripe, облачна синхронизация и вграждане на Production пароли. Съществуващият Supabase Staging е извън процедурата.
+
+1. Преди зареждане на архива потвърди криптирането, изолацията и точното локално име на база. Подготви роли и schemas според TOC. Създай необходимите Supabase ACL principals като локални `NOLOGIN` роли, освен отделната локална операторска роля. Не пренасяй Production role passwords. Архивът съдържа `auth`, `storage`, `extensions` и `vault`. Услугите Auth и Storage имат отделни зависимости и изискват отделно одобрена съвместима среда за функционална проверка.
+2. Провери `pg_available_extension_versions` на target. Production използва `pg_cron` 1.6.4, `pg_stat_statements` 1.11, `pg_trgm` 1.6, `pgcrypto` 1.3, `plpgsql` 1.0, `supabase_vault` 0.3.1 и `uuid-ossp` 1.1. Провереният EDB Windows пакет предоставя стандартните contrib компоненти, но няма `pg_cron.control` и `supabase_vault.control`. **Пълният native restore е блокиран**, докато се подготвят проверени съвместими builds в изолиран target. Филтриран TOC без тях служи само за частична SQL репетиция и не доказва пълно възстановяване. Проверявай Vault ключовия модел преди възстановяване. Изключи cron worker execution, subscriptions и HTTP интеграции, преди да се внесат конфигурационни данни. [Supabase restore requirements](https://supabase.com/docs/guides/self-hosting/restore-from-platform)
+3. След отделно одобрение и проверка на extensions, роли и изолация използвай прясна празна локална база и изпълни защитено, с интерактивна локална парола или локален PGPASSFILE: `pg_restore --host=127.0.0.1 --port=55433 --username=restore_operator --dbname=printingbg_restore_rehearsal --single-transaction --exit-on-error --no-owner <път-към-database.dump>`. Подготви `restore_operator` само с нужните права за restore. Запази ACL командите за проверка и избягвай флагове за изтриване или създаване на друга база. Наблюдавай само защитени логове. При грешка остави Production и Staging извън операцията и повтори само от празен локален target.
+4. Сравни агрегатите, ACL/RLS, Auth identity връзките, stock и бизнес записи. Възстанови отделно Storage обектите по оригиналните ключове от manifest-а в изолиран Storage target и потвърди 316 хеша. Измери действителния RPO/RTO. Офлайн тестът на архивния формат към NUL и предишната синтетична репетиция не потвърждават реалния restore.
+
+## Дефанзивен преглед на `accept_request_offer`
+
+**FAIL за текущата Production авторизация. PASS за локалната корекция.** Каталогът потвърди `SECURITY DEFINER`, `search_path=public`, `EXECUTE` за `anon` и `authenticated`, сравнение на собственика, което може да върне SQL NULL, и липса на изрично изискване за удостоверен потребител. Функцията извършва операции по заявки, оферти и обяви. Проверка на собственик, която допуска неопределен резултат, е недостатъчна за definer RPC. Интерфейсът извиква RPC чрез Supabase клиента и UI ограниченията не заместват проверката в базата. Production функцията не е извиквана.
+
+Отделната [004c‑05 корекция](../supabase/production/004c-05-restrict-request-offer-acceptance.sql) проверява удостоверения потребител преди достъп до записи, използва сравнение, безопасно при NULL, стеснява `search_path` с квалифицирани таблици и отнема `EXECUTE` от `PUBLIC` и `anon`. [Регресионният тест](../tests/request-offer-authorization.test.mjs) премина за забранен анонимен достъп, липсваща идентичност, чужд собственик и нормално приемане от собственика. SQL файлът е подготвен за отделно одобрение и не е прилаган в Production.
+
+## Оставащи действия
+
+1. Архивиране и офлайн тест на EFS recovery PFX от собственика. Потвърждение на Dashboard инвентара.
+2. Одобрение на точния изолиран restore target, съвместимост с `pg_cron` и `supabase_vault`, реална restore репетиция и сверяване на архивите.
+3. Отделен Production преглед на корекция 05. Оставащите Stripe Portal, destinations и Legacy проверки са в [004C.3](production-launch-preparation.md).
+4. Движение към dark deployment едва след затваряне на блокерите и изрично разрешение. Няма Production записи, приложени миграции, Live транзакции, промени по Stripe/Vercel/Maistorix, push, merge или deployment.

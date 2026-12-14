@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
+import { collectArchiveEvidence, reconcileArchiveStorage } from './production-archive-evidence.mjs'
 
 const project = 'gyzjiwuaczfjrkztwjzm'
 const mode = process.argv[2]
@@ -63,6 +64,10 @@ const countSql = `select
   (select count(*) from storage.buckets) as storage_buckets,
   to_regclass('supabase_migrations.schema_migrations') is not null as database_migration_history`
 
+const storageInventorySql = `select bucket_id as bucket, name, version, updated_at,
+  metadata->>'size' as size, coalesce(metadata->>'eTag',metadata->>'etag') as etag
+  from storage.objects order by bucket_id,name`
+
 function postgresClient(db) {
   let Client
   try { ({ Client } = require('pg')) }
@@ -105,6 +110,8 @@ async function databaseWork(env) {
     assert(!existsSync(archive) && !existsSync(manifest), 'Use a fresh protected subdirectory')
     const { rows: [snapshot] } = await client.query('select pg_export_snapshot() as id')
     const { rows: [counts] } = await client.query(countSql)
+    const { rows: storageInventory } = await client.query(storageInventorySql)
+    assert(storageInventory.length === Number(counts.storage_objects), 'Storage snapshot count mismatch')
     assert(/^[a-fA-F0-9-]+$/.test(snapshot.id), 'Snapshot identifier not recognized')
     const childEnv = libpq(db)
     const nativeVersion = pgTool('pg_dump', ['--version'], childEnv).trim()
@@ -129,6 +136,7 @@ async function databaseWork(env) {
       entries: { policies: / POLICY /.test(toc), functions: / FUNCTION /.test(toc), triggers: / TRIGGER /.test(toc) },
       missingTables: missing }
     writeFileSync(manifest, JSON.stringify(report, null, 2) + '\n', { flag: 'wx' })
+    writeFileSync(join(backupDirectory, 'storage-snapshot.json'), JSON.stringify(storageInventory) + '\n', { flag: 'wx' })
     console.log(JSON.stringify(report, null, 2))
     assert(!missing.length && report.entries.policies && report.entries.functions && report.entries.triggers, 'Archive inventory incomplete')
   } finally { await client.end() }
@@ -204,13 +212,22 @@ async function stripeWork(env) {
 }
 
 try {
-  assert(['database','backup','stripe'].includes(mode), 'Use the PowerShell launcher with database, backup or stripe')
+  assert(['database','backup','stripe','evidence','reconcile-storage'].includes(mode), 'Unsupported PowerShell launcher mode')
   const env = credentials()
   if (mode === 'stripe') await stripeWork(env)
+  else if (mode === 'evidence' || mode === 'reconcile-storage') {
+    const client = postgresClient(database(env))
+    await client.connect()
+    try {
+      const action = mode === 'evidence' ? collectArchiveEvidence : reconcileArchiveStorage
+      await action(client, backupDirectory, project, storageInventorySql)
+    }
+    finally { await client.end() }
+  }
   else await databaseWork(env)
 } catch (error) {
   // Library exceptions can include connection details. Report only fixed local messages.
-  const allowed = /^(Configuration file missing|Production project reference mismatch|Invalid PostgreSQL connection|Unexpected PostgreSQL scheme or database|Use the exact Production Direct or Session Pooler endpoint|PostgreSQL pg client unavailable|Database identity or read-only check failed|Protected backup directory required|Use a fresh protected subdirectory|Snapshot identifier not recognized|pg_dump major version must be at least the source version|Archive inventory incomplete|Restricted Live Stripe key required|Live account and mode unconfirmed|Live account mismatch|pg_dump failed or is unavailable [(]details withheld[)]|pg_restore failed or is unavailable [(]details withheld[)]|Use the PowerShell launcher with database, backup or stripe)$/
+  const allowed = /^(Configuration file missing|Production project reference mismatch|Invalid PostgreSQL connection|Unexpected PostgreSQL scheme or database|Use the exact Production Direct or Session Pooler endpoint|PostgreSQL pg client unavailable|Database identity or read-only check failed|Protected backup directory required|Use a fresh protected subdirectory|Storage snapshot count mismatch|Snapshot identifier not recognized|pg_dump major version must be at least the source version|Archive inventory incomplete|Restricted Live Stripe key required|Live account and mode unconfirmed|Live account mismatch|pg_dump failed or is unavailable [(]details withheld[)]|pg_restore failed or is unavailable [(]details withheld[)]|Use the PowerShell launcher with database, backup or stripe)$/
   console.error(allowed.test(error?.message ?? '') ? error.message : 'Read-only verification failed. Sensitive connection details withheld.')
   process.exitCode = 1
 }
