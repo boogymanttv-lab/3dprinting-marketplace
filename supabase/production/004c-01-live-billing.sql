@@ -237,6 +237,11 @@ begin
     if (v->>'unit')::integer*(v->>'quantity')::integer<>b.amount or not exists(
       select from public.shops where id=b.shop_id and stripe_live_connect_account_id=b.account_id)
       then raise exception 'Order mismatch'; end if;
+    -- Serialize with the legacy receipt RPC and reject a cross-rail PaymentIntent.
+    perform pg_advisory_xact_lock(hashtextextended(p_data->>'intent',0));
+    if exists(select from public.orders where stripe_payment_intent_id=p_data->>'intent' and not stripe_v2_order) then
+      raise exception 'PaymentIntent already belongs to legacy';
+    end if;
     insert into public.orders(listing_id,shop_id,buyer_id,listing_title,listing_price,listing_image,quantity,total_amount,
       payment_method,buyer_phone,stripe_payment_intent_id,platform_fee,seller_amount,shipping_address,needs_invoice,status,stripe_v2_order)
       values((v->>'listing_id')::uuid,b.shop_id,b.user_id,v->>'title',(v->>'unit')::integer/100.0,v->>'image',

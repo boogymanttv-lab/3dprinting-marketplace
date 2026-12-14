@@ -278,9 +278,9 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
             <OrderForm
               listing={l as Listing}
               shopHasInvoice={!!l.shop?.eik}
-              cardEnabled={process.env.STRIPE_MODE === 'live'
-                ? !!l.shop?.stripe_live_connect_charges_enabled && livePilotAllows(process.env, 'CARD', l.shop.id)
-                : process.env.STRIPE_MODE === 'sandbox' && !!l.shop?.stripe_connect_charges_enabled}
+              cardEnabled={!!l.shop?.stripe_connect_charges_enabled ||
+                (process.env.STRIPE_MODE === 'live' && !!l.shop?.stripe_live_connect_charges_enabled &&
+                  livePilotAllows(process.env, 'CARD', l.shop.id))}
               shopName={l.shop?.name ?? ''}
             />
 

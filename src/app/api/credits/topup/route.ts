@@ -1,3 +1,5 @@
+import { productionBilling } from '@/lib/billing/legacy'
+import { legacyTopup } from '@/lib/billing/legacy-actions'
 import { authenticated, billingResponse } from '@/lib/stripe'
 import { checkout } from '@/lib/billing/checkout'
 import { cents, check } from '@/lib/billing/policy'
@@ -5,9 +7,9 @@ import { TOPUP_PACKAGES } from '@/lib/credits'
 
 export async function POST(request: Request) {
   return billingResponse(async () => {
+    if (productionBilling()) return legacyTopup(await request.json().catch(() => null))
     const context = await authenticated()
-    check(!context.live || process.env.PRINTINGBG_ENABLE_LIVE_CREDITS === 'true', 503,
-      'Зареждането през новия Stripe акаунт е изключено.')
+    check(!context.live, 503)
     const body = await request.json().catch(() => null)
     const pkg = TOPUP_PACKAGES.find(p => p.id === body?.packageId)
     check(pkg)

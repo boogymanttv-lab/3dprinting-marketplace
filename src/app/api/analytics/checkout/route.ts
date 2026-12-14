@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { analyticsEnabled } from '@/lib/analytics'
 import { liveCheckoutId, type ConfirmedCheckout } from '@/lib/analytics-checkout'
 import { billing } from '@/lib/stripe'
+import { legacyConversion } from '@/lib/billing/legacy-analytics'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 
@@ -21,12 +22,20 @@ export async function POST(request: Request) {
   if (!user) return result(null, 401)
 
   try {
-    const { stripe } = await billing()
+    if (process.env.STRIPE_MODE === 'legacy') {
+      const confirmed = await legacyConversion(user.id, sessionId)
+      return result(confirmed.data, confirmed.status)
+    }
     const admin = createAdminClient()
     const { data: binding, error: bindingError } = await admin.from('billing_checkouts').select('id,account_id,user_id,kind,payload,shop_id,plan_id,state,amount')
       .eq('session_id', sessionId).eq('user_id', user.id).maybeSingle()
     if (bindingError) return result(null, 503)
+    if (!binding && process.env.STRIPE_MODE === 'live') {
+      const confirmed = await legacyConversion(user.id, sessionId)
+      return result(confirmed.data, confirmed.status)
+    }
     if (!binding || binding.user_id !== user.id) return result(null, 404)
+    const { stripe } = await billing()
     if (binding.state !== 'paid') return result(null, 202)
     const session = await stripe.checkout.sessions.retrieve(sessionId, {}, binding.account_id
       ? { stripeAccount: binding.account_id } : {})

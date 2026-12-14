@@ -1,9 +1,17 @@
+import { productionBilling } from '@/lib/billing/legacy'
+import { legacyBuyer, legacySubscription, sellerRail } from '@/lib/billing/legacy-actions'
 import { authenticated, billingResponse } from '@/lib/stripe'
 import { checkout } from '@/lib/billing/checkout'
 import { cents, check, livePilotAllows, priceMatches, stripeEnv } from '@/lib/billing/policy'
 
 export async function POST(request: Request) {
   return billingResponse(async () => {
+    if (productionBilling()) {
+      await legacyBuyer()
+      const body = await request.clone().json().catch(() => null)
+      const shopId = typeof body?.shopId === 'string' ? body.shopId : null
+      if (await sellerRail('SUBSCRIPTIONS', shopId) === 'legacy') return legacySubscription(body)
+    }
     const context = await authenticated()
     const { admin, user, stripe, live } = context
     const body = await request.json().catch(() => null)

@@ -203,6 +203,7 @@ test('server issues analytics data only after validating identity, live payment 
       id:'ref',user_id:'buyer',account_id:'acct_shop',kind:'order_payment',amount:4200,state:'paid',
     } }) } : query }) },
     '@/lib/supabase/server': { createClient: () => ({ auth: { getUser: () => ({ data: { user } }) } }) },
+    '@/lib/billing/legacy-analytics': {},
     '@/lib/stripe': { stripe: { checkout: { sessions: { retrieve: (_,params,opts) => {
       assert.equal(opts.stripeAccount,'acct_shop')
       return {
@@ -212,7 +213,7 @@ test('server issues analytics data only after validating identity, live payment 
     } } } } } },
   }
   modules['@/lib/stripe'].billing = async () => ({ stripe: modules['@/lib/stripe'].stripe })
-  const { POST } = loadTypeScript('src/app/api/analytics/checkout/route.ts', {}, modules)
+  const { POST } = loadTypeScript('src/app/api/analytics/checkout/route.ts', { process: { env: {} } }, modules)
   const request = () => POST(new Request('https://marketplace.example/api/analytics/checkout', { method: 'POST', body: JSON.stringify({ sessionId }) }))
   assert.equal((await request()).status, 202)
   persisted = { listing_id: listingId, quantity: 2, listing_price: 21 }
@@ -253,6 +254,7 @@ test('credits and subscriptions require records for the exact checkout and authe
       return query
     } }) },
     '@/lib/supabase/server': { createClient: () => ({ auth: { getUser: () => ({ data: { user: { id: 'owner' } } }) } }) },
+    '@/lib/billing/legacy-analytics': {},
     '@/lib/stripe': { stripe: {
       checkout: { sessions: { retrieve: () => ({
         id: sessionId, livemode: true, payment_status: 'paid', status: 'complete', mode,
@@ -263,7 +265,7 @@ test('credits and subscriptions require records for the exact checkout and authe
     } },
   }
   modules['@/lib/stripe'].billing = async () => ({ stripe: modules['@/lib/stripe'].stripe })
-  const { POST } = loadTypeScript('src/app/api/analytics/checkout/route.ts', {}, modules)
+  const { POST } = loadTypeScript('src/app/api/analytics/checkout/route.ts', { process: { env: {} } }, modules)
   const request = () => POST(new Request('https://marketplace.example/api/analytics/checkout', { method: 'POST', body: JSON.stringify({ sessionId }) }))
 
   rows.credit_transactions.push({ user_id: 'owner', type: 'topup', stripe_session_id: 'cs_live_previouscheckout' })

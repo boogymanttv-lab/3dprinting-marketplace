@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 
+import { legacySettings } from './src/lib/billing/legacy-settings'
 import { liveSettings } from './src/lib/billing/policy'
 import { verifyHostedSandbox } from './src/lib/billing/sandbox-db'
 
@@ -25,6 +26,9 @@ const nextConfig: NextConfig = {
 export default async function configureNext() {
   if (process.env.STRIPE_MODE === 'live') {
     liveSettings(process.env)
+    legacySettings(process.env)
+  } else if (process.env.STRIPE_MODE === 'legacy') {
+    legacySettings(process.env)
   } else if (!await verifyHostedSandbox(process.env)) {
     throw new Error('Stripe Sandbox database verification failed. See docs/stripe-connect-fix.md.')
   }

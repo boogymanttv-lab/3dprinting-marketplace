@@ -29,11 +29,11 @@ export default async function PlansPage({
   // Ако потребителят вече има магазин, планът е смяна/надграждане, не отваряне на нов магазин
   const { data: { user } } = await supabase.auth.getUser()
   const { data: myShop } = user
-    ? await supabase.from('shops').select('id, plan_id, stripe_subscription_id, plan_expires_at').eq('owner_id', user.id).maybeSingle()
+    ? await supabase.from('shops').select('id, plan_id, stripe_customer_id, stripe_subscription_id, plan_expires_at').eq('owner_id', user.id).maybeSingle()
     : { data: null }
 
   const live = process.env.STRIPE_MODE === 'live'
-  const pilot = !!myShop && livePilotAllows(process.env, 'SUBSCRIPTIONS', myShop.id)
+  const pilot = !!myShop && !myShop.stripe_customer_id && livePilotAllows(process.env, 'SUBSCRIPTIONS', myShop.id)
   const admin = live && myShop ? createAdminClient() : null
   const liveShop = admin && myShop && user ? (await admin.from('shops')
     .select('billing_live_plan_id,billing_live_plan_until,stripe_live_subscription_id')
@@ -49,7 +49,7 @@ export default async function PlansPage({
       max_listings: offer.max_listings, features: [], description: offer.max_listings === null
         ? 'Неограничени активни обяви' : `До ${offer.max_listings} активни обяви` }
   })
-  const checkoutPlans = live
+  const checkoutPlans = (pilot || activeOffer)
     ? offers.filter(offer => offer.id !== 'free').map(offer => offer.id)
     : undefined
 
@@ -107,7 +107,7 @@ export default async function PlansPage({
         shop={myShop ? {
           id: myShop.id,
           planId: activeOffer ? liveShop!.billing_live_plan_id : myShop.plan_id,
-          hasSubscription: live ? activeOffer : !!myShop.stripe_subscription_id,
+          hasSubscription: activeOffer || !!myShop.stripe_subscription_id,
           expiresAt: activeOffer ? liveShop!.billing_live_plan_until : myShop.plan_expires_at,
         } : null}
       />
