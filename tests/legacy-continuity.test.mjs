@@ -132,3 +132,15 @@ test('with Live flags off legacy accounts keep their rail and an in-flight new s
   pending = null
   assert.equal(await actions.sellerRail('SUBSCRIPTIONS',shop.id),'legacy')
 })
+
+test('the existing Maistorix Clover platform destination signature remains compatible', () => {
+  const raw = JSON.stringify({ type:'checkout.session.completed', livemode:true,
+    api_version:'2026-01-28.clover', data:{ object:payment } })
+  const signature = Stripe.webhooks.generateTestHeaderString({ payload:raw,secret:env.STRIPE_WEBHOOK_SECRET })
+  const event = legacy.verifyLegacyEvent(raw, signature, env)
+  assert.equal(event.api_version,'2026-01-28.clover')
+  assert.equal(legacyWebhook.legacyCheckoutKind(event.data.object,base),'credits_topup')
+  assert.throws(() => legacy.verifyLegacyEvent(raw, signature, {
+    ...env, STRIPE_WEBHOOK_SECRET:env.PRINTINGBG_LIVE_WEBHOOK_SECRET,
+  }))
+})
