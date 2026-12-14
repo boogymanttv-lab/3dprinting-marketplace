@@ -11,11 +11,12 @@ export async function POST() {
   try {
     const { data: shop } = await admin
       .from('shops')
-      .select('stripe_subscription_id, stripe_customer_id, stripe_connect_account_id')
+      .select('*')
       .eq('owner_id', user.id)
       .maybeSingle().throwOnError()
 
-    if (shop?.stripe_subscription_id || shop?.stripe_customer_id || shop?.stripe_connect_account_id) {
+    if (shop?.stripe_subscription_id || shop?.stripe_customer_id || shop?.stripe_connect_account_id ||
+        shop?.stripe_live_subscription_id || shop?.stripe_live_customer_id || shop?.stripe_live_connect_account_id) {
       return NextResponse.json({ error: 'Акаунтът има Stripe връзка. Необходима е ръчна проверка.' }, { status: 409 })
     }
 

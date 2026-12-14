@@ -13,7 +13,7 @@ export interface PlansShop {
   expiresAt: string | null
 }
 
-export function PlansGrid({ plans, shop = null }: { plans: Plan[]; shop?: PlansShop | null }) {
+export function PlansGrid({ plans, shop = null, checkoutPlans }: { plans: Plan[]; shop?: PlansShop | null; checkoutPlans?: string[] }) {
   const [interval, setInterval] = useState<BillingInterval>('monthly')
   const [busyPlan, setBusyPlan] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -30,7 +30,7 @@ export function PlansGrid({ plans, shop = null }: { plans: Plan[]; shop?: PlansS
         : await fetch('/api/stripe/checkout', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ planId, interval, shopId: shop.id }),
+            body: JSON.stringify({ planId, interval: checkoutPlans ? 'monthly' : interval, shopId: shop.id }),
           })
       const data = await res.json()
       if (res.ok && data.url) {
@@ -48,7 +48,7 @@ export function PlansGrid({ plans, shop = null }: { plans: Plan[]; shop?: PlansS
   return (
     <>
       {/* Interval toggle */}
-      {plans.some(plan => plan.price_yearly) && <div className="flex items-center justify-center mb-8">
+      {!checkoutPlans && plans.some(plan => plan.price_yearly) && <div className="flex items-center justify-center mb-8">
         <div className="inline-flex p-1 rounded-xl gap-1" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
           {(['monthly', 'yearly'] as BillingInterval[]).map(opt => (
             <button
@@ -98,7 +98,7 @@ export function PlansGrid({ plans, shop = null }: { plans: Plan[]; shop?: PlansS
           const isFree = plan.price_monthly === 0
           const href = `/open-shop?plan=${plan.id}&interval=${interval}`
 
-          const displayPrice = interval === 'yearly' ? (plan.price_yearly ?? plan.price_monthly * 12) : plan.price_monthly
+          const displayPrice = !checkoutPlans && interval === 'yearly' ? (plan.price_yearly ?? plan.price_monthly * 12) : plan.price_monthly
           const periodLabel = interval === 'yearly' ? '/година' : '/месец'
           const monthlyEquivalent = interval === 'yearly' && !isFree
             ? (plan.price_yearly ?? 0) / 12
@@ -166,7 +166,7 @@ export function PlansGrid({ plans, shop = null }: { plans: Plan[]; shop?: PlansS
                 ) : (
                   <button
                     onClick={() => changePlan(plan.id)}
-                    disabled={busyPlan !== null}
+                    disabled={busyPlan !== null || (!!checkoutPlans && !shop.hasSubscription && !checkoutPlans.includes(plan.id))}
                     className="block w-full text-center py-2.5 rounded-xl text-sm font-bold mt-auto transition-opacity"
                     style={{
                       background: isPro ? 'var(--accent)' : 'transparent',

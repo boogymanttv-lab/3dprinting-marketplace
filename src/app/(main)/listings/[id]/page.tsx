@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { livePilotAllows } from '@/lib/billing/policy'
 import { findCityByName } from '@/lib/cities'
 import { isPublicId, metaDescription } from '@/lib/seo'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -277,7 +278,9 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
             <OrderForm
               listing={l as Listing}
               shopHasInvoice={!!l.shop?.eik}
-              cardEnabled={!!l.shop?.stripe_connect_charges_enabled}
+              cardEnabled={process.env.STRIPE_MODE === 'live'
+                ? !!l.shop?.stripe_live_connect_charges_enabled && livePilotAllows(process.env, 'CARD', l.shop.id)
+                : process.env.STRIPE_MODE === 'sandbox' && !!l.shop?.stripe_connect_charges_enabled}
               shopName={l.shop?.name ?? ''}
             />
 

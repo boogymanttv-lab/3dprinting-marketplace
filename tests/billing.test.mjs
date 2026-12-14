@@ -33,8 +33,8 @@ const ready = {
   configuration:{merchant:{applied:true,capabilities:{card_payments:{status:'active'},
     stripe_balance:{payouts:{status:'active'}}}}},
 }
-const connectEvents = load('lib/billing/connect-events', { './policy':policy, './connect':connect })
-const order = { id:'ref',kind:'order_payment',account_id:'acct_shop',amount:250,fee:25,session_id:'cs_order' }
+const connectEvents = load('lib/billing/connect-events', { './policy':policy, './connect':connect, '../stripe':{}, stripe:{ default: Stripe } })
+const order = { id:'ref',kind:'order_payment',account_id:'acct_shop',amount:250,fee:25,session_id:'cs_test_fixtureorder' }
 const intent = { id:'pi', metadata, amount:250, amount_received:250,currency:'eur',application_fee_amount:25,
   latest_charge:'ch',status:'succeeded', livemode:false }
 const paid = { id:order.session_id, livemode:false, metadata, mode:'payment', currency:'eur',amount_total:250,
@@ -142,7 +142,7 @@ for (const [plan,amount] of [['pro',990],['business',2490]]) {
     assert.equal(params.line_items[0].price,id)
     const sub = {id:'sub',metadata,customer:b.customer,currency:'eur',livemode:false,status:'active',
       items:{data:[{quantity:1,price,current_period_end:555}]},cancel_at_period_end:true,
-      latest_invoice:{id:'invoice',customer:b.customer,currency:'eur',total:amount,status:'paid',
+      latest_invoice:{id:'invoice',livemode:false,customer:b.customer,currency:'eur',total:amount,status:'paid',
         amount_paid:amount,amount_remaining:0,lines:{data:[{period:{end:555},amount}]}}}
     assert.equal(hooks.subscriptionSnapshot(b,sub).until,555)
     assert.equal(hooks.subscriptionSnapshot(b,{...sub,status:'past_due'}).action,'delinquent')
@@ -177,10 +177,10 @@ test('decline, delayed completion, fee reconciliation, refund and dispute stay a
       return session
     }}},
     paymentIntents:{retrieve:async()=>intent},charges:{retrieve:async()=>charge},
-    disputes:{retrieve:async()=>({id:'dp',charge:'ch',amount:250,status:'lost',currency:'eur',balance_transactions:[]})},
+    disputes:{retrieve:async()=>({id:'dp',livemode:false,charge:'ch',amount:250,status:'lost',currency:'eur',balance_transactions:[]})},
     applicationFees:{retrieve:async()=>({id:'fee',account:'acct_shop',charge:'ch',amount:25,amount_refunded:10,currency:'eur',livemode:false})},
   }}
-  const send = (type,object,account='acct_shop') => hooks.handleEvent(ctx,{type,data:{object},account})
+  const send = (type,object,account='acct_shop') => hooks.handleEvent(ctx,{type,livemode:false,data:{object},account})
   await assert.rejects(send('checkout.session.completed',session,'acct_other'))
   await send('payment_intent.payment_failed',intent)
   await send('checkout.session.completed',session)
@@ -332,4 +332,51 @@ test('paid email renders escaped content and exact order links, then retries saf
   assert.equal(captured[0],captured[2])
   assert.notEqual(captured[0],captured[1])
   assert.deepEqual(outcomes,['retry','test_sent','test_sent','test_sent'])
+})
+
+test('Live requires production, a separate verified legacy account and opt-in per seller', () => {
+  const shop = randomUUID()
+  const env = {
+    STRIPE_MODE: 'live', VERCEL_ENV: 'production',
+    NEXT_PUBLIC_APP_URL: 'https://www.3dprintingbg.com',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://gyzjiwuaczfjrkztwjzm.supabase.co',
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_fixture', SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_fixture',
+    PRINTINGBG_STRIPE_LIVE_ACCOUNT: 'acct_new', PRINTINGBG_LEGACY_STRIPE_ACCOUNT: 'acct_legacy',
+    PRINTINGBG_STRIPE_LIVE_KEY: 'sk_live_' + randomUUID().replaceAll('-',''),
+    PRINTINGBG_LIVE_PILOT_SHOPS: shop,
+  }
+  assert.equal(policy.liveSettings(env).platform, 'acct_new')
+  for (const patch of [
+    { VERCEL_ENV: 'preview' },
+    { NEXT_PUBLIC_APP_URL: 'http://localhost:3000' },
+    { NEXT_PUBLIC_SUPABASE_URL: 'https://hyhystfcjefqafteuhlo.supabase.co' },
+    { PRINTINGBG_LEGACY_STRIPE_ACCOUNT: 'acct_new' },
+    { PRINTINGBG_LEGACY_STRIPE_ACCOUNT: undefined },
+    { PRINTINGBG_STRIPE_SANDBOX_ACCOUNT: 'acct_new' },
+    { PRINTINGBG_STRIPE_LIVE_KEY: 'sk_test_fixture' },
+  ]) assert.throws(() => policy.liveSettings({ ...env, ...patch }))
+  assert.equal(policy.livePilotAllows(env, 'CARD', shop), false)
+  const enabled = { ...env, PRINTINGBG_ENABLE_LIVE_CARD: 'true' }
+  assert.equal(policy.livePilotAllows(enabled, 'CARD', shop), true)
+  assert.equal(policy.livePilotAllows(enabled, 'CARD', randomUUID()), false)
+  assert.equal(policy.livePilotAllows(enabled, 'SUBSCRIPTIONS', shop), false)
+  assert.equal(policy.stripeEnv({ ...env, PRINTINGBG_SANDBOX_PORTAL: 'fixture' }, 'PORTAL'), undefined)
+  assert.equal(connect.sellerReadiness({ ...ready, livemode:true }, true).ready, true)
+})
+
+test('Live snapshot secrets cannot accept Sandbox events or be reused for Connect', () => {
+  const platform = 'whsec_' + randomUUID()
+  const connectSecret = 'whsec_' + randomUUID()
+  const env = { STRIPE_MODE:'live', PRINTINGBG_LIVE_WEBHOOK_SECRET:platform,
+    PRINTINGBG_LIVE_CONNECT_WEBHOOK_SECRET:connectSecret, PRINTINGBG_SANDBOX_WEBHOOK_SECRET:'whsec_fixture' }
+  function signed(livemode, secret, api_version = policy.liveSnapshotVersion) {
+    const raw = JSON.stringify({ id:'evt_fixture', type:'checkout.session.completed', livemode, api_version })
+    return [raw, Stripe.webhooks.generateTestHeaderString({ payload:raw, secret })]
+  }
+  assert.equal(hooks.verifyEvent(...signed(true,platform),false,env).livemode,true)
+  assert.throws(() => hooks.verifyEvent(...signed(false,platform),false,env))
+  assert.throws(() => hooks.verifyEvent(...signed(true,platform,'2026-07-29.dahlia'),false,env))
+  assert.throws(() => hooks.verifyEvent(...signed(true,connectSecret),false,env))
+  assert.throws(() => hooks.verifyEvent(...signed(true,platform),false,
+    { ...env, PRINTINGBG_LIVE_CONNECT_WEBHOOK_SECRET:platform }))
 })

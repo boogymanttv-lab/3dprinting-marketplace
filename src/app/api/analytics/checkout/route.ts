@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { analyticsEnabled } from '@/lib/analytics'
 import { liveCheckoutId, type ConfirmedCheckout } from '@/lib/analytics-checkout'
-import { sandbox } from '@/lib/stripe'
+import { billing } from '@/lib/stripe'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   if (!user) return result(null, 401)
 
   try {
-    const { stripe } = await sandbox()
+    const { stripe } = await billing()
     const admin = createAdminClient()
     const { data: binding, error: bindingError } = await admin.from('billing_checkouts').select('id,account_id,user_id,kind,payload,shop_id,plan_id,state,amount')
       .eq('session_id', sessionId).eq('user_id', user.id).maybeSingle()
@@ -46,9 +46,9 @@ export async function POST(request: Request) {
       if (!subscription) return result(null, 404)
 
       let shops = admin.from('shops').select('id').eq('owner_id', user.id)
-      if (shopCreated) shops = shops.eq('stripe_customer_id', typeof session.customer === 'string' ? session.customer : session.customer?.id ?? '')
+      if (shopCreated) shops = shops.eq('stripe_live_customer_id', typeof session.customer === 'string' ? session.customer : session.customer?.id ?? '')
       else shops = shops.eq('id', shopId)
-      const { data: shop, error } = await shops.eq('stripe_subscription_id', subscription).eq('plan_id', planId).maybeSingle()
+      const { data: shop, error } = await shops.eq('stripe_live_subscription_id', subscription).eq('billing_live_plan_id', planId).maybeSingle()
       if (error) return result(null, 503)
       if (!shop) return result(null, 202)
       const { status } = await stripe.subscriptions.retrieve(subscription)
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
     const intent = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id
     if (!intent) return result(null, 404)
     const { data: order, error } = await admin.from('orders').select('listing_id, quantity, listing_price')
-      .eq('buyer_id', user.id).eq('payment_method', 'card').eq('stripe_payment_intent_id', intent).limit(1).maybeSingle()
+      .eq('buyer_id', user.id).eq('stripe_v2_order', true).eq('payment_method', 'card').eq('stripe_payment_intent_id', intent).limit(1).maybeSingle()
     if (error) return result(null, 503)
     if (!order) return result(null, 202)
     return result({

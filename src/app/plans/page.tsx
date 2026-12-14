@@ -1,3 +1,5 @@
+import { createAdminClient } from '@/lib/supabase/admin'
+import { livePilotAllows } from '@/lib/billing/policy'
 import { createClient } from '@/lib/supabase/server'
 import { PlansGrid } from '@/components/plans/PlansGrid'
 import type { Plan } from '@/types'
@@ -29,6 +31,27 @@ export default async function PlansPage({
   const { data: myShop } = user
     ? await supabase.from('shops').select('id, plan_id, stripe_subscription_id, plan_expires_at').eq('owner_id', user.id).maybeSingle()
     : { data: null }
+
+  const live = process.env.STRIPE_MODE === 'live'
+  const pilot = !!myShop && livePilotAllows(process.env, 'SUBSCRIPTIONS', myShop.id)
+  const admin = live && myShop ? createAdminClient() : null
+  const liveShop = admin && myShop && user ? (await admin.from('shops')
+    .select('billing_live_plan_id,billing_live_plan_until,stripe_live_subscription_id')
+    .eq('id', myShop.id).eq('owner_id', user.id).maybeSingle()).data : null
+  const activeOffer = !!liveShop?.stripe_live_subscription_id
+  const offers = admin && (pilot || activeOffer) && !myShop?.stripe_subscription_id
+    ? (await admin.from('billing_live_offers').select('id,amount,max_listings').eq('approved', true)).data ?? []
+    : []
+  const visiblePlans = (plans ?? []).map(plan => {
+    const offer = offers.find(item => item.id === plan.id)
+    if (!offer) return plan
+    return { ...plan, price_monthly: offer.amount / 100, price_yearly: null,
+      max_listings: offer.max_listings, features: [], description: offer.max_listings === null
+        ? 'Неограничени активни обяви' : `До ${offer.max_listings} активни обяви` }
+  })
+  const checkoutPlans = live
+    ? offers.filter(offer => offer.id !== 'free').map(offer => offer.id)
+    : undefined
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-12">
@@ -79,12 +102,13 @@ export default async function PlansPage({
       </div>
 
       <PlansGrid
-        plans={(plans ?? []) as Plan[]}
+        plans={visiblePlans as Plan[]}
+        checkoutPlans={checkoutPlans}
         shop={myShop ? {
           id: myShop.id,
-          planId: myShop.plan_id,
-          hasSubscription: !!myShop.stripe_subscription_id,
-          expiresAt: myShop.plan_expires_at,
+          planId: activeOffer ? liveShop!.billing_live_plan_id : myShop.plan_id,
+          hasSubscription: live ? activeOffer : !!myShop.stripe_subscription_id,
+          expiresAt: activeOffer ? liveShop!.billing_live_plan_until : myShop.plan_expires_at,
         } : null}
       />
 

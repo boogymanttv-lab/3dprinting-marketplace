@@ -143,13 +143,14 @@ export default function SettingsPage() {
           priceMonthly: planInfo?.price_monthly ?? 0,
           interval: shopData.billing_interval ?? null,
           expiresAt: shopData.plan_expires_at ?? null,
-          hasStripeCustomer: !!shopData.stripe_customer_id && !!shopData.stripe_subscription_id,
+          hasStripeCustomer: !!(shopData.stripe_live_customer_id && shopData.stripe_live_subscription_id) ||
+            !!(shopData.stripe_customer_id && shopData.stripe_subscription_id),
         })
         setConnect({
-          hasAccount: !!shopData.stripe_connect_account_id,
-          onboarded: !!shopData.stripe_connect_onboarded,
-          chargesEnabled: !!shopData.stripe_connect_charges_enabled,
-          payoutsEnabled: !!shopData.stripe_connect_payouts_enabled,
+          hasAccount: !!(shopData.stripe_live_connect_account_id ?? shopData.stripe_connect_account_id),
+          onboarded: !!(shopData.stripe_live_connect_onboarded ?? shopData.stripe_connect_onboarded),
+          chargesEnabled: !!(shopData.stripe_live_connect_charges_enabled ?? shopData.stripe_connect_charges_enabled),
+          payoutsEnabled: !!(shopData.stripe_live_connect_payouts_enabled ?? shopData.stripe_connect_payouts_enabled),
         })
       }
     }

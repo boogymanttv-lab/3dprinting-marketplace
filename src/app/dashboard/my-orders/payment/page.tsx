@@ -18,8 +18,10 @@ export default async function PaymentResult({ searchParams }: { searchParams: Pr
 
   const { data: binding, error } = await createAdminClient().from('billing_checkouts').select('state,intent,amount')
     .eq('session_id', session).eq('user_id', user.id).eq('kind','order_payment').maybeSingle()
+  const orders = db.from('orders').select('id,status,payment_method,total_amount,stripe_payment_intent_id')
+  if (process.env.STRIPE_MODE === 'live') orders.eq('stripe_v2_order', true)
   const orderResult = binding?.state === 'paid' && binding.intent
-    ? await db.from('orders').select('id,status,payment_method,total_amount,stripe_payment_intent_id')
+    ? await orders
       .eq('buyer_id',user.id).eq('stripe_payment_intent_id',binding.intent).maybeSingle()
     : null
   const order = orderResult?.data ?? null

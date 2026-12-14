@@ -1,9 +1,9 @@
 import type Stripe from 'stripe'
-import { sandbox } from '@/lib/stripe'
+import { billing } from '@/lib/stripe'
 
-export function verifiedCharge(charge: Stripe.Charge, expected: { id: string; intent: string; amount: number; fee: number }) {
+export function verifiedCharge(charge: Stripe.Charge, expected: { id: string; intent: string; amount: number; fee: number }, live = false) {
   const transaction = charge.balance_transaction
-  if (charge.livemode !== false || !charge.paid || charge.id !== expected.id || charge.payment_intent !== expected.intent ||
+  if (charge.livemode !== live || !charge.paid || charge.id !== expected.id || charge.payment_intent !== expected.intent ||
     charge.amount !== expected.amount || charge.currency !== 'eur' || !transaction || typeof transaction === 'string' ||
     transaction.source !== charge.id || transaction.amount !== expected.amount || transaction.currency !== 'eur' ||
     transaction.amount - transaction.fee !== transaction.net || transaction.fee_details.some(f => f.currency !== 'eur')) return null
@@ -16,8 +16,8 @@ export function verifiedCharge(charge: Stripe.Charge, expected: { id: string; in
 
 export async function sellerFinance(shopId: string, ownerId: string) {
   try {
-    const { stripe,admin } = await sandbox()
-    const { data: shop } = await admin.from('shops').select('stripe_connect_account_id').eq('id',shopId)
+    const { stripe,admin,live } = await billing()
+    const { data: shop } = await admin.from('shops').select(live ? 'stripe_connect_account_id:stripe_live_connect_account_id' : 'stripe_connect_account_id').eq('id',shopId)
       .eq('owner_id',ownerId).maybeSingle().throwOnError()
     if (!shop) return null
     const { data: bindings } = await admin.from('billing_checkouts').select('id,amount,fee,charge,intent,account_id')
@@ -37,12 +37,12 @@ export async function sellerFinance(shopId: string, ownerId: string) {
     const disputeBalance = [...changes.values()].every(row => row.currency === 'eur')
       ? [...changes.values()].reduce((n,row) => n + row.net,0) : null
     const source = account ? await stripe.balance.retrieve({}, {stripeAccount:account}).catch(() => null) : null
-    const pending = source?.livemode === false ? source.pending.filter(b => b.currency === 'eur').reduce((n,b) => n + b.amount,0) : null
+    const pending = source?.livemode === live ? source.pending.filter(b => b.currency === 'eur').reduce((n,b) => n + b.amount,0) : null
     const amounts = await Promise.all(history.map(async row => {
       if (!account || row.account_id !== account || !row.charge || !row.intent) return null
       try {
         const charge = await stripe.charges.retrieve(row.charge,{expand:['balance_transaction']},{stripeAccount:account})
-        return verifiedCharge(charge,{id:row.charge,intent:row.intent,amount:row.amount,fee:row.fee})
+        return verifiedCharge(charge,{id:row.charge,intent:row.intent,amount:row.amount,fee:row.fee},live)
       } catch { return null }
     }))
     const verified = amounts.every(row => row !== null)

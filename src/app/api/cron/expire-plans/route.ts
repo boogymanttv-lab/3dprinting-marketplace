@@ -15,19 +15,22 @@ export async function GET(request: Request) {
   }
 
   const admin = createAdminClient()
-  const { data: expired, error } = await admin
+  const live = process.env.STRIPE_MODE === 'live'
+  const expiration = admin
     .from('shops')
     .update({ plan_id: 'free', billing_interval: null, plan_starts_at: null, plan_expires_at: null })
     .neq('plan_id', 'free')
     .is('stripe_subscription_id', null)
     .not('plan_expires_at', 'is', null)
     .lt('plan_expires_at', new Date().toISOString())
-    .select('id')
+  const { data: expired, error } = live
+    ? await expiration.select('id,billing_live_plan_id')
+    : await expiration.select('id')
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   for (const s of expired ?? []) {
-    await applyPlanLimitAndNotify(admin, s.id)
+    if (!('billing_live_plan_id' in s && s.billing_live_plan_id)) await applyPlanLimitAndNotify(admin, s.id)
   }
 
   // Резервно изтичане на промоции на обяви (основният начин е pg_cron всяка минута)

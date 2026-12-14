@@ -211,7 +211,7 @@ test('server issues analytics data only after validating identity, live payment 
       payment_intent: 'pi_secret', currency: 'eur', amount_total: 4200,
     } } } } } },
   }
-  modules['@/lib/stripe'].sandbox = async () => ({ stripe: modules['@/lib/stripe'].stripe })
+  modules['@/lib/stripe'].billing = async () => ({ stripe: modules['@/lib/stripe'].stripe })
   const { POST } = loadTypeScript('src/app/api/analytics/checkout/route.ts', {}, modules)
   const request = () => POST(new Request('https://marketplace.example/api/analytics/checkout', { method: 'POST', body: JSON.stringify({ sessionId }) }))
   assert.equal((await request()).status, 202)
@@ -262,7 +262,7 @@ test('credits and subscriptions require records for the exact checkout and authe
       subscriptions: { retrieve: () => ({ status: subscriptionStatus }) },
     } },
   }
-  modules['@/lib/stripe'].sandbox = async () => ({ stripe: modules['@/lib/stripe'].stripe })
+  modules['@/lib/stripe'].billing = async () => ({ stripe: modules['@/lib/stripe'].stripe })
   const { POST } = loadTypeScript('src/app/api/analytics/checkout/route.ts', {}, modules)
   const request = () => POST(new Request('https://marketplace.example/api/analytics/checkout', { method: 'POST', body: JSON.stringify({ sessionId }) }))
 
@@ -276,9 +276,9 @@ test('credits and subscriptions require records for the exact checkout and authe
 
   mode = 'subscription'
   Object.assign(rows.billing_checkouts[0],{kind:'subscription',plan_id:'pro',payload:{name:'shop'},shop_id:'shop'})
-  rows.shops.push({ owner_id: 'other-owner', stripe_customer_id: 'cus_expected', stripe_subscription_id: 'sub_expected', plan_id: 'pro' })
+  rows.shops.push({ owner_id: 'other-owner', stripe_live_customer_id: 'cus_expected', stripe_live_subscription_id: 'sub_expected', billing_live_plan_id: 'pro' })
   assert.equal((await request()).status, 202)
-  rows.shops.push({ owner_id: 'owner', stripe_customer_id: 'cus_expected', stripe_subscription_id: 'sub_expected', plan_id: 'pro' })
+  rows.shops.push({ owner_id: 'owner', stripe_live_customer_id: 'cus_expected', stripe_live_subscription_id: 'sub_expected', billing_live_plan_id: 'pro' })
   assert.equal((await request()).status, 404)
   subscriptionStatus = 'active'
   const subscription = await request()

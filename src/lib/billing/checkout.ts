@@ -46,7 +46,8 @@ export function checkoutParams(draft: Draft, id: string, base: string): Stripe.C
   }
 }
 
-export async function checkout({ admin, stripe, user, base }: Buyer, draft: Draft) {
+export async function checkout({ admin, stripe, user, base, live }: Buyer, draft: Draft) {
+  const sessionPrefix = live ? 'cs_live_' : 'cs_test_'
   const table = () => admin.from('billing_checkouts')
   if (draft.kind !== 'subscription') {
     check(typeof draft.attempt === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(draft.attempt))
@@ -68,7 +69,7 @@ export async function checkout({ admin, stripe, user, base }: Buyer, draft: Draf
       Date.now() - Date.parse(prior.created_at) < 23 * 3600000, 409, 'Вече има започнато плащане. Провери състоянието му.')
     if (prior.session_id) {
       const session = await stripe.checkout.sessions.retrieve(prior.session_id, {}, { stripeAccount: draft.account_id })
-      check(!session.livemode && session.status === 'open' && session.metadata?.printingbg_ref === prior.id && session.url, 409)
+      check(session.id.startsWith(sessionPrefix) && session.livemode === Boolean(live) && session.status === 'open' && session.metadata?.printingbg_ref === prior.id && session.url, 409)
       return { sessionId: session.id, url: session.url }
     }
     id = prior.id
@@ -79,7 +80,7 @@ export async function checkout({ admin, stripe, user, base }: Buyer, draft: Draf
   const session = await stripe.checkout.sessions.create(checkoutParams(draft, id, base), {
     stripeAccount: draft.account_id ?? undefined, idempotencyKey: 'checkout-' + id,
   })
-  check(!session.livemode && session.amount_total === draft.amount && session.currency === 'eur' &&
+  check(session.id.startsWith(sessionPrefix) && session.livemode === Boolean(live) && session.amount_total === draft.amount && session.currency === 'eur' &&
     session.metadata?.printingbg_ref === id && session.url, 503)
   await table().update({ session_id: session.id }).eq('id', id).select('id').single().throwOnError()
   return { sessionId: session.id, url: session.url }

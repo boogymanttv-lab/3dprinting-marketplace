@@ -37,7 +37,12 @@ export async function POST(
   if (!listing.is_active) {
     const { data: s } = await admin.from('shops').select('plan:plans(max_listings)').eq('id', shop.id).maybeSingle()
     const plan = (Array.isArray(s?.plan) ? s?.plan[0] : s?.plan) as { max_listings: number | null } | null
-    const max = plan?.max_listings ?? null
+    let max = plan?.max_listings ?? null
+    if (process.env.STRIPE_MODE === 'live') {
+      const result = await admin.rpc('live_listing_cap', { p_shop: shop.id }).single()
+      if (result.error) return NextResponse.json({ error: 'Лимитът е недостъпен.' }, { status: 503 })
+      max = (result.data as { max_listings: number | null }).max_listings
+    }
     if (max !== null) {
       const { count } = await admin
         .from('listings')
@@ -51,11 +56,13 @@ export async function POST(
     }
   }
 
-  await admin
+  const { error } = await admin
     .from('listings')
     .update({ is_active: !listing.is_active })
     .eq('id', id)
     .eq('shop_id', shop.id)
+
+  if (error) return NextResponse.json({ error: 'Обявата не беше обновена.' }, { status: 409 })
 
   const base = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
   const referer = req.headers.get('referer') || `${base}/dashboard/listings`

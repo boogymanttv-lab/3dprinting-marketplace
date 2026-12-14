@@ -1,7 +1,7 @@
-import type Stripe from 'stripe'
+import Stripe from 'stripe'
 import { connectApi, refreshMappedAccount } from './connect'
-import { BillingError, check } from './policy'
-import type { BillingContext } from '../stripe'
+import { BillingError, check, liveSettings, sandboxSettings, stripeEnv } from './policy'
+import { billing, billingResponse, type BillingContext } from '../stripe'
 
 const accountEvents = new Set([
   'v2.core.account.updated',
@@ -15,16 +15,20 @@ const accountEvents = new Set([
 ])
 
 export function verifyConnectEvent(stripe: Stripe, body: string, signature: string, env: NodeJS.ProcessEnv) {
-  const secret = env.PRINTINGBG_SANDBOX_THIN_WEBHOOK_SECRET
-  check(secret?.startsWith('whsec_') && secret !== env.PRINTINGBG_SANDBOX_WEBHOOK_SECRET &&
-    secret !== env.PRINTINGBG_SANDBOX_CONNECT_WEBHOOK_SECRET, 503)
+  const secret = stripeEnv(env, 'THIN_WEBHOOK_SECRET')
+  check(secret?.startsWith('whsec_') && secret !== stripeEnv(env, 'WEBHOOK_SECRET') &&
+    secret !== stripeEnv(env, 'CONNECT_WEBHOOK_SECRET'), 503)
+  if (env.STRIPE_MODE === 'live') {
+    check(![env.STRIPE_WEBHOOK_SECRET, env.PRINTINGBG_SANDBOX_WEBHOOK_SECRET,
+      env.PRINTINGBG_SANDBOX_CONNECT_WEBHOOK_SECRET, env.PRINTINGBG_SANDBOX_THIN_WEBHOOK_SECRET].includes(secret), 503)
+  }
   let notification
   try {
     notification = stripe.parseEventNotification(body, signature, secret!)
   } catch {
     throw new BillingError(400, 'Невалиден подпис или формат на Stripe събитието.')
   }
-  check(notification?.object === 'v2.core.event' && notification.livemode === false)
+  check(notification?.object === 'v2.core.event' && notification.livemode === (env.STRIPE_MODE === 'live'))
   return notification
 }
 
@@ -32,7 +36,7 @@ export async function handleConnectEvent(context: BillingContext, notice: Stripe
   if (!accountEvents.has(notice.type)) return
   check(/^[A-Za-z0-9_]+$/.test(notice.id), 400)
   const event = await context.stripe.v2.core.events.retrieve(notice.id, {}, connectApi)
-  check(event.id === notice.id && event.livemode === false && event.type === notice.type)
+  check(event.id === notice.id && event.livemode === Boolean(context.live) && event.type === notice.type)
   let accountId: string
   if (event.type === 'v2.core.account_link.returned' && notice.type === event.type) {
     accountId = event.data.account_id
@@ -45,4 +49,15 @@ export async function handleConnectEvent(context: BillingContext, notice: Stripe
   check(/^acct_[A-Za-z0-9]+$/.test(accountId))
   // Deliveries can be repeated or out of order. Always read current account state.
   await refreshMappedAccount(context, accountId)
+}
+
+export function connectWebhook(request: Request, live: boolean) {
+  return billingResponse(async () => {
+    check(process.env.STRIPE_MODE === (live ? 'live' : 'sandbox'), 404)
+    const { key } = (live ? liveSettings : sandboxSettings)(process.env)
+    const notice = verifyConnectEvent(new Stripe(key), await request.text(),
+      request.headers.get('stripe-signature') ?? '', process.env)
+    await handleConnectEvent(await billing(), notice)
+    return { received: true }
+  })
 }

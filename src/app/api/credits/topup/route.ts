@@ -6,6 +6,8 @@ import { TOPUP_PACKAGES } from '@/lib/credits'
 export async function POST(request: Request) {
   return billingResponse(async () => {
     const context = await authenticated()
+    check(!context.live || process.env.PRINTINGBG_ENABLE_LIVE_CREDITS === 'true', 503,
+      'Зареждането през новия Stripe акаунт е изключено.')
     const body = await request.json().catch(() => null)
     const pkg = TOPUP_PACKAGES.find(p => p.id === body?.packageId)
     check(pkg)

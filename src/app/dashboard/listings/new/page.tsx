@@ -5,7 +5,7 @@ import { trackAnalytics } from '@/lib/analytics'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { Upload, X, Plus, ArrowLeft } from 'lucide-react'
+import { X, Plus, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { MATERIAL_LABELS, type MaterialType } from '@/types'
 import { compressImage } from '@/lib/image-compress'
@@ -17,8 +17,6 @@ export default function NewListingPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [categories, setCategories] = useState<Category[]>([])
-  const [parentCats, setParentCats] = useState<Category[]>([])
-  const [subCats, setSubCats] = useState<Category[]>([])
   const [selectedParent, setSelectedParent] = useState('')
   const [images, setImages] = useState<File[]>([])
   const [previews, setPreviews] = useState<string[]>([])
@@ -42,16 +40,11 @@ export default function NewListingPage() {
     const supabase = createClient()
     supabase.from('categories').select('*').order('sort_order').then(({ data }) => {
       setCategories(data ?? [])
-      setParentCats((data ?? []).filter((c: Category) => !c.parent_id))
     })
   }, [])
 
-  useEffect(() => {
-    if (selectedParent) {
-      setSubCats(categories.filter(c => c.parent_id === selectedParent))
-      setForm(f => ({ ...f, category_id: '' }))
-    }
-  }, [selectedParent, categories])
+  const parentCats = categories.filter(c => !c.parent_id)
+  const subCats = categories.filter(c => c.parent_id === selectedParent)
 
   const update = (field: string) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -88,7 +81,7 @@ export default function NewListingPage() {
 
     const { data: shop } = await supabase
       .from('shops')
-      .select('id, plan:plans(max_listings)')
+      .select('*, plan:plans(max_listings)')
       .eq('owner_id', user.id)
       .maybeSingle()
 
@@ -96,7 +89,12 @@ export default function NewListingPage() {
 
     // Check listing limit
     const planData = Array.isArray(shop.plan) ? shop.plan[0] : shop.plan
-    const maxListings = (planData as { max_listings: number | null } | null)?.max_listings
+    let maxListings = (planData as { max_listings: number | null } | null)?.max_listings
+    if (shop.billing_live_plan_id) {
+      const cap = await supabase.rpc('live_listing_cap', { p_shop: shop.id }).single()
+      if (cap.error) { setError('Лимитът е недостъпен.'); setLoading(false); return }
+      maxListings = (cap.data as { max_listings: number | null }).max_listings
+    }
     if (maxListings !== null && maxListings !== undefined) {
       const { count } = await supabase
         .from('listings')
@@ -325,7 +323,10 @@ export default function NewListingPage() {
           <div>
             <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Основна категория</label>
             <select className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none appearance-none" style={inputStyle}
-              value={selectedParent} onChange={e => setSelectedParent(e.target.value)}>
+              value={selectedParent} onChange={e => {
+                setSelectedParent(e.target.value)
+                setForm(f => ({ ...f, category_id: '' }))
+              }}>
               <option value="">— Избери категория —</option>
               {parentCats.map(c => (
                 <option key={c.id} value={c.id}>{c.name}</option>

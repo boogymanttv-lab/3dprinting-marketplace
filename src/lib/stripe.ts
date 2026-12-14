@@ -2,7 +2,7 @@ import Stripe from 'stripe'
 import { NextResponse } from 'next/server'
 import { createAdminClient } from './supabase/admin'
 import { createClient } from './supabase/server'
-import { BillingError, check, sandboxSettings } from './billing/policy'
+import { BillingError, check, liveSettings, sandboxSettings } from './billing/policy'
 
 export async function sandbox() {
   const { key, platform, base, database } = sandboxSettings(process.env)
@@ -14,17 +14,32 @@ export async function sandbox() {
   const stripe = new Stripe(key, { maxNetworkRetries: 2 })
   const account = await stripe.accounts.retrieveCurrent()
   check(account.id === platform, 503, 'Несъответствие на Stripe акаунта.')
-  return { stripe, admin, platform, base }
+  return { stripe, admin, platform, base, live: false }
 }
 
-export type BillingContext = Awaited<ReturnType<typeof sandbox>>
+export async function billing() {
+  if (process.env.STRIPE_MODE !== 'live') return sandbox()
+  const { key, platform, base, ref } = liveSettings(process.env)
+  const admin = createAdminClient()
+  const { data } = await admin.from('billing_live_configuration').select('platform')
+    .eq('platform', platform).eq('project_ref', ref)
+    .eq('legacy_platform', process.env.PRINTINGBG_LEGACY_STRIPE_ACCOUNT!).single()
+  check(data, 503, 'Липсва потвърждение за Live базата и акаунта.')
+  const stripe = new Stripe(key, { maxNetworkRetries: 2 })
+  const [account, balance] = await Promise.all([stripe.accounts.retrieveCurrent(), stripe.balance.retrieve()])
+  check(account.id === platform && balance.livemode === true, 503, 'Несъответствие на Stripe акаунта или режима.')
+  return { stripe, admin, platform, base, live: true }
+}
+
+export type BillingContext = Awaited<ReturnType<typeof billing>>
 
 export async function authenticated() {
-  sandboxSettings(process.env)
+  if (process.env.STRIPE_MODE === 'live') liveSettings(process.env)
+  else sandboxSettings(process.env)
   const db = await createClient()
   const { data: { user } } = await db.auth.getUser()
   check(user, 401, 'Необходим е вход.')
-  return { ...await sandbox(), user }
+  return { ...await billing(), user }
 }
 
 export async function billingResponse(action: () => Promise<object>) {
