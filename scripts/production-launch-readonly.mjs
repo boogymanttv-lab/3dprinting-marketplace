@@ -60,7 +60,8 @@ const countSql = `select
   (select count(*) from public.messages) as messages,
   (select count(*) from public.credit_transactions) as credit_transactions,
   (select count(*) from storage.objects) as storage_objects,
-  (select count(*) from storage.buckets) as storage_buckets`
+  (select count(*) from storage.buckets) as storage_buckets,
+  to_regclass('supabase_migrations.schema_migrations') is not null as database_migration_history`
 
 function postgresClient(db) {
   let Client
@@ -114,12 +115,16 @@ async function databaseWork(env) {
 
     const toc = pgTool('pg_restore', ['--list', archive], childEnv)
     const required = ['auth users','public profiles','public shops','public listings','public orders',
-      'public order_items','public messages','public credit_transactions','storage objects','storage buckets',
-      'supabase_migrations schema_migrations']
+      'public order_items','public messages','public credit_transactions','storage objects','storage buckets']
+    if (counts.database_migration_history) required.push('supabase_migrations schema_migrations')
     const missing = required.filter(table => !new RegExp('TABLE DATA ' + table + ' ').test(toc))
+    const revision = spawnSync('git', ['rev-parse', 'HEAD'], {
+      cwd: new URL('..', import.meta.url), encoding: 'utf8', windowsHide: true,
+    }).stdout?.trim()
     const hash = createHash('sha256')
     for await (const chunk of createReadStream(archive)) hash.update(chunk)
     const report = { project, timeUTC: new Date().toISOString(), nativeVersion, counts, sha256: hash.digest('hex'),
+      gitRevision: /^[a-f0-9]{40,64}$/.test(revision ?? '') ? revision : null,
       archiveEntries: toc.split(/\r?\n/).filter(line => /^\d+;/.test(line)).length,
       entries: { policies: / POLICY /.test(toc), functions: / FUNCTION /.test(toc), triggers: / TRIGGER /.test(toc) },
       missingTables: missing }
