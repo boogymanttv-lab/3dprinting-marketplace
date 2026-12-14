@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { offlineAttempt } from '@/lib/offline-attempt'
 import { createClient } from '@/lib/supabase/client'
 import { formatPrice } from '@/lib/utils'
 import { addToCart } from '@/lib/cart'
@@ -129,32 +130,27 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
     }
 
     try {
+      const order = {
+        listing_id: listing.id, shop_id: listing.shop_id, quantity: qty,
+        payment_method: payment, buyer_phone: phone.trim(),
+        shipping_address: needsCourier
+          ? { courier, delivery_type: deliveryType, address }
+          : { delivery_type: 'in_person' },
+        needs_invoice: needsInvoice,
+      }
+      const retry = await offlineAttempt(user.id, order)
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          listing_id: listing.id,
-          shop_id: listing.shop_id,
-          listing_title: listing.title,
-          listing_price: listing.price,
-          listing_image: listing.images?.[0] ?? null,
-          quantity: qty,
-          total_amount: total,
-          payment_method: payment,
-          buyer_phone: phone.trim(),
-          shipping_address: needsCourier
-            ? { courier, delivery_type: deliveryType, address }
-            : { delivery_type: 'in_person' },
-          needs_invoice: needsInvoice,
-          status: 'new',
-        }),
+        body: JSON.stringify({ ...order, attempt: retry.attempt }),
       })
       const data = await res.json()
-      if (!res.ok) {
-        setError(data.error || 'Грешка при поръчката. Опитай отново.')
+      if (!res.ok || !data?.order?.id) {
+        setError(data?.error || 'Грешка при поръчката. Опитай отново.')
         setLoading(false)
         return
       }
+      retry.clear()
     } catch {
       setError('Грешка при поръчката. Опитай отново.')
       setLoading(false)
@@ -190,11 +186,6 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
     setTimeout(() => setAddedToCart(false), 2000)
   }
 
-  const inputStyle = {
-    background: 'var(--bg2)',
-    border: '1px solid var(--border)',
-    color: 'var(--text)',
-  }
 
   // Highlighted style for required fields that are easy to miss (address, phone)
   const requiredInputStyle = {

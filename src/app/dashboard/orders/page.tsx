@@ -1,3 +1,4 @@
+import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -34,7 +35,7 @@ export default async function OrdersPage({ searchParams }: Props) {
 
   if (!shop) redirect('/open-shop')
 
-  let query = supabase
+  let query = createAdminClient()
     .from('orders')
     .select('*, buyer:profiles(full_name, email), items:order_items(*)')
     .eq('shop_id', shop.id)

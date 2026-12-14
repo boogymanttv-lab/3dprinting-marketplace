@@ -2,14 +2,15 @@
 
 import { analyticsMoney, listingAnalyticsItem, trackAnalytics } from '@/lib/analytics'
 
-import { useEffect, useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ArrowLeft, Minus, Plus, Trash2, ShoppingCart } from 'lucide-react'
+import { offlineAttempt } from '@/lib/offline-attempt'
 import { createClient } from '@/lib/supabase/client'
 import { formatPrice } from '@/lib/utils'
-import { getCart, updateCartQty, removeFromCart, clearCart, type CartItem } from '@/lib/cart'
+import { cartStorageSnapshot, subscribeToCart, parseCart, updateCartQty, removeFromCart, type CartItem } from '@/lib/cart'
 
 type Courier = 'econt' | 'speedy' | 'pigeon'
 type DeliveryType = 'office' | 'address' | 'in_person'
@@ -28,8 +29,9 @@ const DELIVERY_OPTIONS: { key: DeliveryType; label: string }[] = [
 
 export default function CartPage() {
   const router = useRouter()
-  const [items, setItems] = useState<CartItem[]>([])
-  const [loaded, setLoaded] = useState(false)
+  const snapshot = useSyncExternalStore(subscribeToCart, cartStorageSnapshot, () => null)
+  const items = parseCart(snapshot)
+  const loaded = snapshot !== null
   const [deliveryType, setDeliveryType] = useState<DeliveryType>('office')
   const [courier, setCourier] = useState<Courier>('econt')
   const [address, setAddress] = useState('')
@@ -37,23 +39,12 @@ export default function CartPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    setItems(getCart())
-    setLoaded(true)
-  }, [])
-
-  function refresh() {
-    setItems(getCart())
-  }
-
   function changeQty(listingId: string, qty: number) {
     updateCartQty(listingId, qty)
-    refresh()
   }
 
   function remove(listingId: string) {
     removeFromCart(listingId)
-    refresh()
   }
 
   const grandTotal = items.reduce((sum, i) => sum + i.price * i.qty, 0)
@@ -87,35 +78,6 @@ export default function CartPage() {
 
     setLoading(true)
 
-    // Re-validate stock/наличност преди да поръчаме — цените/наличността в localStorage може да са остарели
-    const ids = items.map(i => i.listingId)
-    const { data: freshListings } = await supabase
-      .from('listings')
-      .select('id, quantity, is_active')
-      .in('id', ids)
-
-    const problems: string[] = []
-    const okItems = items.filter(item => {
-      const fresh = freshListings?.find(l => l.id === item.listingId)
-      if (!fresh || !fresh.is_active) {
-        problems.push(`„${item.title}" вече не е налична и беше премахната от количката.`)
-        removeFromCart(item.listingId)
-        return false
-      }
-      if (fresh.quantity < item.qty) {
-        problems.push(`„${item.title}" — наличността вече е само ${fresh.quantity} бр.`)
-        return false
-      }
-      return true
-    })
-
-    if (problems.length > 0) {
-      setError(problems.join(' '))
-      refresh()
-      setLoading(false)
-      return
-    }
-
     const shipping_address = needsCourier
       ? { courier, delivery_type: deliveryType, address }
       : { delivery_type: 'in_person' }
@@ -123,61 +85,54 @@ export default function CartPage() {
 
     // Групираме по магазин — 1 поръчка с няколко артикула на магазин,
     // вместо по 1 поръчка на артикул.
-    const groups = okItems.reduce<Record<string, typeof okItems>>((acc, item) => {
+    const groups = items.reduce<Record<string, CartItem[]>>((acc, item) => {
       (acc[item.shopId] ??= []).push(item)
       return acc
     }, {})
 
-    let failedShops = 0
+    const failures: string[] = []
     let checkoutRecorded = false
     for (const [shopId, groupItems] of Object.entries(groups)) {
+      const order = {
+        shop_id: shopId,
+        items: groupItems.map(i => ({ listing_id: i.listingId, quantity: i.qty })),
+        payment_method, buyer_phone: phone.trim(), shipping_address, needs_invoice: false,
+      }
+      const shopName = groupItems[0].shopName
       try {
+        const retry = await offlineAttempt(user.id, order)
         const res = await fetch('/api/orders', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            shop_id: shopId,
-            items: groupItems.map(i => ({
-              listing_id: i.listingId,
-              title: i.title,
-              price: i.price,
-              image: i.image,
-              quantity: i.qty,
-            })),
-            payment_method,
-            buyer_phone: phone.trim(),
-            shipping_address,
-            needs_invoice: false,
-          }),
+          body: JSON.stringify({ ...order, attempt: retry.attempt }),
         })
-        if (!res.ok) failedShops++
-        else if (!checkoutRecorded) {
-          const currency = okItems[0].currency
-          const sameCurrency = okItems.every(item => item.currency === currency)
+        const result = await res.json().catch(() => null)
+        if (!res.ok || !result?.order?.id) {
+          failures.push(`${shopName}: ${result?.error || 'Поръчката още не е потвърдена.'}`)
+          continue
+        }
+        for (const item of groupItems) removeFromCart(item.listingId)
+        if (!checkoutRecorded) {
+          const currency = items[0].currency
+          const sameCurrency = items.every(item => item.currency === currency)
           trackAnalytics('begin_checkout', {
             checkout_type: 'marketplace',
-            items: okItems.flatMap(item => listingAnalyticsItem(item.listingId, sameCurrency ? item.price : undefined, item.qty)),
-            ...(sameCurrency ? analyticsMoney(currency, okItems.reduce((sum, item) => sum + item.price * item.qty, 0)) : {}),
+            items: items.flatMap(item => listingAnalyticsItem(item.listingId, sameCurrency ? item.price : undefined, item.qty)),
+            ...(sameCurrency ? analyticsMoney(currency, items.reduce((sum, item) => sum + item.price * item.qty, 0)) : {}),
           })
           checkoutRecorded = true
         }
+        retry.clear()
       } catch {
-        failedShops++
+        failures.push(`${shopName}: Не получихме потвърждение. Опитай отново със същите артикули.`)
       }
     }
 
     setLoading(false)
 
-    const totalShops = Object.keys(groups).length
-    if (failedShops === 0) {
-      clearCart()
-      router.push('/dashboard/my-orders?success=1')
-    } else if (failedShops < totalShops) {
-      setError(`Поръчката към ${failedShops} магазин(а) не се запази. Опитай отново с останалите артикули.`)
-      refresh()
-    } else {
-      setError('Възникна грешка при поръчката. Опитай отново.')
-    }
+    if (!failures.length) router.push('/dashboard/my-orders?success=1')
+    else setError(failures.join(' '))
+
   }
 
   const inputStyle = {

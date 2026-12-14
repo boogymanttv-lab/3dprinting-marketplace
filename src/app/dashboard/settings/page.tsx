@@ -58,7 +58,7 @@ function TextArea({ label, value, onChange, placeholder = '' }: {
 
 export default function SettingsPage() {
   const router = useRouter()
-  const supabase = createClient()
+  const [supabase] = useState(createClient)
   const [tab, setTab] = useState<Tab>('profile')
   const [loading, setLoading] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -98,11 +98,8 @@ export default function SettingsPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.push('/login'); return }
 
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .maybeSingle()
+      const { data: profileData } = await supabase.rpc('read_own_profile_settings')
+        .maybeSingle<{ full_name: string | null; phone: string | null; city: string | null }>()
 
       if (profileData) {
         setProfile({
@@ -154,7 +151,7 @@ export default function SettingsPage() {
       }
     }
     load()
-  }, [])
+  }, [router, supabase])
 
   async function saveProfile() {
     setLoading(true); setError(''); setSaved(false)

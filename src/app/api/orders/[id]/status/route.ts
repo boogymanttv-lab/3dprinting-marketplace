@@ -28,7 +28,7 @@ export async function POST(
   // Get order with buyer info
   const { data: order } = await supabase
     .from('orders')
-    .select('*, shop:shops(owner_id, name), buyer:profiles(full_name, email)')
+    .select('*, shop:shops(owner_id, name)')
     .eq('id', id)
     .maybeSingle()
 
@@ -46,15 +46,17 @@ export async function POST(
 
   // Use admin client to bypass RLS — ownership already verified above
   const admin = createAdminClient()
-  const { error: updateError } = await admin
+  const { data: updated, error: updateError } = await admin
     .from('orders')
     .update(updateData)
-    .eq('id', id)
+    .eq('id', id).eq('status', order.status).select('id').maybeSingle()
 
   if (updateError) {
     console.error('[orders/status] DB update failed:', updateError)
     return NextResponse.json({ error: 'DB update failed', detail: updateError.message }, { status: 500 })
   }
+
+  if (!updated) return NextResponse.json({ error: 'Статусът вече е променен. Обнови страницата.' }, { status: 409 })
 
   // Update shop total_sales when order is completed
   if (newStatus === 'completed' && order.total_amount) {
@@ -70,10 +72,13 @@ export async function POST(
   }
 
   // Send email to buyer
-  if (order.buyer?.email) {
+  const { data: buyer } = order.buyer_id
+    ? await admin.from('profiles').select('full_name,email').eq('id', order.buyer_id).maybeSingle()
+    : { data: null }
+  if (buyer?.email) {
     try {
-      await sendStatusUpdate(order.buyer.email, {
-        buyerName: order.buyer.full_name ?? 'Клиент',
+      await sendStatusUpdate(buyer.email, {
+        buyerName: buyer.full_name ?? 'Клиент',
         listingTitle: order.listing_title,
         status: newStatus,
         statusLabel: ORDER_STATUS_LABELS[newStatus as OrderStatus] ?? newStatus,

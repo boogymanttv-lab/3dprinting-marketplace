@@ -18,6 +18,26 @@ export interface CartItem {
 const STORAGE_KEY = 'cart-items'
 export const CART_EVENT = 'cart-updated'
 
+export function cartStorageSnapshot() {
+  try { return localStorage.getItem(STORAGE_KEY) ?? '[]' } catch { return '[]' }
+}
+
+export function subscribeToCart(change: () => void) {
+  window.addEventListener(CART_EVENT, change)
+  window.addEventListener('storage', change)
+  return () => {
+    window.removeEventListener(CART_EVENT, change)
+    window.removeEventListener('storage', change)
+  }
+}
+
+export function parseCart(raw: string | null): CartItem[] {
+  try {
+    const value = JSON.parse(raw ?? '[]')
+    return Array.isArray(value) ? value : []
+  } catch { return [] }
+}
+
 function read(): CartItem[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)

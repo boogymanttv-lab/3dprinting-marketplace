@@ -23,9 +23,10 @@ export async function getCurrentUserAndRole(): Promise<{ user: User | null; role
   const admin = createAdminClient()
   const { data: profile } = await admin
     .from('profiles')
-    .select('role')
+    .select('role,is_deactivated')
     .eq('id', user.id)
     .maybeSingle()
 
+  if (profile?.is_deactivated) return { user, role: 'user' }
   return { user, role: (profile?.role as UserRole) ?? 'user' }
 }
