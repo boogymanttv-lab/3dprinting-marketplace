@@ -44,3 +44,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local Stripe Sandbox stack, tools and synthetic credentials
+/.stripe-sandbox/
+
+# Supabase CLI version cache
+/supabase/.temp/
