@@ -78,8 +78,6 @@ export default function CartPage() {
 
     setLoading(true)
 
-    const okItems = items
-
     const shipping_address = needsCourier
       ? { courier, delivery_type: deliveryType, address }
       : { delivery_type: 'in_person' }
@@ -87,7 +85,7 @@ export default function CartPage() {
 
     // Групираме по магазин — 1 поръчка с няколко артикула на магазин,
     // вместо по 1 поръчка на артикул.
-    const groups = okItems.reduce<Record<string, typeof okItems>>((acc, item) => {
+    const groups = items.reduce<Record<string, CartItem[]>>((acc, item) => {
       (acc[item.shopId] ??= []).push(item)
       return acc
     }, {})
@@ -115,12 +113,12 @@ export default function CartPage() {
         }
         for (const item of groupItems) removeFromCart(item.listingId)
         if (!checkoutRecorded) {
-          const currency = groupItems[0].currency
-          const sameCurrency = groupItems.every(item => item.currency === currency)
+          const currency = items[0].currency
+          const sameCurrency = items.every(item => item.currency === currency)
           trackAnalytics('begin_checkout', {
             checkout_type: 'marketplace',
-            items: groupItems.flatMap(item => listingAnalyticsItem(item.listingId, sameCurrency ? item.price : undefined, item.qty)),
-            ...(sameCurrency ? analyticsMoney(currency, groupItems.reduce((sum, item) => sum + item.price * item.qty, 0)) : {}),
+            items: items.flatMap(item => listingAnalyticsItem(item.listingId, sameCurrency ? item.price : undefined, item.qty)),
+            ...(sameCurrency ? analyticsMoney(currency, items.reduce((sum, item) => sum + item.price * item.qty, 0)) : {}),
           })
           checkoutRecorded = true
         }

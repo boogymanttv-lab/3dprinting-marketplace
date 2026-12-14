@@ -147,8 +147,8 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
         body: JSON.stringify({ ...order, attempt: retry.attempt }),
       })
       const data = await res.json()
-      if (!res.ok) {
-        setError(data.error || 'Грешка при поръчката. Опитай отново.')
+      if (!res.ok || !data?.order?.id) {
+        setError(data?.error || 'Грешка при поръчката. Опитай отново.')
         setLoading(false)
         return
       }
@@ -188,11 +188,6 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
     setTimeout(() => setAddedToCart(false), 2000)
   }
 
-  const inputStyle = {
-    background: 'var(--bg2)',
-    border: '1px solid var(--border)',
-    color: 'var(--text)',
-  }
 
   // Highlighted style for required fields that are easy to miss (address, phone)
   const requiredInputStyle = {

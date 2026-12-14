@@ -112,4 +112,31 @@ test('Production additions on a populated synthetic PostgreSQL baseline', {
     assert.equal((await one('select count(*)::int as n from live_listing_cap($1)',[shop])).n,0)
   } finally { await db.exec('reset role') }
 
+  await t.test('deployed security offline writer and future billing triggers have one stock debit', async () => {
+    await db.exec(readFileSync(file('production/004c-13-authoritative-offline-order.sql'), 'utf8'))
+    await db.exec('grant usage on schema public to service_role; grant select on public.shops,public.request_offers,public.requests to service_role; grant select,update on public.listings to service_role; grant select,insert on public.orders,public.order_items to service_role;')
+    const { id: combinedListing } = await one(
+      "insert into listings(shop_id,title,price,quantity,currency) values($1,'Combined test',25,2,'EUR') returning id",
+      [shop])
+    const combinedDraft = { listing_id: combinedListing, title: 'Combined test', unit: 2500, quantity: 1 }
+    await one(insert, [buyer, shop, combinedDraft, 'cs_live_combined_hold'])
+    const combinedOrder = { ...order, listing_id: combinedListing }
+    const combinedItem = { listing_id: combinedListing, listing_title: 'Combined test', listing_price: 25 }
+    const place = (quantity, attempt) => one('select order_id,created from place_verified_offline_order($1,$2,$3,$4)',
+      [combinedOrder, JSON.stringify([{ ...combinedItem, quantity }]), attempt, 'c'.repeat(64)])
+    const attempt = '22222222-2222-4222-8222-222222222222'
+    await db.exec('set role service_role')
+    try {
+      await assert.rejects(place(2, attempt), /Quantity includes active Checkout reservations/)
+      assert.equal((await one('select quantity from listings where id=$1', [combinedListing])).quantity, 2)
+      const created = await place(1, attempt)
+      const replay = await place(1, attempt)
+      assert.equal(created.created, true)
+      assert.deepEqual(replay, { order_id: created.order_id, created: false })
+      assert.equal((await one('select quantity from listings where id=$1', [combinedListing])).quantity, 1)
+      assert.equal((await one('select billing_stock_managed as managed from orders where id=$1', [created.order_id])).managed, false)
+      assert.equal((await one('select count(*)::int as n from order_items where order_id=$1', [created.order_id])).n, 1)
+    } finally { await db.exec('reset role') }
+    assert.equal(Number((await one('select billing_stock_held($1) as held', [combinedListing])).held), 1)
+  })
 })
