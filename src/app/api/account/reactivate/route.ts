@@ -9,27 +9,10 @@ export async function POST() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const admin = createAdminClient()
-
-  const { data: profile } = await admin
-    .from('profiles')
-    .select('is_deactivated')
-    .eq('id', user.id)
-    .maybeSingle()
-
-  if (!profile?.is_deactivated) {
-    return NextResponse.json({ reactivated: false })
-  }
-
-  await admin.from('profiles').update({
-    is_deactivated: false,
-    deactivated_at: null,
-  }).eq('id', user.id)
-
-  const { data: shop } = await admin.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
-  if (shop) {
-    await admin.from('shops').update({ is_active: true }).eq('id', shop.id)
-  }
-
-  return NextResponse.json({ reactivated: true })
+  const { data: reactivated, error } = await createAdminClient().rpc('change_account_lifecycle', {
+    p_actor: user.id, p_target: user.id, p_action: 'reactivate',
+  })
+  if (error?.code === '42501') return NextResponse.json({ reactivated: false }, { status: 403 })
+  if (error) return NextResponse.json({ reactivated: false }, { status: 503 })
+  return NextResponse.json({ reactivated })
 }

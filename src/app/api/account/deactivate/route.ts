@@ -7,18 +7,10 @@ export async function POST() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const admin = createAdminClient()
-
-  await admin.from('profiles').update({
-    is_deactivated: true,
-    deactivated_at: new Date().toISOString(),
-  }).eq('id', user.id)
-
-  // Hide shop + all its listings from the public site while deactivated
-  const { data: shop } = await admin.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
-  if (shop) {
-    await admin.from('shops').update({ is_active: false }).eq('id', shop.id)
-  }
-
+  const { error } = await createAdminClient().rpc('change_account_lifecycle', {
+    p_actor: user.id, p_target: user.id, p_action: 'deactivate',
+  })
+  if (error?.code === '42501') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (error) return NextResponse.json({ error: 'Временно не можем да деактивираме акаунта.' }, { status: 503 })
   return NextResponse.json({ success: true })
 }

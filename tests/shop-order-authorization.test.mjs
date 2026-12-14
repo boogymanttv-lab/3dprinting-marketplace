@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { PGlite } from '@electric-sql/pglite'
+import ts from 'typescript'
 
 const migration = name => readFileSync(new URL('../supabase/production/' + name, import.meta.url), 'utf8')
 const denied = error => error.code === '42501'
@@ -34,6 +36,9 @@ test('shop entitlement guard preserves free signup, editing and server-managed p
   await assert.rejects(db.exec("update public.shops set plan_id='pro' where id=1"),denied)
   await assert.rejects(db.exec("update public.shops set stripe_customer_id='fixture' where id=1"),denied)
   await assert.rejects(db.exec("update public.shops set total_sales=1 where id=1"),denied)
+  await assert.rejects(db.exec(`insert into public.shops(id,owner_id,name) values(1,1,'Free fixture')
+    on conflict (id) do update set plan_id='pro'`),denied)
+  await assert.rejects(db.exec("update public.shops set owner_id=2 where id=1"),denied)
   await db.exec("reset role; set role service_role; update public.shops set plan_id='pro', total_sales=1 where id=1; reset role")
   const { rows:[shop] } = await db.query('select name,plan_id,total_sales from public.shops')
   assert.deepEqual(shop,{ name:'Edited',plan_id:'pro',total_sales:1 })
@@ -63,7 +68,44 @@ test('order state guard preserves new offline orders and trusted server status c
   await assert.rejects(db.exec("insert into public.orders(id,buyer_id,payment_method,total_amount) values (3,1,'card',25)"),denied)
   await assert.rejects(db.exec("update public.orders set status='completed' where id=1"),denied)
   await assert.rejects(db.exec("update public.orders set total_amount=1 where id=1"),denied)
+  await assert.rejects(db.exec(`insert into public.orders(id,buyer_id,payment_method,total_amount) values (1,1,'cod',25)
+    on conflict (id) do update set status='completed'`),denied)
+  await assert.rejects(db.exec("update public.orders set buyer_id=2 where id=1"),denied)
   await db.exec("reset role; set role service_role; update public.orders set status='accepted' where id=1; reset role")
   const { rows:[order] } = await db.query('select status from public.orders where id=1')
   assert.equal(order.status,'accepted')
+})
+
+test('seller status route checks ownership and status transitions before using service_role', async () => {
+  const source = readFileSync(new URL('../src/app/api/orders/[id]/status/route.ts',import.meta.url), 'utf8')
+  const script = ts.transpileModule(source,{ compilerOptions:{ module:ts.ModuleKind.CommonJS } }).outputText
+  let user='seller'
+  const changes=[]
+  const table = {
+    select() { return this }, eq() { return this },
+    async maybeSingle() { return { data:{ id:'order', status:'new', shop:{ owner_id:'seller' } } } },
+  }
+  const writer = {
+    update(value) { changes.push(value); return this }, eq() { return this }, select() { return this },
+    async maybeSingle() { return { data:{ id:'order' } } },
+  }
+  const modules = {
+    '@/lib/supabase/server':{ createClient:()=>({ auth:{ getUser:()=>({data:{user:{id:user}}}) }, from:()=>table }) },
+    '@/lib/supabase/admin':{ createAdminClient:()=>({ from:()=>writer }) },
+    '@/lib/email':{}, '@/types':{},
+    'next/server':{ NextResponse:{ json:(_,response)=>response,redirect:(_,response)=>response } },
+  }
+  const exports={}
+  runInNewContext(script,{ exports, require:name=>modules[name], process:{ env:{ STRIPE_MODE:'sandbox' } } })
+  const post=status=>exports.POST({
+    formData:async ()=>({get:key=>key==='status'?status:null}),
+    headers:new Headers(),
+  },{ params:{id:'order'} })
+  assert.equal((await post('completed')).status,400)
+  user='other'
+  assert.equal((await post('accepted')).status,403)
+  assert.equal(changes.length,0)
+  user='seller'
+  assert.equal((await post('accepted')).status,303)
+  assert.equal(changes[0].status,'accepted')
 })

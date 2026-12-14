@@ -28,7 +28,7 @@ export async function POST(
   // Get order with buyer info
   const { data: order } = await supabase
     .from('orders')
-    .select('*, shop:shops(owner_id, name), buyer:profiles(full_name, email)')
+    .select('*, shop:shops(owner_id, name)')
     .eq('id', id)
     .maybeSingle()
 
@@ -72,10 +72,13 @@ export async function POST(
   }
 
   // Send email to buyer
-  if (order.buyer?.email) {
+  const { data: buyer } = order.buyer_id
+    ? await admin.from('profiles').select('full_name,email').eq('id', order.buyer_id).maybeSingle()
+    : { data: null }
+  if (buyer?.email) {
     try {
-      await sendStatusUpdate(order.buyer.email, {
-        buyerName: order.buyer.full_name ?? 'Клиент',
+      await sendStatusUpdate(buyer.email, {
+        buyerName: buyer.full_name ?? 'Клиент',
         listingTitle: order.listing_title,
         status: newStatus,
         statusLabel: ORDER_STATUS_LABELS[newStatus as OrderStatus] ?? newStatus,

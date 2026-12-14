@@ -36,7 +36,8 @@ export async function POST(request: Request) {
 
   const invalid = () => NextResponse.json({ error: 'Невалидна поръчка.' }, { status: 400 })
   if (!requested.length || requested.length > 100 ||
-      requested.some(i => typeof i?.listing_id !== 'string' || !Number.isSafeInteger(i.quantity) || i.quantity < 1)) return invalid()
+      requested.some(i => typeof i?.listing_id !== 'string' || !Number.isSafeInteger(i.quantity) ||
+        i.quantity < 1 || i.quantity > 999999)) return invalid()
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
   if (typeof body.attempt !== 'string' || !uuid.test(body.attempt)) return invalid()
   const ids = requested.map(i => i.listing_id.toLowerCase())
@@ -57,12 +58,16 @@ export async function POST(request: Request) {
     hashItems, body.shop_id ?? null, body.payment_method, phone, shipping, !!body.needs_invoice,
   ])).digest('hex')
   const writer = createAdminClient()
-  const prior = await writer.from('orders').select('id,offline_request_hash')
-    .eq('buyer_id', user.id).eq('offline_attempt', body.attempt).maybeSingle()
+  const sandbox = process.env.STRIPE_MODE === 'sandbox'
+  const prior = sandbox
+    ? await writer.from('orders').select('order_id:id,request_hash:offline_request_hash')
+      .eq('buyer_id', user.id).eq('offline_attempt', body.attempt).maybeSingle()
+    : await writer.from('offline_order_receipts').select('order_id,request_hash')
+      .eq('buyer_id', user.id).eq('attempt', body.attempt).maybeSingle()
   if (prior.error) return NextResponse.json({ error: 'Не успяхме да проверим поръчката. Опитай отново.' }, { status: 503 })
   if (prior.data) {
-    if (prior.data.offline_request_hash !== requestHash) return invalid()
-    return NextResponse.json({ order: { id: prior.data.id } })
+    if (prior.data.request_hash !== requestHash) return invalid()
+    return NextResponse.json({ order: { id: prior.data.order_id } })
   }
   const stockError = () => NextResponse.json({ error: 'Наличността или цената се промени. Провери артикулите в този магазин.' }, { status: 409 })
   const { data: listings, error: lookupError } = await supabase.from('listings')
@@ -89,10 +94,11 @@ export async function POST(request: Request) {
 
   const totalQuantity = items.reduce((s, i) => s + i.quantity, 0)
   const totalAmount = items.reduce((s, i) => s + Math.round(i.price * 100) * i.quantity, 0) / 100
+  if (!Number.isFinite(totalAmount) || totalAmount <= 0 || totalAmount > 99999999.99) return invalid()
   const first = items[0]
   const summaryTitle = items.length > 1 ? `${first.title} + още ${items.length - 1}` : first.title
 
-  const { data: order, error } = await writer.rpc('create_offline_order_once', {
+  const args = {
     p_attempt: body.attempt,
     p_hash: requestHash,
     p_order: {
@@ -113,7 +119,10 @@ export async function POST(request: Request) {
       listing_id: i.listing_id, listing_title: i.title, listing_price: i.price,
       listing_image: i.image, quantity: i.quantity,
     })),
-  }).single()
+  }
+  const { data: order, error } = sandbox
+    ? await writer.rpc('create_offline_order_once', args).single<{ id: string }>()
+    : await writer.rpc('place_verified_offline_order', args).single<{ order_id: string; created: boolean }>()
 
   if (error?.code === 'P0001') return stockError()
   if (error?.code === '22023') return invalid()
@@ -121,13 +130,13 @@ export async function POST(request: Request) {
     error: 'Не получихме потвърждение за поръчката. Повтори опита със същите артикули.',
   }, { status: 503 })
 
-  if (process.env.STRIPE_MODE === 'sandbox') {
-    return NextResponse.json({ order: { id: (order as { id: string }).id } })
-  }
+  if ('id' in order) return NextResponse.json({ order: { id: order.id } })
+  const orderId = order.order_id
+  if (!order.created) return NextResponse.json({ order: { id: orderId } })
   // Fetch buyer + seller emails for notifications
   const [{ data: buyer }, { data: shop }] = await Promise.all([
-    supabase.from('profiles').select('full_name, email').eq('id', user.id).single(),
-    supabase.from('shops')
+    writer.from('profiles').select('full_name, email').eq('id', user.id).single(),
+    writer.from('shops')
       .select('name, owner:profiles(email, full_name)')
       .eq('id', shopId)
       .single(),
@@ -142,12 +151,12 @@ export async function POST(request: Request) {
         listingTitle: summaryTitle,
         items: items.map(i => ({ title: i.title, quantity: i.quantity, price: i.price })),
         total: totalAmount,
-        orderId: (order as { id: string }).id,
+        orderId,
       })
     } catch {
       // Email failure shouldn't break the order
     }
   }
 
-  return NextResponse.json({ order: { id: (order as { id: string }).id } })
+  return NextResponse.json({ order: { id: orderId } })
 }
