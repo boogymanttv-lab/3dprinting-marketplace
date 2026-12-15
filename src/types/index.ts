@@ -192,10 +192,10 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
 }
 
 export const REQUEST_STATUS_COLORS: Record<RequestStatus, { bg: string; text: string }> = {
-  open:      { bg: 'rgba(99,102,241,0.15)', text: '#cfcfcf' },
-  assigned:  { bg: 'rgba(34,197,94,0.15)',  text: '#22c55e' },
-  expired:   { bg: 'rgba(148,163,184,0.15)', text: '#94a3b8' },
-  cancelled: { bg: 'rgba(239,68,68,0.15)',  text: '#f87171' },
+  open:      { bg: 'rgba(122,90,30,0.10)', text: '#7A5A1E' },
+  assigned:  { bg: 'rgba(31,122,77,0.10)',  text: '#1F7A4D' },
+  expired:   { bg: 'rgba(10,10,10,0.05)', text: '#5F5E59' },
+  cancelled: { bg: 'rgba(180,35,24,0.08)',  text: '#B42318' },
 }
 
 // ── Address ───────────────────────────────────────
@@ -311,12 +311,12 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 }
 
 export const ORDER_STATUS_COLORS: Record<OrderStatus, { bg: string; text: string }> = {
-  new:        { bg: 'rgba(99,102,241,0.15)',  text: '#cfcfcf' },
-  accepted:   { bg: 'rgba(240,138,36,0.15)',  text: '#f08a24' },
-  processing: { bg: 'rgba(234,179,8,0.15)',   text: '#eab308' },
-  shipped:    { bg: 'rgba(59,130,246,0.15)',   text: '#cfcfcf' },
-  completed:  { bg: 'rgba(34,197,94,0.15)',    text: '#22c55e' },
-  cancelled:  { bg: 'rgba(239,68,68,0.15)',    text: '#f87171' },
+  new:        { bg: 'rgba(10,10,10,0.05)',  text: '#0A0A0A' },
+  accepted:   { bg: 'rgba(122,90,30,0.10)',  text: '#7A5A1E' },
+  processing: { bg: 'rgba(138,90,0,0.10)',   text: '#8A5A00' },
+  shipped:    { bg: 'rgba(30,79,184,0.08)',   text: '#1E4FB8' },
+  completed:  { bg: 'rgba(31,122,77,0.10)',    text: '#1F7A4D' },
+  cancelled:  { bg: 'rgba(180,35,24,0.08)',    text: '#B42318' },
 }
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {

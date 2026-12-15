@@ -127,9 +127,9 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
       <nav className="flex items-center gap-2 text-xs mb-4" style={{ color: 'var(--muted)' }}>
-        <Link href="/" className="hover:text-white transition-colors">Начало</Link>
+        <Link href="/" className="hover:text-ink transition-colors">Начало</Link>
         <span>›</span>
-        <Link href="/stores" className="hover:text-white transition-colors">Магазини</Link>
+        <Link href="/stores" className="hover:text-ink transition-colors">Магазини</Link>
         <span>›</span>
         <span className="truncate max-w-[200px]">{shop.name}</span>
       </nav>
@@ -141,7 +141,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
         {/* Banner */}
         <div
           className="relative h-32 md:h-48 flex items-center justify-center text-6xl overflow-hidden"
-          style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.3), rgba(139,92,246,0.3))' }}
+          style={{ background: 'var(--bg3)' }}
         >
           {shop.banner_url
             ? <Image src={shop.banner_url} alt={`${shop.name} банер`} fill sizes="(min-width: 1152px) 1120px, 100vw" className="object-cover" />
@@ -155,7 +155,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
             <div
               className="-mt-12 w-20 h-20 rounded-2xl flex items-center justify-center text-3xl border-4 flex-shrink-0 overflow-hidden relative"
               style={{
-                background: shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+                background: shop.logo_url ? 'var(--bg3)' : 'var(--bg3)',
                 borderColor: 'var(--card)'
               }}
             >
@@ -171,7 +171,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
                 {shop.plan?.id !== 'free' && (
                   <span
                     className="text-xs font-bold px-2.5 py-1 rounded-full"
-                    style={{ background: 'rgba(240,138,36,0.15)', color: 'var(--accent)' }}
+                    style={{ background: 'rgba(122,90,30,0.15)', color: 'var(--accent)' }}
                   >
                     {shop.plan?.name}
                   </span>
@@ -182,7 +182,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
               <div className="flex flex-wrap items-center gap-4 text-sm mb-3" style={{ color: 'var(--muted)' }}>
                 {shop.rating > 0 && (
                   <span className="flex items-center gap-1">
-                    <Star size={14} className="fill-amber-400 text-amber-400" />
+                    <Star size={14} className="fill-gold text-gold" />
                     {shop.rating.toFixed(1)} ({shop.review_count} ревюта)
                   </span>
                 )}
@@ -231,7 +231,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
           {shop.eik && (
             <div
               className="mt-4 inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg"
-              style={{ background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.2)', color: '#22c55e' }}
+              style={{ background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.2)', color: 'var(--success)' }}
             >
               Издава фактури · {shop.company_name ?? shop.name}
             </div>
@@ -271,7 +271,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
           <h2 className="font-bold text-lg mb-4">
             Ревюта
             {shop.rating > 0 && (
-              <span className="text-amber-400 ml-2">★ {shop.rating.toFixed(1)}</span>
+              <span className="text-gold ml-2">★ {shop.rating.toFixed(1)}</span>
             )}
           </h2>
 
@@ -287,7 +287,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
                     <span className="text-sm font-semibold">
                       {review.reviewer?.full_name ?? 'Анонимен'}
                     </span>
-                    <span className="text-amber-400 text-sm">
+                    <span className="text-gold text-sm">
                       {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
                     </span>
                   </div>

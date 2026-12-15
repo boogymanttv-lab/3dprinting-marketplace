@@ -17,7 +17,7 @@ export function DeleteButton({ listingId }: { listingId: string }) {
       <button
         type="submit"
         className="w-9 h-9 rounded-lg flex items-center justify-center transition-colors"
-        style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: 'none', cursor: 'pointer' }}
+        style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: 'none', cursor: 'pointer' }}
         title="Изтрий"
       >
         <Trash2 size={15} />

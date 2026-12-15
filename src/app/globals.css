@@ -1,45 +1,178 @@
 @import "tailwindcss";
 
+/*
+ * 3DPrintingBG design system: "Premium Minimal" (Mission 005A).
+ *
+ * One source of truth for colour, type, radius, shadow and motion.
+ * - @theme exposes the tokens to Tailwind (bg-ink, text-gold, border-line, shadow-card, ...).
+ * - :root keeps the legacy variable names (--bg, --card, --accent, --muted, ...) that
+ *   older pages use in inline styles, mapped onto the new palette, so the whole site
+ *   moves to the light theme without rewriting every page at once.
+ */
+
+@theme {
+  /* Brand palette */
+  --color-white: #FFFFFF;
+  --color-ink: #0A0A0A;
+  --color-gold: #7A5A1E;
+  --color-sand: #F3EEE3;
+  --color-line: #E6E6E3;
+
+  /* Derived neutrals and states (all text colours pass WCAG AA on white and sand) */
+  --color-ink-soft: #2B2B29;      /* secondary headings */
+  --color-muted: #5F5E59;         /* body copy on white: 6.4:1, on sand: 5.5:1 */
+  --color-subtle: #FAF9F6;        /* quiet surface between white and sand */
+  --color-line-strong: #CFCEC9;   /* input borders, dividers that must be seen */
+  --color-gold-hover: #634915;
+  --color-gold-soft: #F4ECDD;     /* gold tint for badges and selected states */
+  --color-success: #1F7A4D;
+  --color-success-soft: #E8F3EC;
+  --color-warning: #8A5A00;
+  --color-warning-soft: #FBF1DC;
+  --color-danger: #B42318;
+  --color-danger-soft: #FDECEA;
+
+  /* Typography (families are injected by next/font in layout.tsx) */
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, 'SFMono-Regular', Consolas, monospace;
+
+  /* Radius: Tailwind defaults are kept (rounded-lg = 8px for controls, rounded-xl = 12px for cards).
+     Pills are reserved for chips and avatars. */
+
+  /* Elevation: soft, low-contrast shadows */
+  --shadow-xs: 0 1px 2px rgba(10, 10, 10, 0.04);
+  --shadow-card: 0 1px 2px rgba(10, 10, 10, 0.04), 0 1px 3px rgba(10, 10, 10, 0.04);
+  --shadow-raised: 0 2px 4px rgba(10, 10, 10, 0.04), 0 8px 24px -6px rgba(10, 10, 10, 0.10);
+  --shadow-overlay: 0 4px 8px rgba(10, 10, 10, 0.04), 0 24px 48px -12px rgba(10, 10, 10, 0.18);
+
+  /* Motion */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
 :root {
-  --bg: #071d26;
-  --bg2: #0a2833;
-  --bg3: #103544;
-  --border: #1a4756;
-  --accent: #f08a24;
-  --accent2: #f5a04a;
-  --green: #22c55e;
-  --text: #d5e6e9;
-  --muted: #80a2ae;
-  --card: #0b2a36;
-  --background: #071d26;
-  --foreground: #d5e6e9;
+  /* Legacy names → Premium Minimal palette */
+  --bg: #FFFFFF;
+  --bg2: #FAF9F6;
+  --bg3: #F3EEE3;
+  --border: #E6E6E3;
+  --accent: #7A5A1E;
+  --accent2: #634915;
+  --on-accent: #FFFFFF;
+  --green: #1F7A4D;
+  --text: #0A0A0A;
+  --muted: #5F5E59;
+  --card: #FFFFFF;
+  --background: #FFFFFF;
+  --foreground: #0A0A0A;
+
+  /* State colours usable from inline styles */
+  --success: #1F7A4D;
+  --warning: #8A5A00;
+  --danger: #B42318;
+  --focus-ring: #7A5A1E;
+
+  /* Layout */
+  --header-h: 64px;
+  --container: 1240px;
+
+  color-scheme: light;
 }
 
-* { box-sizing: border-box; }
+/* Base element styles live in the base layer so Tailwind utilities can always override them. */
+@layer base {
+  * { box-sizing: border-box; }
 
-html {
-  /* Спира iOS Safari от автоматично уголемяване на текста според
-     "Larger Text" настройката на устройството — иначе бутони като
-     "Нова обява" се пренасят на 2 реда и изглеждат огромни на някои
-     телефони, докато на други (с нормален Text Size) са си нормални. */
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
+  html {
+    /* Stops iOS Safari from scaling text with the "Larger Text" setting,
+       which used to wrap header buttons onto two lines on some phones. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-top: calc(var(--header-h) + 16px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4 { letter-spacing: -0.02em; text-wrap: balance; }
+  p { text-wrap: pretty; }
+
+  /* Visible, consistent keyboard focus everywhere */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection { background: #EADFC8; color: #0A0A0A; }
 }
 
-body {
-  background:
-    radial-gradient(900px 520px at 12% -8%, rgba(43,184,180,0.10), transparent 65%),
-    radial-gradient(800px 520px at 95% 0%, rgba(37,137,189,0.08), transparent 65%),
-    linear-gradient(180deg, #09252f 0%, #071d26 55%, #05151b 100%);
-  background-attachment: fixed;
-  color: var(--text);
-  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  min-height: 100vh;
-  -webkit-font-smoothing: antialiased;
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #D9D8D3; border-radius: 8px; border: 2px solid #FFFFFF; }
+::-webkit-scrollbar-thumb:hover { background: #B9B8B2; }
+
+/* Skip link for keyboard and screen-reader users */
+.skip-link {
+  position: absolute; left: 12px; top: -48px; z-index: 300;
+  background: var(--color-ink); color: #FFFFFF;
+  padding: 10px 14px; border-radius: 8px; font-size: 14px; font-weight: 600;
+  text-decoration: none; transition: top 0.15s var(--ease-standard);
+}
+.skip-link:focus { top: 12px; }
+
+/*
+ * Legacy utility classes still used by older pages (btn-primary, btn-ghost, btn-accent, btn-sm,
+ * dropdown-item). They used to live in a <style> tag inside the Navbar; they now follow the tokens.
+ */
+@layer components {
+  .btn-primary, .btn-ghost, .btn-accent {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 9px 16px; border-radius: 8px;
+    font-size: 14px; font-weight: 600; line-height: 1.25;
+    cursor: pointer; text-decoration: none;
+    transition: background-color 0.15s var(--ease-standard), color 0.15s, border-color 0.15s;
+  }
+  .btn-primary { background: var(--color-ink); color: #FFFFFF; border: 1px solid var(--color-ink); }
+  .btn-primary:hover { background: #262624; }
+  .btn-ghost { background: transparent; color: var(--color-ink); border: 1px solid var(--color-line-strong); }
+  .btn-ghost:hover { background: var(--color-subtle); border-color: var(--color-ink); }
+  .btn-accent { background: transparent; color: var(--color-gold); border: 1px solid var(--color-gold); }
+  .btn-accent:hover { background: var(--color-gold-soft); }
+  .btn-sm { padding: 7px 12px; font-size: 13px; }
+  .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 6px); }
+  .dropdown-item {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; padding: 9px 10px; border-radius: 8px;
+    font-size: 14px; font-weight: 500;
+    color: var(--color-ink); text-decoration: none;
+    background: transparent; border: none; cursor: pointer;
+    transition: background-color 0.12s;
+  }
+  .dropdown-item:hover, .dropdown-item:focus-visible { background: var(--color-subtle); }
+  .dropdown-item svg { color: var(--color-muted); flex-shrink: 0; }
+
+  /* Mono "eyebrow" label used above section titles */
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--color-gold);
+  }
 }
 
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: var(--bg2); }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--muted); }
-::selection { background: rgba(240,138,36,0.3); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -86,7 +86,7 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
       </div>
 
       {listing.moderation_note && (
-        <div className="rounded-xl p-4 mb-5 text-sm" style={{ background: 'rgba(234,179,8,0.1)', border: '1px solid rgba(234,179,8,0.2)', color: '#eab308' }}>
+        <div className="rounded-xl p-4 mb-5 text-sm" style={{ background: 'rgba(234,179,8,0.1)', border: '1px solid rgba(234,179,8,0.2)', color: 'var(--warning)' }}>
           Причина за връщане: {listing.moderation_note}
         </div>
       )}
@@ -172,7 +172,7 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
 
         {error && (
           <div className="rounded-xl px-4 py-3 text-sm"
-            style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
+            style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
             {error}
           </div>
         )}
@@ -184,7 +184,7 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
           </Link>
           <button type="submit" disabled={loading}
             className="flex-1 py-3.5 rounded-xl font-bold text-sm"
-            style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1, cursor: 'pointer' }}>
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1, cursor: 'pointer' }}>
             {loading ? 'Запазване...' : 'Запази промените'}
           </button>
         </div>

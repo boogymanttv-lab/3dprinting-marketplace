@@ -55,7 +55,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
         <Link
           href="/dashboard/listings/new"
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold"
-          style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}
         >
           <Plus size={15} /> Нова обява
         </Link>
@@ -81,7 +81,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
               : `Част от обявите ти са скрити от сайта, защото планът ти позволява ${maxListings} активни. Не са изтрити — надгради плана, за да ги покажеш.`}
           </span>
           <Link href="/plans" className="text-xs font-bold px-3 py-1.5 rounded-lg flex-shrink-0"
-            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}>
             Надгради плана →
           </Link>
         </div>
@@ -101,13 +101,13 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
               <div className="h-full rounded-full transition-all"
                 style={{
                   width: `${Math.min(100, (activeCount / maxListings) * 100)}%`,
-                  background: activeCount >= maxListings ? '#f87171' : 'var(--accent)',
+                  background: activeCount >= maxListings ? 'var(--danger)' : 'var(--accent)',
                 }} />
             </div>
           </div>
           {activeCount >= maxListings && (
             <Link href="/plans" className="text-xs font-bold px-3 py-1.5 rounded-lg flex-shrink-0"
-              style={{ background: 'rgba(240,138,36,0.15)', color: 'var(--accent)', textDecoration: 'none' }}>
+              style={{ background: 'rgba(122,90,30,0.15)', color: 'var(--accent)', textDecoration: 'none' }}>
               Надгради →
             </Link>
           )}
@@ -135,21 +135,21 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
                   <h3 className="font-semibold text-sm truncate">{listing.title}</h3>
                   {listing.moderation_status === 'flagged' ? (
                     <span className="text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0"
-                      style={{ background: 'rgba(234,179,8,0.15)', color: '#eab308' }}>
+                      style={{ background: 'rgba(234,179,8,0.15)', color: 'var(--warning)' }}>
                       За редакция
                     </span>
                   ) : (
                     <span className="text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0"
                       style={{
                         background: listing.is_active ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
-                        color: listing.is_active ? '#22c55e' : '#f87171',
+                        color: listing.is_active ? 'var(--success)' : 'var(--danger)',
                       }}>
                       {listing.is_active ? 'Активна' : 'Неактивна'}
                     </span>
                   )}
                 </div>
                 {listing.moderation_status === 'flagged' && listing.moderation_note && (
-                  <p className="text-xs mb-1" style={{ color: '#eab308' }}>{listing.moderation_note}</p>
+                  <p className="text-xs mb-1" style={{ color: 'var(--warning)' }}>{listing.moderation_note}</p>
                 )}
                 <p className="text-xs" style={{ color: 'var(--muted)' }}>
                   {listing.category?.name ?? '—'} · {formatRelativeTime(listing.created_at)}
@@ -188,7 +188,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
           <p className="text-sm mb-6" style={{ color: 'var(--muted)' }}>Добави първата си обява и започни да продаваш</p>
           <Link href="/dashboard/listings/new"
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}>
             <Plus size={15} /> Добави обява
           </Link>
         </div>

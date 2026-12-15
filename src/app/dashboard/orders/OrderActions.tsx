@@ -57,7 +57,7 @@ export function OrderActions({ orderId, status }: Props) {
               <button
                 type="submit"
                 className="flex-1 text-xs px-3 py-1.5 rounded-lg font-bold"
-                style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', cursor: 'pointer' }}
+                style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', cursor: 'pointer' }}
               >
                 Потвърди
               </button>
@@ -75,7 +75,7 @@ export function OrderActions({ orderId, status }: Props) {
           <button
             onClick={() => setShowTracking(true)}
             className="text-xs px-4 py-2 rounded-lg font-bold"
-            style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', cursor: 'pointer' }}
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', cursor: 'pointer' }}
           >
             {nextLabel}
           </button>
@@ -87,7 +87,7 @@ export function OrderActions({ orderId, status }: Props) {
           <button
             type="submit"
             className="text-xs px-4 py-2 rounded-lg font-bold"
-            style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', cursor: 'pointer' }}
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', cursor: 'pointer' }}
           >
             {nextLabel}
           </button>
@@ -101,7 +101,7 @@ export function OrderActions({ orderId, status }: Props) {
           <button
             type="submit"
             className="text-xs px-3 py-1.5 rounded-lg font-semibold w-full"
-            style={{ border: '1px solid rgba(239,68,68,0.3)', color: '#f87171', background: 'transparent', cursor: 'pointer' }}
+            style={{ border: '1px solid rgba(239,68,68,0.3)', color: 'var(--danger)', background: 'transparent', cursor: 'pointer' }}
           >
             Откажи
           </button>

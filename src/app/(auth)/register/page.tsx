@@ -97,7 +97,7 @@ export default function RegisterPage() {
 
         {step === 'form' && hasPromo && (
           <div className="rounded-xl px-4 py-3 mb-4 text-sm text-center"
-            style={{ background: 'rgba(240,138,36,0.1)', border: '1px solid rgba(240,138,36,0.3)', color: 'var(--accent)' }}>
+            style={{ background: 'rgba(122,90,30,0.1)', border: '1px solid rgba(122,90,30,0.3)', color: 'var(--accent)' }}>
             Регистрираш се с промо линк — след потвърждението ще можеш да отвориш магазин с безплатен период.
           </div>
         )}
@@ -108,7 +108,7 @@ export default function RegisterPage() {
 
             {error && (
               <div className="rounded-lg px-4 py-3 text-sm"
-                style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
+                style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
                 {error}
               </div>
             )}
@@ -163,7 +163,7 @@ export default function RegisterPage() {
               disabled={loading || !agreed || (captchaRequired && !captchaToken)}
               className="w-full py-3 rounded-lg text-sm font-bold transition-opacity"
               style={{
-                background: 'var(--accent)', color: '#1f1300',
+                background: 'var(--accent)', color: 'var(--on-accent)',
                 opacity: (loading || !agreed || (captchaRequired && !captchaToken)) ? 0.5 : 1,
                 cursor: (loading || !agreed || (captchaRequired && !captchaToken)) ? 'not-allowed' : 'pointer',
               }}
@@ -271,13 +271,13 @@ function VerifyStep({ email, onBack }: { email: string; onBack: () => void }) {
 
         {error && (
           <div className="rounded-lg px-4 py-3 text-sm text-center"
-            style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
+            style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
             {error}
           </div>
         )}
         {resendMessage && !error && (
           <div className="rounded-lg px-4 py-3 text-sm text-center"
-            style={{ background: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.2)' }}>
+            style={{ background: 'rgba(34,197,94,0.1)', color: 'var(--success)', border: '1px solid rgba(34,197,94,0.2)' }}>
             {resendMessage}
           </div>
         )}
@@ -287,7 +287,7 @@ function VerifyStep({ email, onBack }: { email: string; onBack: () => void }) {
           disabled={loading || code.length !== 8}
           className="w-full py-3 rounded-lg text-sm font-bold transition-opacity"
           style={{
-            background: 'var(--accent)', color: '#1f1300',
+            background: 'var(--accent)', color: 'var(--on-accent)',
             opacity: (loading || code.length !== 8) ? 0.5 : 1,
             cursor: (loading || code.length !== 8) ? 'not-allowed' : 'pointer',
           }}

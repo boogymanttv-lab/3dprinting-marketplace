@@ -58,7 +58,7 @@ export default async function PlansPage({
       {cancelled && (
         <div
           className="max-w-2xl mx-auto mb-8 rounded-xl px-5 py-3.5 text-sm text-center font-semibold"
-          style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}
+          style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}
         >
           Плащането не е завършено. Избери план по-долу, за да опиташ отново.
         </div>

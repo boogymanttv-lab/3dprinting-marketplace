@@ -56,7 +56,7 @@ export function EmailComposer({ allCount, sellersCount, buyersCount }: Props) {
             <button key={key} type="button" onClick={() => setAudience(key)}
               className="px-4 py-2 rounded-xl text-xs font-semibold"
               style={{
-                background: audience === key ? 'rgba(240,138,36,0.1)' : 'var(--bg2)',
+                background: audience === key ? 'rgba(122,90,30,0.1)' : 'var(--bg2)',
                 border: `1.5px solid ${audience === key ? 'var(--accent)' : 'var(--border)'}`,
                 color: audience === key ? 'var(--accent)' : 'var(--muted)',
               }}>
@@ -80,7 +80,7 @@ export function EmailComposer({ allCount, sellersCount, buyersCount }: Props) {
 
       {result && (
         <p className="text-xs rounded-lg px-3 py-2"
-          style={{ background: result.ok ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.08)', color: result.ok ? 'var(--green)' : '#f87171' }}>
+          style={{ background: result.ok ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.08)', color: result.ok ? 'var(--green)' : 'var(--danger)' }}>
           {result.text}
         </p>
       )}
@@ -93,7 +93,7 @@ export function EmailComposer({ allCount, sellersCount, buyersCount }: Props) {
         </button>
         <button onClick={() => send(audience)} disabled={loading}
           className="px-5 py-2.5 rounded-xl text-sm font-bold"
-          style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.6 : 1 }}>
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.6 : 1 }}>
           {loading ? 'Изпращане...' : `Изпрати на ${count}`}
         </button>
       </div>

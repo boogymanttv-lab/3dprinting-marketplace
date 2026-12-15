@@ -119,7 +119,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
     <div className="space-y-8">
       {/* Баланс */}
       <div className="rounded-2xl border p-6 flex items-center justify-between flex-wrap gap-4"
-        style={{ background: 'rgba(240,138,36,0.06)', borderColor: 'var(--accent)' }}>
+        style={{ background: 'rgba(122,90,30,0.06)', borderColor: 'var(--accent)' }}>
         <div>
           <p className="text-xs uppercase tracking-widest" style={{ color: 'var(--muted)' }}>Твоят баланс</p>
           <p className="text-4xl font-black" style={{ color: 'var(--accent)' }}>{formatCredits(balance)}</p>
@@ -131,7 +131,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
 
       {msg && (
         <p className="text-sm rounded-xl px-4 py-3"
-          style={{ background: msg.ok ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.08)', color: msg.ok ? 'var(--green)' : '#f87171' }}>
+          style={{ background: msg.ok ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.08)', color: msg.ok ? 'var(--green)' : 'var(--danger)' }}>
           {msg.text}
         </p>
       )}
@@ -147,7 +147,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
               <p className="text-xl font-black">{(p.credits + p.bonus).toLocaleString('bg-BG')}</p>
               <p className="text-xs" style={{ color: 'var(--muted)' }}>кредита</p>
               {p.bonus > 0
-                ? <p className="text-xs font-bold mt-1" style={{ color: '#22c55e' }}>+{p.bonus} бонус</p>
+                ? <p className="text-xs font-bold mt-1" style={{ color: 'var(--success)' }}>+{p.bonus} бонус</p>
                 : <p className="text-xs mt-1">&nbsp;</p>}
               <p className="mt-2 text-sm font-bold" style={{ color: 'var(--accent)' }}>
                 {busy === p.id ? '...' : `${p.eur} €`}
@@ -182,7 +182,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
                     <button key={s.code} onClick={() => clickService(s)}
                       className="rounded-xl border px-3.5 py-2.5 text-left"
                       style={{
-                        background: active ? 'rgba(240,138,36,0.1)' : 'var(--card)',
+                        background: active ? 'rgba(122,90,30,0.1)' : 'var(--card)',
                         borderColor: active ? 'var(--accent)' : 'var(--border)',
                         color: 'var(--text)', cursor: 'pointer',
                       }}>
@@ -220,7 +220,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
                         onChange={() => setPicked(p => { const n = new Set(p); n.has(l.id) ? n.delete(l.id) : n.add(l.id); return n })} />
                       <span className="flex-1 truncate">{l.title}</span>
                       {r > 0 && <span className="text-xs" style={{ color: 'var(--muted)' }}>сега: {PROMO_LABEL[r]}</span>}
-                      {other && <span className="text-xs" style={{ color: '#eab308' }}>в пакета: {other.service.name.split(' — ')[0]} (ще се замени)</span>}
+                      {other && <span className="text-xs" style={{ color: 'var(--warning)' }}>в пакета: {other.service.name.split(' — ')[0]} (ще се замени)</span>}
                     </label>
                   )
                 })}
@@ -230,7 +230,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
             <div className="flex gap-2 items-center flex-wrap">
               <button onClick={addPicked} disabled={picked.size === 0}
                 className="text-sm font-bold px-5 py-2.5 rounded-xl"
-                style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: picked.size === 0 ? 0.5 : 1 }}>
+                style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: picked.size === 0 ? 0.5 : 1 }}>
                 Добави в пакета ({picked.size}) · {formatCredits(picked.size * picker.price_credits)}
               </button>
               <button onClick={() => setPicker(null)} className="text-sm px-4 py-2.5 rounded-xl"
@@ -256,7 +256,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
                   <span className="font-black whitespace-nowrap" style={{ color: 'var(--accent)' }}>{formatCredits(b.service.price_credits)}</span>
                   <button onClick={() => setBasket(bs => bs.filter((_, j) => j !== i))}
                     className="text-xs px-2 py-1 rounded-lg" aria-label="Премахни"
-                    style={{ color: '#f87171', background: 'none', border: 'none', cursor: 'pointer' }}>✕</button>
+                    style={{ color: 'var(--danger)', background: 'none', border: 'none', cursor: 'pointer' }}>✕</button>
                 </div>
               ))}
             </div>
@@ -275,7 +275,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
             </div>
 
             {!enough && (
-              <p className="text-xs" style={{ color: '#f87171' }}>
+              <p className="text-xs" style={{ color: 'var(--danger)' }}>
                 Нямаш достатъчно кредити (липсват {formatCredits(total - balance)}). Зареди отгоре.
               </p>
             )}
@@ -283,7 +283,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
             <div className="flex gap-2">
               <button onClick={buy} disabled={!canBuy}
                 className="text-sm font-bold px-5 py-2.5 rounded-xl"
-                style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: canBuy ? 1 : 0.5 }}>
+                style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: canBuy ? 1 : 0.5 }}>
                 {busy === 'buy' ? 'Обработка...' : `Купи пакета за ${formatCredits(total)}`}
               </button>
               <button onClick={() => { setBasket([]); setDetails('') }} className="text-sm px-4 py-2.5 rounded-xl"
@@ -310,7 +310,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
                   </p>
                 </div>
                 <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
-                  style={{ background: 'var(--bg3)', color: o.status === 'done' || o.status === 'active' ? '#22c55e' : 'var(--muted)' }}>
+                  style={{ background: 'var(--bg3)', color: o.status === 'done' || o.status === 'active' ? 'var(--success)' : 'var(--muted)' }}>
                   {STATUS_LABEL[o.status] ?? o.status}
                 </span>
               </div>
@@ -332,7 +332,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
                   <p>{t.description ?? t.type}</p>
                   <p className="text-xs" style={{ color: 'var(--muted)' }}>{new Date(t.created_at).toLocaleString('bg-BG')}</p>
                 </div>
-                <span className="font-black" style={{ color: t.amount > 0 ? '#22c55e' : 'var(--text)' }}>
+                <span className="font-black" style={{ color: t.amount > 0 ? 'var(--success)' : 'var(--text)' }}>
                   {t.amount > 0 ? '+' : ''}{t.amount.toLocaleString('bg-BG')}
                 </span>
               </div>

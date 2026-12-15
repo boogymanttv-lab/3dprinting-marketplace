@@ -122,7 +122,7 @@ export default async function CategoryPage({
       {/* Hero */}
       <section
         className="border-b py-12 px-4"
-        style={{ background: 'linear-gradient(180deg, rgba(240,138,36,0.06) 0%, transparent 100%)', borderColor: 'var(--border)' }}
+        style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}
       >
         <div className="max-w-3xl mx-auto text-center">
           <p className="text-xs mb-2" style={{ color: 'var(--muted)' }}>
@@ -150,8 +150,8 @@ export default async function CategoryPage({
             </Link>
           ))}
           <style>{`
-            .subchip { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; background: transparent; border: 1px solid rgba(255,255,255,0.2); color: var(--text); text-decoration: none; transition: all 0.15s; }
-            .subchip:hover { background: rgba(255,255,255,0.08); } .subchip[data-active="true"] { background: var(--accent); border-color: var(--accent); color: #1f1300; font-weight: 700; }
+            .subchip { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; background: transparent; border: 1px solid rgba(10,10,10,0.14); color: var(--text); text-decoration: none; transition: all 0.15s; }
+            .subchip:hover { background: rgba(10,10,10,0.05); } .subchip[data-active="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
           `}</style>
         </div>
       )}

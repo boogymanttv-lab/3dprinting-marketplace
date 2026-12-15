@@ -161,7 +161,7 @@ export default async function MyOrdersPage({ searchParams }: Props) {
               })}
             </div>
             {order.status === 'cancelled' && (
-              <p className="text-xs mt-2 font-semibold" style={{ color: '#f87171' }}>Поръчката е отказана</p>
+              <p className="text-xs mt-2 font-semibold" style={{ color: 'var(--danger)' }}>Поръчката е отказана</p>
             )}
           </div>
 
@@ -170,7 +170,7 @@ export default async function MyOrdersPage({ searchParams }: Props) {
             <div className="mt-4 rounded-xl p-3 flex items-center justify-between gap-3"
               style={{ background: 'rgba(96,165,250,0.08)', border: '1px solid rgba(96,165,250,0.2)' }}>
               <div>
-                <p className="text-xs font-bold" style={{ color: '#cfcfcf' }}>
+                <p className="text-xs font-bold" style={{ color: 'var(--muted)' }}>
                   Товарителница — {courierKey ? COURIER_LABELS[courierKey] : ''}
                 </p>
                 <p className="text-sm font-mono font-bold mt-0.5">{order.tracking_number}</p>
@@ -178,7 +178,7 @@ export default async function MyOrdersPage({ searchParams }: Props) {
               {trackUrl && (
                 <a href={`${trackUrl}`} target="_blank" rel="noopener noreferrer"
                   className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg flex-shrink-0"
-                  style={{ background: 'rgba(255,255,255,0.1)', color: '#cfcfcf', textDecoration: 'none' }}>
+                  style={{ background: 'rgba(10,10,10,0.06)', color: 'var(--muted)', textDecoration: 'none' }}>
                   <ExternalLink size={12} /> Проследи
                 </a>
               )}
@@ -209,9 +209,9 @@ export default async function MyOrdersPage({ searchParams }: Props) {
                   href={`/dashboard/my-orders/${order.id}/review`}
                   className="text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5"
                   style={{
-                    background: 'rgba(240,138,36,0.12)',
+                    background: 'rgba(122,90,30,0.12)',
                     color: 'var(--accent)',
-                    border: '1px solid rgba(240,138,36,0.3)',
+                    border: '1px solid rgba(122,90,30,0.3)',
                     textDecoration: 'none',
                   }}
                 >
@@ -255,7 +255,7 @@ export default async function MyOrdersPage({ searchParams }: Props) {
           <p className="font-bold text-lg mb-1">Нямаш поръчки още</p>
           <p className="text-sm mb-6" style={{ color: 'var(--muted)' }}>Разгледай обявите и направи първата си поръчка</p>
           <Link href="/" className="inline-flex px-6 py-3 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}>
             Разгледай обяви
           </Link>
         </div>

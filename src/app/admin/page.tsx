@@ -27,13 +27,13 @@ export default async function AdminDashboardPage() {
   const unverifiedUsers = totalUsers - verifiedUsers
 
   const stats = [
-    { label: 'Общо потребители', value: totalUsers, icon: <Users size={18} />, color: '#cfcfcf', href: '/admin/users' },
-    { label: 'Потвърдени имейли', value: verifiedUsers, icon: <UserCheck size={18} />, color: '#22c55e', href: '/admin/users' },
-    { label: 'Непотвърдени имейли', value: unverifiedUsers, icon: <UserX size={18} />, color: '#f87171', href: '/admin/users' },
-    { label: 'Общо обяви', value: listingsCount ?? 0, icon: <Package size={18} />, color: '#f08a24', href: '/admin/listings' },
-    { label: 'Активни магазини', value: `${activeShopsCount ?? 0} / ${totalShopsCount ?? 0}`, icon: <Store size={18} />, color: '#cfcfcf', href: '/admin/shops' },
-    { label: 'Обяви за преглед', value: flaggedCount ?? 0, icon: <Flag size={18} />, color: '#eab308', href: '/admin/listings' },
-    { label: 'Общо поръчки', value: ordersCount ?? 0, icon: <ShoppingBag size={18} />, color: '#a78bfa', href: '/admin/orders' },
+    { label: 'Общо потребители', value: totalUsers, icon: <Users size={18} />, color: 'var(--muted)', href: '/admin/users' },
+    { label: 'Потвърдени имейли', value: verifiedUsers, icon: <UserCheck size={18} />, color: 'var(--success)', href: '/admin/users' },
+    { label: 'Непотвърдени имейли', value: unverifiedUsers, icon: <UserX size={18} />, color: 'var(--danger)', href: '/admin/users' },
+    { label: 'Общо обяви', value: listingsCount ?? 0, icon: <Package size={18} />, color: 'var(--accent)', href: '/admin/listings' },
+    { label: 'Активни магазини', value: `${activeShopsCount ?? 0} / ${totalShopsCount ?? 0}`, icon: <Store size={18} />, color: 'var(--muted)', href: '/admin/shops' },
+    { label: 'Обяви за преглед', value: flaggedCount ?? 0, icon: <Flag size={18} />, color: 'var(--warning)', href: '/admin/listings' },
+    { label: 'Общо поръчки', value: ordersCount ?? 0, icon: <ShoppingBag size={18} />, color: '#5B4BB7', href: '/admin/orders' },
   ]
 
   return (
@@ -45,7 +45,7 @@ export default async function AdminDashboardPage() {
           className="rounded-2xl border p-5 transition-all hover:-translate-y-0.5 block"
           style={{ background: 'var(--card)', borderColor: 'var(--border)', textDecoration: 'none', color: 'inherit' }}
         >
-          <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-3" style={{ background: `${s.color}22`, color: s.color }}>
+          <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-3" style={{ background: `color-mix(in srgb, ${s.color} 12%, transparent)`, color: s.color }}>
             {s.icon}
           </div>
           <p className="text-2xl font-black">{s.value}</p>

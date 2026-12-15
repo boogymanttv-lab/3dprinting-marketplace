@@ -73,7 +73,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         <Link
           href={user ? '/requests/new' : '/login?redirectTo=/requests/new'}
           className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold flex-shrink-0"
-          style={{ background: 'linear-gradient(135deg, var(--accent), #e8590c)', color: '#1f1300', textDecoration: 'none' }}
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}
         >
           <Plus size={16} /> Публикувай заявка
         </Link>
@@ -191,7 +191,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
           <Link
             href={user ? '/requests/new' : '/login?redirectTo=/requests/new'}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}
           >
             <Plus size={16} /> Публикувай заявка
           </Link>

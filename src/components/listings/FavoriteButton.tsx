@@ -50,21 +50,19 @@ export function FavoriteButton({ listingId }: Props) {
 
   return (
     <button
+      type="button"
       onClick={toggle}
       disabled={loading}
-      className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full flex items-center justify-center transition-all"
-      style={{
-        background: isFav ? 'rgba(239,68,68,0.85)' : 'rgba(0,0,0,0.5)',
-        border: 'none',
-        cursor: 'pointer',
-        transform: loading ? 'scale(0.9)' : 'scale(1)',
-      }}
+      aria-pressed={isFav}
+      aria-label={isFav ? 'Премахни от любими' : 'Добави в любими'}
       title={isFav ? 'Премахни от любими' : 'Добави в любими'}
+      className="absolute top-2.5 right-2.5 inline-flex size-9 items-center justify-center rounded-full border border-line bg-white/95 text-ink shadow-xs transition-[transform,background-color] duration-150 hover:bg-white disabled:scale-95"
     >
       <Heart
-        size={15}
-        color="#fff"
-        fill={isFav ? '#fff' : 'none'}
+        size={16}
+        strokeWidth={1.75}
+        aria-hidden="true"
+        className={isFav ? 'fill-danger text-danger' : 'text-ink'}
       />
     </button>
   )

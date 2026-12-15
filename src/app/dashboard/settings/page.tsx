@@ -399,7 +399,7 @@ export default function SettingsPage() {
             <Field label="Град" value={profile.city} onChange={v => setProfile(p => ({ ...p, city: v }))} placeholder="София" />
             <button onClick={saveProfile} disabled={loading}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-              style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
               <Save size={15} /> {loading ? 'Запазване...' : 'Запази промените'}
             </button>
           </>
@@ -427,7 +427,7 @@ export default function SettingsPage() {
                       <button type="button" onClick={() => bannerInputRef.current?.click()}
                         disabled={bannerUploading}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold"
-                        style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', cursor: 'pointer' }}>
+                        style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', cursor: 'pointer' }}>
                         <Upload size={12} /> Смени
                       </button>
                       <button type="button" onClick={() => removeShopImage('banner', setBannerUrl)}
@@ -544,7 +544,7 @@ export default function SettingsPage() {
 
             <button onClick={saveShop} disabled={loading}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-              style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
               <Save size={15} /> {loading ? 'Запазване...' : 'Запази промените'}
             </button>
           </>
@@ -566,14 +566,14 @@ export default function SettingsPage() {
 
             {company.eik && (
               <div className="rounded-xl p-3 text-xs"
-                style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', color: '#22c55e' }}>
+                style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', color: 'var(--success)' }}>
                 Магазинът предлага фактури — ще се показва на всички обяви
               </div>
             )}
 
             <button onClick={saveCompany} disabled={loading}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-              style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
               <Save size={15} /> {loading ? 'Запазване...' : 'Запази промените'}
             </button>
           </>
@@ -612,7 +612,7 @@ export default function SettingsPage() {
             <div className="flex flex-wrap gap-3">
               <Link href="/plans"
                 className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-                style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
+                style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}>
                 Смени план
               </Link>
               {billing.hasStripeCustomer && (
@@ -636,22 +636,22 @@ export default function SettingsPage() {
 
                 {connect.chargesEnabled && connect.payoutsEnabled ? (
                   <div className="rounded-lg px-3 py-2.5 text-xs flex items-center gap-2 mb-3"
-                    style={{ background: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.2)' }}>
+                    style={{ background: 'rgba(34,197,94,0.1)', color: 'var(--success)', border: '1px solid rgba(34,197,94,0.2)' }}>
                     <CheckCircle2 size={14} /> Свързан — купувачите вече могат да плащат с карта
                   </div>
                 ) : connect.hasAccount ? (
                   <div className="rounded-lg px-3 py-2.5 text-xs mb-3"
-                    style={{ background: 'rgba(234,179,8,0.1)', color: '#eab308', border: '1px solid rgba(234,179,8,0.2)' }}>
+                    style={{ background: 'rgba(234,179,8,0.1)', color: 'var(--warning)', border: '1px solid rgba(234,179,8,0.2)' }}>
                     Регистрацията в Stripe е започната, но не е завършена — довърши стъпките по-долу.
                   </div>
                 ) : null}
 
-                {connectError && <p className="text-xs mb-3" style={{ color: '#f87171' }}>{connectError}</p>}
+                {connectError && <p className="text-xs mb-3" style={{ color: 'var(--danger)' }}>{connectError}</p>}
 
                 <div className="flex flex-wrap gap-3">
                   {!(connect.chargesEnabled && connect.payoutsEnabled) && <button onClick={startConnectOnboarding} disabled={connectLoading}
                     className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-                    style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: connectLoading ? 0.7 : 1 }}>
+                    style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: connectLoading ? 0.7 : 1 }}>
                     {connectLoading ? 'Зареждане...' : connect.hasAccount ? 'Довърши регистрацията' : 'Свържи се със Stripe'}
                   </button>}
                   {connect.hasAccount && (
@@ -675,7 +675,7 @@ export default function SettingsPage() {
             <Field label="Потвърди новата парола" value={passwords.confirm} onChange={v => setPasswords(p => ({ ...p, confirm: v }))} type="password" placeholder="••••••••" />
             <button onClick={savePassword} disabled={loading}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-              style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
               <Save size={15} /> {loading ? 'Запазване...' : 'Смени паролата'}
             </button>
           </>
@@ -684,13 +684,13 @@ export default function SettingsPage() {
         {/* Feedback */}
         {error && (
           <div className="rounded-xl px-4 py-3 text-sm"
-            style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
+            style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
             {error}
           </div>
         )}
         {saved && (
           <div className="rounded-xl px-4 py-3 text-sm"
-            style={{ background: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.2)' }}>
+            style={{ background: 'rgba(34,197,94,0.1)', color: 'var(--success)', border: '1px solid rgba(34,197,94,0.2)' }}>
             Промените са запазени успешно!
           </div>
         )}
@@ -710,14 +710,14 @@ export default function SettingsPage() {
           <button
             onClick={() => { setAccountModal('deactivate'); setAccountActionError('') }}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold"
-            style={{ background: 'rgba(234,179,8,0.1)', color: '#eab308', border: '1px solid rgba(234,179,8,0.2)', cursor: 'pointer' }}
+            style={{ background: 'rgba(234,179,8,0.1)', color: 'var(--warning)', border: '1px solid rgba(234,179,8,0.2)', cursor: 'pointer' }}
           >
             <PauseCircle size={15} /> Временно затвори акаунта
           </button>
           <button
             onClick={() => { setAccountModal('delete'); setAccountActionError(''); setDeleteConfirmText('') }}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold"
-            style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)', cursor: 'pointer' }}
+            style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)', cursor: 'pointer' }}
           >
             <Trash2 size={15} /> Изтрий акаунта завинаги
           </button>
@@ -728,7 +728,7 @@ export default function SettingsPage() {
       {accountModal === 'deactivate' && (
         <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.6)' }}>
           <div className="w-full max-w-md rounded-2xl border p-6" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <div className="flex items-center gap-2 mb-3" style={{ color: '#eab308' }}>
+            <div className="flex items-center gap-2 mb-3" style={{ color: 'var(--warning)' }}>
               <PauseCircle size={20} />
               <h3 className="font-bold text-lg">Временно затваряне на акаунта</h3>
             </div>
@@ -737,7 +737,7 @@ export default function SettingsPage() {
               Данните ти се запазват — просто влез отново по всяко време, за да върнеш всичко автоматично.
             </p>
             {accountActionError && (
-              <p className="text-xs mb-3" style={{ color: '#f87171' }}>{accountActionError}</p>
+              <p className="text-xs mb-3" style={{ color: 'var(--danger)' }}>{accountActionError}</p>
             )}
             <div className="flex gap-3">
               <button onClick={() => setAccountModal(null)} disabled={accountActionLoading}
@@ -747,7 +747,7 @@ export default function SettingsPage() {
               </button>
               <button onClick={handleDeactivate} disabled={accountActionLoading}
                 className="flex-1 py-2.5 rounded-xl text-sm font-bold"
-                style={{ background: '#eab308', color: '#000', border: 'none', cursor: 'pointer', opacity: accountActionLoading ? 0.7 : 1 }}>
+                style={{ background: 'var(--warning)', color: '#000', border: 'none', cursor: 'pointer', opacity: accountActionLoading ? 0.7 : 1 }}>
                 {accountActionLoading ? 'Затваряне...' : 'Затвори временно'}
               </button>
             </div>
@@ -759,12 +759,12 @@ export default function SettingsPage() {
       {accountModal === 'delete' && (
         <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.6)' }}>
           <div className="w-full max-w-md rounded-2xl border p-6" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <div className="flex items-center gap-2 mb-3" style={{ color: '#f87171' }}>
+            <div className="flex items-center gap-2 mb-3" style={{ color: 'var(--danger)' }}>
               <AlertTriangle size={20} />
               <h3 className="font-bold text-lg">Изтриване на акаунта завинаги</h3>
             </div>
             <p className="text-sm mb-4" style={{ color: 'var(--muted)' }}>
-              Това е <strong style={{ color: '#f87171' }}>необратимо</strong>. Ще бъдат изтрити профилът,
+              Това е <strong style={{ color: 'var(--danger)' }}>необратимо</strong>. Ще бъдат изтрити профилът,
               магазинът, всички обяви, съобщения и запазени карти. Профил със Stripe връзки изисква отделна проверка преди изтриване.
             </p>
             <label className="text-xs block mb-1.5" style={{ color: 'var(--muted)' }}>
@@ -778,7 +778,7 @@ export default function SettingsPage() {
               placeholder="ИЗТРИЙ"
             />
             {accountActionError && (
-              <p className="text-xs mb-3" style={{ color: '#f87171' }}>{accountActionError}</p>
+              <p className="text-xs mb-3" style={{ color: 'var(--danger)' }}>{accountActionError}</p>
             )}
             <div className="flex gap-3">
               <button onClick={() => setAccountModal(null)} disabled={accountActionLoading}
@@ -788,7 +788,7 @@ export default function SettingsPage() {
               </button>
               <button onClick={handleDeleteForever} disabled={accountActionLoading}
                 className="flex-1 py-2.5 rounded-xl text-sm font-bold"
-                style={{ background: '#ef4444', color: '#fff', border: 'none', cursor: 'pointer', opacity: accountActionLoading ? 0.7 : 1 }}>
+                style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: 'pointer', opacity: accountActionLoading ? 0.7 : 1 }}>
                 {accountActionLoading ? 'Изтриване...' : 'Изтрий завинаги'}
               </button>
             </div>

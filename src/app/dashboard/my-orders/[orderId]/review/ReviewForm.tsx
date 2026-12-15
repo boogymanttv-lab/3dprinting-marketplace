@@ -69,14 +69,14 @@ export function ReviewForm({ orderId, shopId, listingId, listingTitle, shopName 
               style={{ background: 'none', border: 'none', cursor: 'pointer', lineHeight: 1 }}
             >
               <span style={{
-                color: star <= (hovered || rating) ? '#f59e0b' : 'var(--bg3)',
-                filter: star <= (hovered || rating) ? 'drop-shadow(0 0 4px #f59e0b)' : 'none',
+                color: star <= (hovered || rating) ? '#7A5A1E' : 'var(--bg3)',
+                filter: star <= (hovered || rating) ? 'none' : 'none',
                 transition: 'color 0.1s, filter 0.1s',
               }}>★</span>
             </button>
           ))}
           {(hovered || rating) > 0 && (
-            <span className="text-sm font-semibold ml-2" style={{ color: '#f59e0b' }}>
+            <span className="text-sm font-semibold ml-2" style={{ color: '#7A5A1E' }}>
               {STAR_LABELS[hovered || rating]}
             </span>
           )}
@@ -110,7 +110,7 @@ export function ReviewForm({ orderId, shopId, listingId, listingTitle, shopName 
 
       {error && (
         <div className="rounded-xl p-3 text-sm font-semibold"
-          style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171' }}>
+          style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)' }}>
           {error}
         </div>
       )}

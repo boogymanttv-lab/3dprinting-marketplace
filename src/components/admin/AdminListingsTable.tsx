@@ -72,7 +72,7 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
                     <div className="font-semibold">{l.title}</div>
                     <div className="text-xs" style={{ color: 'var(--muted)' }}>{l.category_name ?? '—'}</div>
                     {l.moderation_status === 'flagged' && l.moderation_note && (
-                      <div className="text-xs mt-1" style={{ color: '#eab308' }}>{l.moderation_note}</div>
+                      <div className="text-xs mt-1" style={{ color: 'var(--warning)' }}>{l.moderation_note}</div>
                     )}
                   </td>
                   <td className="px-4 py-3" style={{ color: 'var(--muted)' }}>{l.shop_name}</td>
@@ -81,9 +81,9 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
                   </td>
                   <td className="px-4 py-3">
                     {l.moderation_status === 'flagged' ? (
-                      <span className="text-xs px-2 py-1 rounded-full" style={{ background: 'rgba(234,179,8,0.12)', color: '#eab308' }}>За редакция</span>
+                      <span className="text-xs px-2 py-1 rounded-full" style={{ background: 'rgba(234,179,8,0.12)', color: 'var(--warning)' }}>За редакция</span>
                     ) : l.is_active ? (
-                      <span className="text-xs px-2 py-1 rounded-full" style={{ background: 'rgba(34,197,94,0.12)', color: '#22c55e' }}>Активна</span>
+                      <span className="text-xs px-2 py-1 rounded-full" style={{ background: 'rgba(34,197,94,0.12)', color: 'var(--success)' }}>Активна</span>
                     ) : (
                       <span className="text-xs px-2 py-1 rounded-full" style={{ background: 'var(--bg3)', color: 'var(--muted)' }}>Неактивна</span>
                     )}
@@ -96,18 +96,18 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
                       </Link>
                       <button onClick={() => { setFlagModalId(l.id); setNote('') }} title="Върни за редакция"
                         disabled={loadingId === l.id}
-                        className="p-1.5 rounded-lg" style={{ background: 'rgba(234,179,8,0.1)', color: '#eab308', border: 'none', cursor: 'pointer' }}>
+                        className="p-1.5 rounded-lg" style={{ background: 'rgba(234,179,8,0.1)', color: 'var(--warning)', border: 'none', cursor: 'pointer' }}>
                         <Flag size={14} />
                       </button>
                       {canEdit && (
                         <>
                           <Link href={`/admin/listings/${l.id}/edit`} title="Редактирай"
-                            className="p-1.5 rounded-lg" style={{ background: 'rgba(255,255,255,0.08)', color: '#cfcfcf' }}>
+                            className="p-1.5 rounded-lg" style={{ background: 'rgba(10,10,10,0.05)', color: 'var(--muted)' }}>
                             <Pencil size={14} />
                           </Link>
                           <button onClick={() => handleDelete(l.id)} title="Изтрий"
                             disabled={loadingId === l.id}
-                            className="p-1.5 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: 'none', cursor: 'pointer' }}>
+                            className="p-1.5 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: 'none', cursor: 'pointer' }}>
                             <Trash2 size={14} />
                           </button>
                         </>
@@ -124,7 +124,7 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
       {flagModalId && (
         <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.6)' }}>
           <div className="w-full max-w-md rounded-2xl border p-6" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <h3 className="font-bold text-lg mb-3 flex items-center gap-2" style={{ color: '#eab308' }}>
+            <h3 className="font-bold text-lg mb-3 flex items-center gap-2" style={{ color: 'var(--warning)' }}>
               <Flag size={18} /> Върни за редакция
             </h3>
             <p className="text-sm mb-3" style={{ color: 'var(--muted)' }}>
@@ -146,7 +146,7 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
               </button>
               <button onClick={submitFlag} disabled={!note.trim() || loadingId === flagModalId}
                 className="flex-1 py-2.5 rounded-xl text-sm font-bold"
-                style={{ background: '#eab308', color: '#000', border: 'none', cursor: 'pointer', opacity: !note.trim() ? 0.5 : 1 }}>
+                style={{ background: 'var(--warning)', color: '#000', border: 'none', cursor: 'pointer', opacity: !note.trim() ? 0.5 : 1 }}>
                 {loadingId === flagModalId ? 'Изпращане...' : 'Върни за редакция'}
               </button>
             </div>

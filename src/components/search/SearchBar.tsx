@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
@@ -12,9 +12,15 @@ interface Results { listings: Listing[]; categories: Category[] }
 
 interface Props {
   defaultValue?: string
+  autoFocus?: boolean
+  /** Called after the search navigates (used to close the header search dialog). */
+  onNavigate?: () => void
+  size?: 'md' | 'lg'
+  /** Render suggestions in the flow instead of as a floating panel (inside dialogs). */
+  inlineSuggestions?: boolean
 }
 
-export function SearchBar({ defaultValue = '' }: Props) {
+export function SearchBar({ defaultValue = '', autoFocus, onNavigate, size = 'md', inlineSuggestions }: Props) {
   const router = useRouter()
   const [query, setQuery] = useState(defaultValue)
   const [results, setResults] = useState<Results | null>(null)
@@ -23,6 +29,8 @@ export function SearchBar({ defaultValue = '' }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const inputId = useId()
+  const listId = `${inputId}-suggestions`
 
   const fetchSuggestions = useCallback(async (q: string) => {
     if (q.length < 3) { setResults(null); setOpen(false); return }
@@ -30,7 +38,8 @@ export function SearchBar({ defaultValue = '' }: Props) {
     const data = await res.json()
     const hasResults = data.listings?.length > 0 || data.categories?.length > 0
     setResults(data)
-    setOpen(hasResults)
+    // Only open for the field the user is typing in, not for a prefilled query on page load.
+    setOpen(hasResults && document.activeElement === inputRef.current)
     setHighlighted(-1)
   }, [])
 
@@ -57,22 +66,23 @@ export function SearchBar({ defaultValue = '' }: Props) {
   ]
 
   function handleKeyDown(e: React.KeyboardEvent) {
+    // Enter is handled here (not by the form) and its default is cancelled, so the keypress cannot
+    // reach the element that receives focus next (e.g. the header search button after the dialog closes).
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      if (open && highlighted >= 0 && allItems[highlighted]) navigate(allItems[highlighted])
+      else submit()
+      return
+    }
     if (!open) return
     if (e.key === 'ArrowDown') { e.preventDefault(); setHighlighted(h => Math.min(h + 1, allItems.length - 1)) }
     if (e.key === 'ArrowUp') { e.preventDefault(); setHighlighted(h => Math.max(h - 1, -1)) }
-    if (e.key === 'Escape') { setOpen(false); setHighlighted(-1) }
-    if (e.key === 'Enter') {
-      if (highlighted >= 0 && allItems[highlighted]) {
-        e.preventDefault()
-        navigate(allItems[highlighted])
-      } else {
-        submit()
-      }
-    }
+    if (e.key === 'Escape') { e.preventDefault(); setOpen(false); setHighlighted(-1) } // first Escape closes suggestions only
   }
 
   function navigate(item: typeof allItems[0]) {
     setOpen(false)
+    onNavigate?.()
     if (item.type === 'category') router.push(`/?category=${item.slug}`)
     else {
       trackCatalogSelection('search_suggestions', item.id, results?.listings.findIndex(listing => listing.id === item.id))
@@ -82,52 +92,53 @@ export function SearchBar({ defaultValue = '' }: Props) {
 
   function submit() {
     setOpen(false)
-    if (query.trim()) router.push(`/?q=${encodeURIComponent(query.trim())}`)
+    if (!query.trim()) return
+    onNavigate?.()
+    router.push(`/?q=${encodeURIComponent(query.trim())}#catalog`)
   }
 
+  const tall = size === 'lg'
+
   return (
-    <div ref={wrapperRef} className="relative max-w-lg mx-auto w-full">
-      <div
-        className="flex rounded-xl overflow-visible"
-        style={{
-          background: 'var(--bg2)',
-          border: `1.5px solid ${open ? 'var(--accent)' : 'var(--border)'}`,
-          borderRadius: open && results ? '12px 12px 0 0' : '12px',
-          transition: 'border-color 0.15s',
-        }}
+    <div ref={wrapperRef} className="relative w-full">
+      <form
+        role="search"
+        onSubmit={e => { e.preventDefault(); submit() }}
+        className={`flex items-center gap-2 rounded-xl border bg-white pl-4 shadow-xs transition-[border-color,box-shadow] duration-150 focus-within:border-ink focus-within:ring-4 focus-within:ring-gold/15 ${open ? 'border-ink' : 'border-line-strong'} ${tall ? 'h-14 pr-1.5' : 'h-12 pr-1'}`}
       >
+        <Search size={18} className="shrink-0 text-muted" aria-hidden="true" />
+        <label htmlFor={inputId} className="sr-only">Търси в каталога</label>
         <input
+          id={inputId}
           ref={inputRef}
           value={query}
           onChange={e => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
           onFocus={() => { if (results && query.length >= 3) setOpen(true) }}
-          placeholder="Търси обяви, категории..."
-          className="flex-1 bg-transparent px-5 py-3.5 text-sm outline-none"
-          style={{ color: 'var(--text)' }}
+          placeholder="Търси изделия, материали, категории…"
+          className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none focus-visible:outline-none placeholder:text-muted"
           autoComplete="off"
+          data-autofocus={autoFocus || undefined}
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
         />
         <button
-          type="button"
-          onClick={submit}
-          className="px-5 flex items-center justify-center"
-          style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', cursor: 'pointer', borderRadius: '0 10px 10px 0' }}
+          type="submit"
+          className={`inline-flex shrink-0 items-center justify-center rounded-lg bg-ink px-4 text-sm font-semibold text-white transition-colors hover:bg-ink-soft ${tall ? 'h-11' : 'h-10'}`}
         >
-          <Search size={18} />
+          Търси
         </button>
-      </div>
+      </form>
 
       {/* Dropdown */}
       {open && results && (
         <div
-          className="absolute left-0 right-0 z-50 overflow-hidden"
-          style={{
-            background: 'var(--card)',
-            border: '1.5px solid var(--accent)',
-            borderTop: 'none',
-            borderRadius: '0 0 12px 12px',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
-          }}
+          id={listId}
+          className={inlineSuggestions
+            ? 'mt-2 max-h-[50vh] overflow-y-auto rounded-xl border border-line bg-white text-left'
+            : 'absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-line bg-white text-left shadow-overlay'}
         >
           {/* Categories */}
           {results.categories.length > 0 && (
@@ -218,7 +229,7 @@ export function SearchBar({ defaultValue = '' }: Props) {
             }}
           >
             <Search size={14} />
-            Виж всички резултати за „{query}"
+            Виж всички резултати за „{query}“
           </button>
         </div>
       )}

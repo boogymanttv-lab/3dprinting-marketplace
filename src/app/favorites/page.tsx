@@ -49,7 +49,7 @@ export default async function FavoritesPage() {
           </p>
           <Link href="/"
             className="inline-flex px-6 py-3 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}>
             Разгледай обяви
           </Link>
         </div>

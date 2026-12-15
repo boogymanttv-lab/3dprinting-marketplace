@@ -135,7 +135,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
           <button
             type="submit"
             className="px-5 py-3 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: '#1f1300', border: 'none' }}
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none' }}
           >
             Търси
           </button>
@@ -158,7 +158,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
                 {/* Avatar */}
                 <div
                   className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-4 overflow-hidden relative flex-shrink-0"
-                  style={{ background: shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}
+                  style={{ background: shop.logo_url ? 'var(--bg3)' : 'var(--bg3)' }}
                 >
                   {shop.logo_url
                     ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="56px" className="object-cover" />
@@ -172,7 +172,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
                   {shop.plan?.id !== 'free' && (
                     <span
                       className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0"
-                      style={{ background: 'rgba(240,138,36,0.15)', color: 'var(--accent)' }}
+                      style={{ background: 'rgba(122,90,30,0.15)', color: 'var(--accent)' }}
                     >
                       {shop.plan?.name}
                     </span>
@@ -196,7 +196,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
                 <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-3">
                   {shop.rating > 0 && (
                     <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--muted)' }}>
-                      <Star size={11} className="fill-amber-400 text-amber-400" />
+                      <Star size={11} className="fill-gold text-gold" />
                       {shop.rating.toFixed(1)}
                       <span style={{ color: 'var(--border)' }}>·</span>
                       {shop.review_count} ревюта

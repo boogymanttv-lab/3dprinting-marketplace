@@ -73,7 +73,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
               {tab.label}
               {count > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full text-xs font-bold"
-                  style={{ background: active ? 'rgba(255,255,255,0.2)' : 'var(--bg3)' }}>
+                  style={{ background: active ? 'rgba(10,10,10,0.14)' : 'var(--bg3)' }}>
                   {count}
                 </span>
               )}

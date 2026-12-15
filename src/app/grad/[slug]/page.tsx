@@ -116,7 +116,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
       {/* Hero */}
       <section
         className="border-b py-12 px-4"
-        style={{ background: 'linear-gradient(180deg, rgba(240,138,36,0.06) 0%, transparent 100%)', borderColor: 'var(--border)' }}
+        style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}
       >
         <div className="max-w-3xl mx-auto text-center">
           <p className="text-xs mb-2" style={{ color: 'var(--muted)' }}>
@@ -151,7 +151,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
                     style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
                   >
                     <div className="w-14 h-14 rounded-xl flex items-center justify-center text-2xl mb-3 overflow-hidden relative flex-shrink-0"
-                      style={{ background: shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+                      style={{ background: shop.logo_url ? 'var(--bg3)' : 'var(--bg3)' }}>
                       {shop.logo_url
                         ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="56px" className="object-cover" />
                         : null

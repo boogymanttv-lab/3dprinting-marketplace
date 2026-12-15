@@ -226,7 +226,7 @@ export default function EditListingPage() {
       </div>
 
       {isFlagged && moderationNote && (
-        <div className="rounded-xl p-4 mb-5 text-sm" style={{ background: 'rgba(234,179,8,0.1)', border: '1px solid rgba(234,179,8,0.2)', color: '#eab308' }}>
+        <div className="rounded-xl p-4 mb-5 text-sm" style={{ background: 'rgba(234,179,8,0.1)', border: '1px solid rgba(234,179,8,0.2)', color: 'var(--warning)' }}>
           Тази обява беше свалена от екипа ни: <strong>{moderationNote}</strong>
           <br />Направи нужните промени и запази — обявата ще се маркира отново като редовна.
         </div>
@@ -253,7 +253,7 @@ export default function EditListingPage() {
                 </button>
                 {i === 0 && existingImages.length > 0 && (
                   <span className="absolute bottom-1 left-1 text-xs px-1.5 py-0.5 rounded font-bold"
-                    style={{ background: 'var(--accent)', color: '#1f1300' }}>Главна</span>
+                    style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>Главна</span>
                 )}
               </div>
             ))}
@@ -269,7 +269,7 @@ export default function EditListingPage() {
                   <X size={12} color="#fff" />
                 </button>
                 <span className="absolute bottom-1 left-1 text-xs px-1.5 py-0.5 rounded font-bold"
-                  style={{ background: 'rgba(240,138,36,0.8)', color: '#fff' }}>Нова</span>
+                  style={{ background: 'rgba(122,90,30,0.8)', color: '#fff' }}>Нова</span>
               </div>
             ))}
 
@@ -339,7 +339,7 @@ export default function EditListingPage() {
                   onClick={() => setForm(f => ({ ...f, condition: opt.key }))}
                   className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
                   style={{
-                    background: form.condition === opt.key ? 'rgba(240,138,36,0.1)' : 'var(--bg2)',
+                    background: form.condition === opt.key ? 'rgba(122,90,30,0.1)' : 'var(--bg2)',
                     border: `1.5px solid ${form.condition === opt.key ? 'var(--accent)' : 'var(--border)'}`,
                     color: form.condition === opt.key ? 'var(--accent)' : 'var(--muted)',
                   }}>
@@ -429,7 +429,7 @@ export default function EditListingPage() {
 
         {error && (
           <div className="rounded-xl px-4 py-3 text-sm"
-            style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
+            style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
             {error}
           </div>
         )}
@@ -443,8 +443,8 @@ export default function EditListingPage() {
           <button type="submit" disabled={loading || uploading}
             className="flex-1 py-4 rounded-xl font-bold text-base transition-opacity"
             style={{
-              background: 'linear-gradient(135deg, var(--accent), #e8590c)',
-              color: '#1f1300', border: 'none',
+              background: 'var(--accent)',
+              color: 'var(--on-accent)', border: 'none',
               opacity: loading || uploading ? 0.7 : 1, cursor: loading || uploading ? 'not-allowed' : 'pointer',
             }}>
             {uploading ? 'Качване...' : loading ? 'Запазване...' : 'Запази промените'}

@@ -100,7 +100,7 @@ export default function ForgotPasswordPage() {
 
           {error && (
             <div className="rounded-lg px-4 py-3 text-sm"
-              style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
+              style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
               {error}
             </div>
           )}
@@ -116,7 +116,7 @@ export default function ForgotPasswordPage() {
               <Turnstile onVerify={setCaptchaToken} onExpire={() => setCaptchaToken(null)} resetKey={captchaReset} />
               <button type="submit" disabled={loading || (captchaRequired && !captchaToken)}
                 className="w-full py-3 rounded-lg text-sm font-bold"
-                style={{ background: 'var(--accent)', color: '#1f1300', opacity: (loading || (captchaRequired && !captchaToken)) ? 0.7 : 1 }}>
+                style={{ background: 'var(--accent)', color: 'var(--on-accent)', opacity: (loading || (captchaRequired && !captchaToken)) ? 0.7 : 1 }}>
                 {loading ? 'Изпращане...' : 'Изпрати код'}
               </button>
             </>
@@ -138,7 +138,7 @@ export default function ForgotPasswordPage() {
               </div>
               <button type="submit" disabled={loading}
                 className="w-full py-3 rounded-lg text-sm font-bold"
-                style={{ background: 'var(--accent)', color: '#1f1300', opacity: loading ? 0.7 : 1 }}>
+                style={{ background: 'var(--accent)', color: 'var(--on-accent)', opacity: loading ? 0.7 : 1 }}>
                 {loading ? 'Запазване...' : 'Смени паролата и влез'}
               </button>
               <button type="button" onClick={() => { setStep('email'); setCode(''); setError('') }}

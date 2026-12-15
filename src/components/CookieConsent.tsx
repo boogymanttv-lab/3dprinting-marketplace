@@ -9,7 +9,7 @@ const SETTINGS_EVENT = '3dprintingbg:cookie-settings'
 export function CookieSettingsButton() {
   if (!analyticsEnabled) return null
   return (
-    <button type="button" className="text-xs hover:underline cursor-pointer" style={{ color: 'var(--muted)' }}
+    <button type="button" className="cursor-pointer text-sm text-muted transition-colors hover:text-ink"
       onClick={() => window.dispatchEvent(new Event(SETTINGS_EVENT))}>
       Настройки на бисквитките
     </button>
@@ -40,24 +40,21 @@ export function CookieConsent() {
       style={{ background: 'transparent' }}
     >
       <div
-        className="max-w-3xl mx-auto rounded-2xl border p-4 md:p-5 shadow-2xl flex flex-col md:flex-row items-start md:items-center gap-4"
-        style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
+        className="max-w-3xl mx-auto rounded-xl border border-line bg-white p-4 md:p-5 shadow-overlay flex flex-col md:flex-row items-start md:items-center gap-4"
       >
         <p className="text-sm flex-1" style={{ color: 'var(--text)' }}>
           Необходимите бисквитки поддържат входа и сесиите. С твое съгласие използваме Google Analytics, за да измерваме посещенията и действията в сайта. Можеш да промениш избора си по всяко време. Прочети повече в{' '}
-          <Link href="/privacy" style={{ color: 'var(--accent)' }} className="font-semibold">
+          <Link href="/privacy" className="font-medium text-ink underline underline-offset-2">
             Политиката за поверителност
           </Link>.
         </p>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => { saveAnalyticsConsent('denied'); setSettingsOpen(false) }}
-            className="px-4 py-2.5 rounded-xl border text-sm font-bold cursor-pointer"
-            style={{ background: 'var(--bg2)', color: 'var(--text)', borderColor: 'var(--border)' }}>
+            className="h-10 px-4 rounded-lg border border-line-strong bg-white text-sm font-semibold text-ink cursor-pointer hover:border-ink">
             Отказвам аналитични
           </button>
           <button type="button" onClick={() => { saveAnalyticsConsent('granted'); setSettingsOpen(false) }}
-            className="px-4 py-2.5 rounded-xl border text-sm font-bold cursor-pointer"
-            style={{ background: 'var(--bg2)', color: 'var(--text)', borderColor: 'var(--border)' }}>
+            className="h-10 px-4 rounded-lg border border-line-strong bg-white text-sm font-semibold text-ink cursor-pointer hover:border-ink">
             Приемам аналитични
           </button>
           {settingsOpen && consent && (

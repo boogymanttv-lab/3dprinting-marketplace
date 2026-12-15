@@ -98,9 +98,9 @@ export function PromoManager({ rows, plans }: { rows: PromoRow[]; plans: { id: s
               className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
           </label>
         </div>
-        {error && <p className="text-xs" style={{ color: '#f87171' }}>{error}</p>}
+        {error && <p className="text-xs" style={{ color: 'var(--danger)' }}>{error}</p>}
         <button type="submit" disabled={loading} className="text-sm font-bold px-5 py-2.5 rounded-xl"
-          style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.6 : 1 }}>
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.6 : 1 }}>
           {loading ? 'Създаване...' : 'Създай линк'}
         </button>
       </form>
@@ -133,7 +133,7 @@ export function PromoManager({ rows, plans }: { rows: PromoRow[]; plans: { id: s
                   </td>
                   <td className="px-4 py-3">
                     <span className="text-xs px-2 py-1 rounded-full"
-                      style={{ background: r.is_active ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)', color: r.is_active ? '#22c55e' : '#f87171' }}>
+                      style={{ background: r.is_active ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)', color: r.is_active ? 'var(--success)' : 'var(--danger)' }}>
                       {r.is_active ? 'Активен' : 'Спрян'}
                     </span>
                   </td>

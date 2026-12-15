@@ -67,8 +67,8 @@ export function PlansGrid({ plans, shop = null, checkoutPlans }: { plans: Plan[]
                 <span
                   className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full font-bold"
                   style={{
-                    background: interval === opt ? 'rgba(255,255,255,0.25)' : 'rgba(34,197,94,0.15)',
-                    color: interval === opt ? '#fff' : '#22c55e',
+                    background: interval === opt ? 'rgba(10,10,10,0.14)' : 'rgba(34,197,94,0.15)',
+                    color: interval === opt ? '#fff' : 'var(--success)',
                   }}
                 >
                   -17%
@@ -81,7 +81,7 @@ export function PlansGrid({ plans, shop = null, checkoutPlans }: { plans: Plan[]
 
       {error && (
         <p className="text-sm text-center mb-4 rounded-lg px-4 py-2.5 max-w-xl mx-auto"
-          style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171' }}>{error}</p>
+          style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)' }}>{error}</p>
       )}
       {shop && (
         <p className="text-sm text-center mb-6" style={{ color: 'var(--muted)' }}>
@@ -109,14 +109,14 @@ export function PlansGrid({ plans, shop = null, checkoutPlans }: { plans: Plan[]
               key={plan.id}
               className="rounded-2xl border p-5 relative flex flex-col"
               style={{
-                background: isPro ? 'rgba(240,138,36,0.05)' : 'var(--card)',
+                background: isPro ? 'rgba(122,90,30,0.05)' : 'var(--card)',
                 borderColor: isPro ? 'var(--accent)' : 'var(--border)',
               }}
             >
               {isPro && (
                 <div
                   className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap"
-                  style={{ background: 'var(--accent)', color: '#1f1300' }}
+                  style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                 >
                   Най-популярен
                 </div>
@@ -133,7 +133,7 @@ export function PlansGrid({ plans, shop = null, checkoutPlans }: { plans: Plan[]
                   {isFree ? 'завинаги' : periodLabel}
                 </p>
                 {monthlyEquivalent !== null && (
-                  <p className="text-xs mb-1" style={{ color: '#22c55e' }}>
+                  <p className="text-xs mb-1" style={{ color: 'var(--success)' }}>
                     ≈ {monthlyEquivalent.toFixed(2)} €/месец
                   </p>
                 )}
@@ -154,7 +154,7 @@ export function PlansGrid({ plans, shop = null, checkoutPlans }: { plans: Plan[]
               {shop ? (
                 plan.id === shop.planId ? (
                   <div className="text-center py-2.5 rounded-xl text-sm font-bold mt-auto"
-                    style={{ background: 'rgba(34,197,94,0.12)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.3)' }}>
+                    style={{ background: 'rgba(34,197,94,0.12)', color: 'var(--success)', border: '1px solid rgba(34,197,94,0.3)' }}>
                     ✓ Текущ план
                   </div>
                 ) : isFree ? (

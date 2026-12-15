@@ -9,9 +9,21 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { catalogHref, catalogPage, categoryScope } from '@/lib/seo'
 import Image from 'next/image'
+import { ArrowRight, CheckCircle2, MapPin, PencilRuler, Star } from 'lucide-react'
 import type { Listing, Shop, Category } from '@/types'
 import type { Metadata } from 'next'
 import { CatalogListImpression, SearchImpression } from '@/components/analytics/CatalogAnalytics'
+import { BULGARIAN_CITIES } from '@/lib/cities'
+import { cn } from '@/lib/utils'
+import { Container, SectionHeader } from '@/components/ui/Layout'
+import { ButtonLink } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/States'
+import { HomeHero } from '@/components/home/HomeHero'
+import { HowItWorks } from '@/components/home/HowItWorks'
+import { CategoryGrid } from '@/components/home/CategoryGrid'
+import { MakersSection, type FeaturedMaker } from '@/components/home/MakersSection'
+import { OpenRequests, type OpenRequest } from '@/components/home/OpenRequests'
+import { TrustSection, MakerCta } from '@/components/home/TrustAndMakerCta'
 
 const metadata: Metadata = {
   title: { absolute: '3DPrintingBG — Маркетплейс за 3D принтиране в България' },
@@ -53,9 +65,48 @@ const getHeroStats = unstable_cache(async () => {
     admin.from('listings').select('id', { count: 'exact', head: true }).eq('is_active', true).eq('is_request_order', false),
     admin.from('shops').select('city').eq('is_active', true).not('city', 'is', null),
   ])
-  const cityCount = new Set((cityRows ?? []).map(r => r.city?.trim().toLowerCase()).filter(Boolean)).size
-  return { shopCount: shopCount ?? 0, listingCount: listingCount ?? 0, cityCount }
-}, ['home-stats'], { revalidate: 300 })
+  const cityNames = [...new Set((cityRows ?? []).map(r => r.city?.trim().toLowerCase()).filter((c): c is string => Boolean(c)))]
+  return { shopCount: shopCount ?? 0, listingCount: listingCount ?? 0, cityCount: cityNames.length, cityNames }
+}, ['home-stats-v2'], { revalidate: 300 })
+
+// Landing-page showcase: real shops with products and the latest open requests.
+// A failure here only hides these sections; the catalog below still renders.
+const getShowcase = unstable_cache(async () => {
+  const admin = createAdminClient()
+  const [shops, requests] = await Promise.all([
+    admin.from('shops')
+      .select('id, name, slug, logo_url, city, description, rating, review_count, total_sales')
+      .eq('is_active', true)
+      .order('rating', { ascending: false })
+      .order('total_sales', { ascending: false })
+      .limit(24),
+    admin.from('requests')
+      .select('id, title, city, budget_min, budget_max, currency, created_at, category:categories(name)')
+      .eq('status', 'open')
+      .order('created_at', { ascending: false })
+      .limit(3),
+  ])
+  if (shops.error) console.error('Home showcase: shops unavailable', shops.error.code)
+  if (requests.error) console.error('Home showcase: requests unavailable', requests.error.code)
+
+  const shopRows = shops.data ?? []
+  const counts = new Map<string, number>()
+  if (shopRows.length) {
+    const { data: listingRows } = await admin.from('listings').select('shop_id')
+      .eq('is_active', true).eq('is_request_order', false).in('shop_id', shopRows.map(shop => shop.id))
+    for (const row of listingRows ?? []) counts.set(row.shop_id, (counts.get(row.shop_id) ?? 0) + 1)
+  }
+
+  const ranked: FeaturedMaker[] = shopRows
+    .map(shop => ({ ...shop, rating: Number(shop.rating ?? 0), review_count: shop.review_count ?? 0, total_sales: shop.total_sales ?? 0, listing_count: counts.get(shop.id) ?? 0 }))
+    .sort((a, b) =>
+      Number(b.review_count > 0) - Number(a.review_count > 0) ||
+      b.rating - a.rating || b.total_sales - a.total_sales || b.listing_count - a.listing_count)
+  const withProducts = ranked.filter(shop => shop.listing_count > 0)
+  const makers = (withProducts.length >= 3 ? withProducts : ranked).slice(0, 6)
+
+  return { makers, requests: (requests.data ?? []) as unknown as OpenRequest[] }
+}, ['home-showcase'], { revalidate: 60 })
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams
@@ -64,8 +115,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   if (page === null || (tab !== 'listings' && tab !== 'stores') || (tab === 'stores' && page > 1)) notFound()
   if (params.q !== undefined && typeof params.q !== 'string') notFound()
   // Категории и статистики от кеша, паралелно
-  const [allCategories, heroStats] = await Promise.all([getCategories(), getHeroStats()])
-  const { shopCount, listingCount, cityCount } = heroStats
+  const landing = tab === 'listings' && page === 1 && !params.q && params.category === undefined && params.sub === undefined
+  const [allCategories, heroStats, showcase] = await Promise.all([
+    getCategories(),
+    getHeroStats(),
+    landing ? getShowcase() : null,
+  ])
+  const { shopCount, cityCount, cityNames } = heroStats
+  const makerCities = BULGARIAN_CITIES
+    .filter(city => cityNames.some(name => name.includes(city.name.toLowerCase())))
+    .slice(0, 12)
 
   const parentCats = allCategories?.filter(c => !c.parent_id) ?? []
   const subCats = allCategories?.filter(c => c.parent_id) ?? []
@@ -123,187 +182,193 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const filters = { category: params.category, sub: params.sub, q: params.q }
   const pageHref = (n: number) => catalogHref('/', filters, n)
 
+  const selectedSubName = parent ? subCats.find(category => category.parent_id === parent.id && category.slug === params.sub)?.name : undefined
+  const catalogTitle = tab === 'stores'
+    ? 'Онлайн магазини'
+    : params.q?.trim()
+      ? `Резултати за „${params.q.trim()}“`
+      : parent
+        ? [parent.name, selectedSubName].filter(Boolean).join(' · ')
+        : 'Готови изделия'
+
+  const tabs = (
+    <div role="tablist" aria-label="Изглед на каталога" className="inline-flex rounded-lg border border-line bg-subtle p-1">
+      {[
+        { label: 'Изделия', key: 'listings' },
+        { label: 'Магазини', key: 'stores' },
+      ].map(t => (
+        <Link
+          key={t.key}
+          role="tab"
+          aria-selected={tab === t.key}
+          href={catalogHref('/', { ...filters, tab: t.key === 'stores' ? t.key : undefined })}
+          className={cn(
+            'inline-flex h-9 items-center rounded-md px-4 text-sm font-medium transition-colors',
+            tab === t.key ? 'bg-white text-ink shadow-xs' : 'text-muted hover:text-ink',
+          )}
+        >
+          {t.label}
+        </Link>
+      ))}
+    </div>
+  )
+
+  const pagerClass = 'inline-flex h-10 items-center rounded-lg border border-line-strong bg-white px-4 text-sm font-medium text-ink transition-colors hover:border-ink'
+
   return (
     <div>
       {(params.deactivated === '1' || params.account_deleted === '1') && (
-        <div className="px-4 pt-4 max-w-3xl mx-auto">
-          <div className="rounded-xl px-5 py-3.5 text-sm text-center font-semibold"
-            style={{ background: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.2)' }}>
+        <Container className="pt-6">
+          <div role="status" className="mx-auto flex max-w-3xl items-center gap-3 rounded-xl border border-success/20 bg-success-soft px-5 py-3.5 text-sm font-medium text-success">
+            <CheckCircle2 size={18} aria-hidden="true" className="shrink-0" />
             {params.account_deleted === '1'
               ? 'Акаунтът ти беше изтрит завинаги. Съжаляваме, че си тръгваш!'
               : 'Акаунтът ти е временно затворен. Влез отново по всяко време, за да върнеш всичко.'}
           </div>
-        </div>
+        </Container>
       )}
-      {/* Hero */}
-      <section
-        className="border-b py-7 md:py-9 px-4 text-center"
-        style={{ background: 'linear-gradient(180deg, rgba(240,138,36,0.12) 0%, rgba(14,165,233,0.04) 60%, transparent 100%)', borderColor: 'var(--border)' }}
-      >
-        <h1 className="text-3xl md:text-5xl font-black leading-tight mb-2 tracking-tight">
-          Пазарът за{' '}
-          <span style={{ color: 'var(--accent)' }}>3D принтиране</span>
-        </h1>
-        <p className="text-sm md:text-base mb-5 max-w-xl mx-auto" style={{ color: 'var(--muted)' }}>
-          Купувай и продавай филамент, принтери и 3D принтирани продукти
-        </p>
-        <SearchBar defaultValue={params.q} />
 
-        {(shopCount ?? 0) > 0 && (
-          <div className="flex items-center justify-center gap-6 sm:gap-10 mt-5 flex-wrap">
-            <div className="text-center">
-              <div className="text-2xl font-black" style={{ color: 'var(--accent)' }}>{shopCount}</div>
-              <div className="text-xs" style={{ color: 'var(--muted)' }}>{shopCount === 1 ? 'магазин' : 'магазина'}</div>
-            </div>
-            <div className="text-center">
-              <div className="text-2xl font-black" style={{ color: 'var(--accent)' }}>{listingCount ?? 0}</div>
-              <div className="text-xs" style={{ color: 'var(--muted)' }}>{listingCount === 1 ? 'обява' : 'обяви'}</div>
-            </div>
-            {cityCount > 0 && (
-              <div className="text-center">
-                <div className="text-2xl font-black" style={{ color: 'var(--accent)' }}>{cityCount}</div>
-                <div className="text-xs" style={{ color: 'var(--muted)' }}>{cityCount === 1 ? 'град' : 'града'}</div>
+      {landing && (
+        <>
+          <HomeHero />
+          <HowItWorks />
+          <CategoryGrid parents={parentCats as Category[]} subcategories={subCats as Category[]} />
+        </>
+      )}
+
+      {/* Catalog: ready-made products (and the shops tab). Same URLs, filters and pagination as before. */}
+      <section id="catalog" aria-labelledby="catalog-title"
+        className={cn(landing ? 'border-t border-line py-16 md:py-24' : 'pt-10 pb-16 md:pt-14 md:pb-20')}>
+        <Container>
+          {landing ? (
+            <SectionHeader
+              id="catalog-title"
+              eyebrow="Каталог"
+              title="Готови изделия"
+              description="3D принтирани изделия, принтери, материали и части от магазините в платформата."
+              action={tabs}
+            />
+          ) : (
+            <div className="mb-8 flex flex-col gap-6 md:mb-10">
+              <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+                <div>
+                  <p className="eyebrow mb-3">Каталог</p>
+                  <h1 id="catalog-title" className="text-3xl leading-tight font-semibold text-ink md:text-4xl">
+                    {catalogTitle}
+                  </h1>
+                  {tab === 'listings' && (
+                    <p className="mt-2 text-sm text-muted">
+                      {listingTotal} {listingTotal === 1 ? 'резултат' : 'резултата'}
+                      {page > 1 && ` · страница ${page} от ${totalPages}`}
+                    </p>
+                  )}
+                </div>
+                {tabs}
               </div>
-            )}
-          </div>
-        )}
+              <div className="max-w-xl"><SearchBar defaultValue={params.q} /></div>
+            </div>
+          )}
+
+          {tab === 'listings' && (
+            <div className="mb-8">
+              <Suspense>
+                <CategoryBar
+                  categories={parentCats as Category[]}
+                  subCategories={subCats as Category[]}
+                  activeCategory={params.category}
+                  activeSub={params.sub}
+                />
+              </Suspense>
+            </div>
+          )}
+
+          {tab === 'listings' ? (
+            <>
+              {list === 'search_results' && page === 1 && <SearchImpression area="listings" count={listingTotal} />}
+              {listings && listings.length > 0 ? (
+                <>
+                  <CatalogListImpression list={list} ids={listings.map(l => l.id)} />
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+                    {listings.map((l, index) => (
+                      <ListingCard key={l.id} listing={l} list={list} index={index} />
+                    ))}
+                  </div>
+
+                  {totalPages > 1 && (
+                    <nav aria-label="Страници" className="mt-10 flex items-center justify-center gap-3">
+                      {page > 1 && <Link href={pageHref(page - 1)} className={pagerClass}>← Назад</Link>}
+                      <span className="px-2 text-sm text-muted">
+                        Страница {page} от {totalPages}
+                      </span>
+                      {page < totalPages && <Link href={pageHref(page + 1)} className={pagerClass}>Напред →</Link>}
+                    </nav>
+                  )}
+                </>
+              ) : (
+                <EmptyState
+                  icon={<PencilRuler size={20} aria-hidden="true" />}
+                  title="Няма намерени изделия"
+                  description="Опитай с други думи или друга категория. Ако търсиш нещо специфично, опиши го в заявка и производителите ще ти изпратят оферти."
+                  action={
+                    <ButtonLink href="/requests/new" variant="accent" trailing={<ArrowRight size={16} aria-hidden="true" />}>
+                      Заяви изработка
+                    </ButtonLink>
+                  }
+                />
+              )}
+            </>
+          ) : shops && shops.length > 0 ? (
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {shops.map(shop => (
+                <li key={shop.id}>
+                  <Link href={`/stores/${shop.slug}`}
+                    className="flex h-full flex-col rounded-xl border border-line bg-white p-5 transition-[border-color,box-shadow] duration-200 hover:border-line-strong hover:shadow-raised sm:p-6">
+                    <div className="flex items-center gap-3.5">
+                      <span className="relative inline-flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-sand font-semibold text-ink">
+                        {shop.logo_url
+                          ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="48px" className="object-cover" />
+                          : shop.name.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-base font-semibold text-ink">{shop.name}</span>
+                        {shop.city && (
+                          <span className="mt-0.5 flex items-center gap-1 text-sm text-muted"><MapPin size={13} aria-hidden="true" /> {shop.city}</span>
+                        )}
+                      </span>
+                    </div>
+                    <p className="mt-4 mb-5 line-clamp-2 text-sm text-muted">{shop.description ?? 'Без описание'}</p>
+                    <dl className="mt-auto grid grid-cols-2 gap-2 border-t border-line pt-4 text-sm">
+                      <div>
+                        <dt className="text-xs text-muted">Продажби</dt>
+                        <dd className="mt-0.5 font-semibold text-ink">{shop.total_sales}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted">Рейтинг</dt>
+                        <dd className="mt-0.5 flex items-center gap-1 font-semibold text-ink">
+                          {shop.rating > 0 ? <><Star size={13} className="fill-gold text-gold" aria-hidden="true" />{shop.rating.toFixed(1)}</> : '—'}
+                        </dd>
+                      </div>
+                    </dl>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title="Все още няма магазини" description="Магазините ще се появят тук, щом бъдат одобрени." />
+          )}
+        </Container>
       </section>
 
-      {/* Category chips */}
-      <Suspense>
-        <CategoryBar
-          categories={parentCats as Category[]}
-          subCategories={subCats as Category[]}
-          activeCategory={params.category}
-          activeSub={params.sub}
-        />
-      </Suspense>
-
-      {/* Tabs */}
-      <div
-        className="px-4 max-w-7xl mx-auto flex gap-1 border-b mt-4"
-        style={{ borderColor: 'var(--border)' }}
-      >
-        {[
-          { label: 'Обяви', key: 'listings' },
-          { label: 'Онлайн магазини', key: 'stores' },
-        ].map(t => (
-          <Link
-            key={t.key}
-            href={catalogHref('/', { ...filters, tab: t.key === 'stores' ? t.key : undefined })}
-            className="px-5 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors"
-            style={{
-              color: tab === t.key ? 'var(--accent)' : 'var(--muted)',
-              borderBottomColor: tab === t.key ? 'var(--accent)' : 'transparent',
-            }}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </div>
-
-      {/* Content */}
-      <div className="max-w-7xl mx-auto px-4 py-7">
-        {tab === 'listings' ? (
-          <>
-            {list === 'search_results' && page === 1 && <SearchImpression area="listings" count={listingTotal} />}
-            {listings && listings.length > 0 ? (
-              <>
-                <CatalogListImpression list={list} ids={listings.map(l => l.id)} />
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                  {listings.map((l, index) => (
-                    <ListingCard key={l.id} listing={l} list={list} index={index} />
-                  ))}
-                </div>
-
-                {totalPages > 1 && (
-                  <div className="flex items-center justify-center gap-2 mt-8">
-                    {page > 1 && <Link
-                      href={pageHref(page - 1)}
-                      aria-disabled={page <= 1}
-                      className="px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
-                      style={{
-                        color: page <= 1 ? 'var(--muted)' : 'var(--text)',
-                        background: 'var(--card)',
-                        border: '1px solid var(--border)',
-                        pointerEvents: page <= 1 ? 'none' : 'auto',
-                        opacity: page <= 1 ? 0.5 : 1,
-                      }}
-                    >
-                      ← Назад
-                    </Link>}
-                    <span className="text-sm px-3" style={{ color: 'var(--muted)' }}>
-                      Страница {page} от {totalPages}
-                    </span>
-                    {page < totalPages && <Link
-                      href={pageHref(page + 1)}
-                      aria-disabled={page >= totalPages}
-                      className="px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
-                      style={{
-                        color: page >= totalPages ? 'var(--muted)' : 'var(--text)',
-                        background: 'var(--card)',
-                        border: '1px solid var(--border)',
-                        pointerEvents: page >= totalPages ? 'none' : 'auto',
-                        opacity: page >= totalPages ? 0.5 : 1,
-                      }}
-                    >
-                      Напред →
-                    </Link>}
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="text-center py-24" style={{ color: 'var(--muted)' }}>
-                <p className="font-semibold">Няма намерени обяви</p>
-                <p className="text-sm mt-1">Опитай с различни ключови думи</p>
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {shops?.map(shop => (
-              <Link key={shop.id} href={`/stores/${shop.slug}`}>
-                <div
-                  className="rounded-2xl border p-6 transition-all hover:-translate-y-0.5 cursor-pointer"
-                  style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
-                >
-                  <div className="w-14 h-14 rounded-xl flex items-center justify-center text-2xl mb-3 overflow-hidden relative flex-shrink-0"
-                    style={{ background: shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
-                    {shop.logo_url
-                      ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="56px" className="object-cover" />
-                      : null
-                    }
-                  </div>
-                  <h3 className="text-base font-bold mb-1">{shop.name}</h3>
-                  <p className="text-xs mb-3 line-clamp-2" style={{ color: 'var(--muted)' }}>
-                    {shop.description ?? 'Без описание'}
-                  </p>
-                  <div className="flex gap-5">
-                    <div>
-                      <div className="text-lg font-black" style={{ color: 'var(--accent)' }}>{shop.total_sales}</div>
-                      <div className="text-xs" style={{ color: 'var(--muted)' }}>Продажби</div>
-                    </div>
-                    <div>
-                      <div className="text-lg font-black" style={{ color: 'var(--accent)' }}>
-                        {shop.rating > 0 ? shop.rating.toFixed(1) : '—'}
-                      </div>
-                      <div className="text-xs" style={{ color: 'var(--muted)' }}>Рейтинг </div>
-                    </div>
-                    {shop.city && (
-                      <div>
-                        <div className="text-sm font-semibold">{shop.city}</div>
-                        <div className="text-xs" style={{ color: 'var(--muted)' }}>Локация</div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-
       {tab === 'listings' && <RecentlyViewedSection />}
+
+      {landing && showcase && (
+        <>
+          <MakersSection makers={showcase.makers} shopCount={shopCount} cityCount={cityCount} cities={makerCities} />
+          <OpenRequests requests={showcase.requests} />
+          <TrustSection />
+          <MakerCta />
+        </>
+      )}
     </div>
   )
 }

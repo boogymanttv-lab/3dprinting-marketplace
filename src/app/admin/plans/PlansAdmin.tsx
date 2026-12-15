@@ -116,7 +116,7 @@ export function PlansAdmin({ plans }: { plans: AdminPlanRow[] }) {
             <p className="text-xs" style={label}>Празно поле за обяви = без лимит.</p>
 
             {!isFree && (!p.has_stripe_monthly || !p.has_stripe_yearly) && (
-              <p className="text-xs" style={{ color: '#eab308' }}>
+              <p className="text-xs" style={{ color: 'var(--warning)' }}>
                 Няма Stripe цена за {[!p.has_stripe_monthly && 'месечно', !p.has_stripe_yearly && 'годишно'].filter(Boolean).join(' и ')} —
                 натисни Запази, за да се създаде.
               </p>
@@ -144,12 +144,12 @@ export function PlansAdmin({ plans }: { plans: AdminPlanRow[] }) {
             )}
 
             {msg?.id === p.id && (
-              <p className="text-xs" style={{ color: msg.ok ? 'var(--green)' : '#f87171' }}>{msg.text}</p>
+              <p className="text-xs" style={{ color: msg.ok ? 'var(--green)' : 'var(--danger)' }}>{msg.text}</p>
             )}
 
             <button onClick={() => save(p)} disabled={busy !== null}
               className="text-sm font-bold px-5 py-2.5 rounded-xl"
-              style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: busy && busy !== p.id ? 0.5 : 1, cursor: 'pointer' }}>
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: busy && busy !== p.id ? 0.5 : 1, cursor: 'pointer' }}>
               {busy === p.id ? 'Запис...' : 'Запази'}
             </button>
           </div>

@@ -72,7 +72,7 @@ export default function SafetyPage() {
             <div className="flex items-start gap-4">
               <div
                 className="w-10 h-10 rounded-xl flex items-center justify-center text-lg font-black flex-shrink-0"
-                style={{ background: 'rgba(240,138,36,0.12)', color: 'var(--accent)' }}
+                style={{ background: 'rgba(122,90,30,0.12)', color: 'var(--accent)' }}
               >
                 {step.n}
               </div>
@@ -81,7 +81,7 @@ export default function SafetyPage() {
                 <p className="text-sm leading-relaxed mb-3" style={{ color: 'var(--muted)' }}>{step.text}</p>
                 <p
                   className="text-sm leading-relaxed font-semibold rounded-lg px-4 py-3"
-                  style={{ background: 'rgba(240,138,36,0.08)', color: 'var(--accent)', border: '1px solid rgba(240,138,36,0.2)' }}
+                  style={{ background: 'rgba(122,90,30,0.08)', color: 'var(--accent)', border: '1px solid rgba(122,90,30,0.2)' }}
                 >
                   {step.warn}
                 </p>
@@ -102,7 +102,7 @@ export default function SafetyPage() {
         <ul className="space-y-3">
           {RULES.map((rule, i) => (
             <li key={i} className="text-sm leading-relaxed flex items-start gap-2.5" style={{ color: 'var(--text)' }}>
-              <span className="flex-shrink-0 mt-0.5" style={{ color: '#ef4444' }}>●</span>
+              <span className="flex-shrink-0 mt-0.5" style={{ color: 'var(--danger)' }}>●</span>
               {rule}
             </li>
           ))}
@@ -131,7 +131,7 @@ export default function SafetyPage() {
         <a
           href="mailto:wellecfx@gmail.com?subject=Сигнал за подозрителна активност"
           className="inline-block px-6 py-3 rounded-xl font-bold text-sm"
-          style={{ background: 'linear-gradient(135deg, var(--accent), #e8590c)', color: '#1f1300' }}
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
         >
           Докладвай проблем
         </a>

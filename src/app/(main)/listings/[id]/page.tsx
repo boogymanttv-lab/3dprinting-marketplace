@@ -189,11 +189,11 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
       />
       {/* Breadcrumb */}
       <nav className="flex items-center gap-2 text-xs mb-6" style={{ color: 'var(--muted)' }}>
-        <Link href="/" className="hover:text-white transition-colors">Начало</Link>
+        <Link href="/" className="hover:text-ink transition-colors">Начало</Link>
         <span>›</span>
         {categoryParent && (
           <>
-            <Link href={`/category/${categoryParent.slug}`} className="hover:text-white transition-colors">
+            <Link href={`/category/${categoryParent.slug}`} className="hover:text-ink transition-colors">
               {categoryParent.name}
             </Link>
             <span>›</span>
@@ -202,7 +202,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         {l.category && (
           <Link
             href={categoryParent ? `/category/${categoryParent.slug}?sub=${l.category.slug}` : `/category/${l.category.slug}`}
-            className="hover:text-white transition-colors"
+            className="hover:text-ink transition-colors"
           >
             {l.category.name}
           </Link>
@@ -270,7 +270,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
 
             {l.material && (
               <span className="inline-block text-xs font-bold px-2.5 py-1 rounded-lg mb-4"
-                style={{ background: 'rgba(255,255,255,0.08)', color: '#cfcfcf' }}>
+                style={{ background: 'rgba(10,10,10,0.05)', color: 'var(--muted)' }}>
                 {MATERIAL_LABELS[l.material]}
               </span>
             )}
@@ -292,7 +292,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
           <div className="rounded-2xl border p-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
             <div className="flex items-center gap-3 mb-4">
               <div className="w-12 h-12 rounded-xl flex items-center justify-center text-xl flex-shrink-0 overflow-hidden relative"
-                style={{ background: l.shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+                style={{ background: l.shop.logo_url ? 'var(--bg3)' : 'var(--bg3)' }}>
                 {l.shop.logo_url
                   ? <Image src={l.shop.logo_url} alt={`${l.shop.name} лого`} fill sizes="48px" className="object-cover" />
                   : null
@@ -305,7 +305,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
                 </p>
                 <p className="text-xs flex items-center gap-1" style={{ color: 'var(--muted)' }}>
                   {l.shop.rating > 0 && (
-                    <><Star size={11} className="fill-amber-400 text-amber-400" />
+                    <><Star size={11} className="fill-gold text-gold" />
                     {l.shop.rating.toFixed(1)} · </>
                   )}
                   {l.shop.review_count} ревюта

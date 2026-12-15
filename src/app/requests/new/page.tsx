@@ -258,7 +258,7 @@ export default function NewRequestPage() {
 
         {error && (
           <div className="rounded-xl px-4 py-3 text-sm"
-            style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
+            style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
             {error}
           </div>
         )}
@@ -266,8 +266,8 @@ export default function NewRequestPage() {
         <button type="submit" disabled={loading}
           className="w-full py-4 rounded-xl font-bold text-base transition-opacity"
           style={{
-            background: 'linear-gradient(135deg, var(--accent), #e8590c)',
-            color: '#1f1300', border: 'none',
+            background: 'var(--accent)',
+            color: 'var(--on-accent)', border: 'none',
             opacity: loading ? 0.7 : 1,
           }}>
           {loading ? 'Публикуване...' : 'Публикувай заявката'}

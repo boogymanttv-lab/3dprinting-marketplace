@@ -66,7 +66,7 @@ export function AdminOrderActions({ orderId, status, canDelete }: Props) {
               onClick={deleteOrder}
               disabled={loading}
               className="text-xs px-2 py-1.5 rounded-lg font-bold"
-              style={{ background: '#ef4444', color: '#fff', border: 'none', cursor: 'pointer' }}
+              style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: 'pointer' }}
             >
               Сигурен?
             </button>
@@ -85,7 +85,7 @@ export function AdminOrderActions({ orderId, status, canDelete }: Props) {
             disabled={loading}
             title="Изтрий поръчката завинаги"
             className="text-xs px-2 py-1.5 rounded-lg"
-            style={{ border: '1px solid rgba(239,68,68,0.3)', color: '#f87171', background: 'transparent', cursor: 'pointer' }}
+            style={{ border: '1px solid rgba(239,68,68,0.3)', color: 'var(--danger)', background: 'transparent', cursor: 'pointer' }}
           >
             
           </button>

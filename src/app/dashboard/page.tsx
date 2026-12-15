@@ -56,7 +56,7 @@ export default async function DashboardPage() {
       <aside>
         <div className="rounded-2xl border p-5 mb-4" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
           <div className="w-12 h-12 rounded-xl flex items-center justify-center text-xl mb-3 overflow-hidden relative flex-shrink-0"
-            style={{ background: shop.logo_url ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+            style={{ background: shop.logo_url ? 'var(--bg3)' : 'var(--bg3)' }}>
             {shop.logo_url
               ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill className="object-cover" />
               : null
@@ -123,7 +123,7 @@ export default async function DashboardPage() {
           ].map((stat, i) => (
             <div key={i} className="rounded-xl border p-4"
               style={{
-                background: stat.highlight && (newOrderCount ?? 0) > 0 ? 'rgba(240,138,36,0.05)' : 'var(--card)',
+                background: stat.highlight && (newOrderCount ?? 0) > 0 ? 'rgba(122,90,30,0.05)' : 'var(--card)',
                 borderColor: stat.highlight && (newOrderCount ?? 0) > 0 ? 'var(--accent)' : 'var(--border)',
               }}>
               <div className="mb-2" style={{ color: 'var(--muted)' }}>{stat.icon}</div>

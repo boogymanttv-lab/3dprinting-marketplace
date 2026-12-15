@@ -136,8 +136,8 @@ export default function CartPage() {
   }
 
   const inputStyle = {
-    background: 'rgba(240,138,36,0.06)',
-    border: '1px solid #2c6173',
+    background: 'rgba(122,90,30,0.06)',
+    border: '1px solid #CFCEC9',
     color: 'var(--text)',
   }
 
@@ -162,7 +162,7 @@ export default function CartPage() {
           <p className="font-bold text-lg mb-1">Количката е празна</p>
           <p className="text-sm mb-6" style={{ color: 'var(--muted)' }}>Разгледай обявите и добави продукти</p>
           <Link href="/" className="inline-flex px-6 py-3 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}>
             Разгледай обяви
           </Link>
         </div>
@@ -206,7 +206,7 @@ export default function CartPage() {
                         {formatPrice(item.price * item.qty, item.currency)}
                       </p>
                       <button onClick={() => remove(item.listingId)} className="flex-shrink-0 p-1.5 rounded-lg"
-                        style={{ background: 'transparent', border: 'none', color: '#f87171', cursor: 'pointer' }}>
+                        style={{ background: 'transparent', border: 'none', color: 'var(--danger)', cursor: 'pointer' }}>
                         <Trash2 size={14} />
                       </button>
                     </div>
@@ -225,8 +225,8 @@ export default function CartPage() {
                   className="flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all"
                   style={{
                     background: deliveryType === opt.key ? 'var(--accent)' : 'transparent',
-                    border: `1.5px solid ${deliveryType === opt.key ? 'var(--accent)' : 'rgba(255,255,255,0.22)'}`,
-                    color: deliveryType === opt.key ? '#1f1300' : 'var(--text)',
+                    border: `1.5px solid ${deliveryType === opt.key ? 'var(--accent)' : 'rgba(10,10,10,0.14)'}`,
+                    color: deliveryType === opt.key ? 'var(--on-accent)' : 'var(--text)',
                   }}>
                   {opt.label}
                 </button>
@@ -243,8 +243,8 @@ export default function CartPage() {
                         className="flex-1 flex flex-col items-center gap-1 py-2.5 rounded-xl text-xs font-semibold transition-all"
                         style={{
                           background: courier === c.key ? 'var(--accent)' : 'transparent',
-                          border: `1.5px solid ${courier === c.key ? 'var(--accent)' : 'rgba(255,255,255,0.22)'}`,
-                          color: courier === c.key ? '#1f1300' : 'var(--text)',
+                          border: `1.5px solid ${courier === c.key ? 'var(--accent)' : 'rgba(10,10,10,0.14)'}`,
+                          color: courier === c.key ? 'var(--on-accent)' : 'var(--text)',
                         }}>
                         {c.label}
                       </button>
@@ -293,7 +293,7 @@ export default function CartPage() {
           </div>
 
           {error && (
-            <p className="text-xs mb-4 rounded-lg px-3 py-2" style={{ background: 'rgba(239,68,68,0.08)', color: '#f87171' }}>
+            <p className="text-xs mb-4 rounded-lg px-3 py-2" style={{ background: 'rgba(239,68,68,0.08)', color: 'var(--danger)' }}>
               {error}
             </p>
           )}
@@ -305,7 +305,7 @@ export default function CartPage() {
 
           <button onClick={handleCheckout} disabled={loading}
             className="w-full py-3.5 rounded-xl text-sm font-bold transition-opacity flex items-center justify-center gap-2"
-            style={{ background: 'linear-gradient(135deg, var(--accent), #e8590c)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
             <ShoppingCart size={16} />
             {loading ? 'Обработка...' : `Поръчай — ${formatPrice(grandTotal)}`}
           </button>

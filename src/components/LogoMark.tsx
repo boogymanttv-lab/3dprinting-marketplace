@@ -1,20 +1,27 @@
-export function LogoMark({ size = 56 }: { size?: number }) {
+/**
+ * 3DPrintingBG mark: a nozzle over three printed layers, the top layer in gold.
+ * Flat ink and gold only, so it reads at 20px and prints in one colour.
+ */
+export function LogoMark({ size = 56, className }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <linearGradient id="logomark-grad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#f08a24" />
-          <stop offset="1" stopColor="#f59e0b" />
-        </linearGradient>
-      </defs>
-      <rect width="36" height="36" rx="9" fill="url(#logomark-grad)" />
-      <rect x="15" y="5" width="6" height="6" rx="1.5" fill="white" fillOpacity="0.95" />
-      <polygon points="15,11 18,15 21,11" fill="white" fillOpacity="0.95" />
-      <polygon points="18,15 27,19.5 18,24 9,19.5" fill="white" fillOpacity="0.97" />
-      <polygon points="9,19.5 9,27 18,31.5 18,24" fill="white" fillOpacity="0.62" />
-      <polygon points="27,19.5 27,27 18,31.5 18,24" fill="white" fillOpacity="0.82" />
-      <line x1="18.5" y1="26" x2="26.5" y2="21.8" stroke="#f08a24" strokeWidth="0.8" strokeOpacity="0.55" />
-      <line x1="18.5" y1="28.5" x2="26.5" y2="24.3" stroke="#f08a24" strokeWidth="0.8" strokeOpacity="0.55" />
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" className={className}>
+      <rect width="32" height="32" rx="7" fill="#0A0A0A" />
+      <path d="M12.5 5.5h7v3.2L17.6 11h-3.2l-1.9-2.3V5.5Z" fill="#FFFFFF" />
+      <rect x="11" y="14" width="10" height="2.6" rx="1.3" fill="#C9A46A" />
+      <rect x="9" y="18.2" width="14" height="2.6" rx="1.3" fill="#FFFFFF" />
+      <rect x="7" y="22.4" width="18" height="2.6" rx="1.3" fill="#FFFFFF" />
     </svg>
+  )
+}
+
+/** Mark + wordmark. The wordmark is real text so it stays crisp and searchable. */
+export function Logo({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-2.5">
+      <LogoMark size={compact ? 28 : 32} className="shrink-0" />
+      <span className="text-[17px] font-semibold tracking-[-0.02em] text-ink sm:text-lg">
+        3DPrinting<span className="text-gold">BG</span>
+      </span>
+    </span>
   )
 }

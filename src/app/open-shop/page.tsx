@@ -281,7 +281,7 @@ function OpenShopForm() {
               <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold"
                 style={{
                   background: item.done ? 'rgba(34,197,94,0.15)' : 'var(--bg3)',
-                  color: item.done ? '#22c55e' : 'var(--muted)',
+                  color: item.done ? 'var(--success)' : 'var(--muted)',
                   border: `1.5px solid ${item.done ? 'rgba(34,197,94,0.4)' : 'var(--border)'}`,
                   transition: 'all 0.4s',
                 }}>
@@ -305,7 +305,7 @@ function OpenShopForm() {
         <div className="relative inline-flex items-center justify-center mb-6">
           <div className="w-28 h-28 rounded-full flex items-center justify-center"
             style={{ background: 'rgba(34,197,94,0.12)', border: '3px solid rgba(34,197,94,0.4)' }}>
-            <span className="text-5xl font-black" style={{ animation: 'pop 0.4s ease-out', color: '#22c55e' }}>✓</span>
+            <span className="text-5xl font-black" style={{ animation: 'pop 0.4s ease-out', color: 'var(--success)' }}>✓</span>
           </div>
         </div>
 
@@ -319,7 +319,7 @@ function OpenShopForm() {
           <Link
             href="/dashboard/listings/new"
             className="px-8 py-3.5 rounded-xl text-sm font-bold text-center"
-            style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}
           >
             Добави първа обява
           </Link>
@@ -353,7 +353,7 @@ function OpenShopForm() {
 
       {promo && (
         <div className="rounded-xl px-4 py-3 mb-8 text-sm"
-          style={{ background: 'rgba(240,138,36,0.1)', border: '1px solid rgba(240,138,36,0.3)', color: 'var(--accent)' }}>
+          style={{ background: 'rgba(122,90,30,0.1)', border: '1px solid rgba(122,90,30,0.3)', color: 'var(--accent)' }}>
           Имаш <strong>{promo.days} дни безплатно</strong> на план <strong>{promo.planName}</strong> — без карта и без абонамент.
           След този период магазинът преминава на Free (обявите над лимита се скриват, не се трият).
         </div>
@@ -440,7 +440,7 @@ function OpenShopForm() {
               </div>
             </div>
 
-            {error && <p className="text-xs" style={{ color: '#f87171' }}>{error}</p>}
+            {error && <p className="text-xs" style={{ color: 'var(--danger)' }}>{error}</p>}
 
             <div className="flex gap-3 pt-2">
               <Link href="/plans" className="flex-1 py-2.5 text-center rounded-xl text-sm font-semibold"
@@ -454,7 +454,7 @@ function OpenShopForm() {
                 setError(''); setStep(2)
               }}
                 className="flex-[2] py-2.5 rounded-xl text-sm font-bold"
-                style={{ background: 'var(--accent)', color: '#1f1300', border: 'none' }}>
+                style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none' }}>
                 Продължи →
               </button>
             </div>
@@ -496,7 +496,7 @@ function OpenShopForm() {
               ))}
             </div>
 
-            {error && <p className="text-xs" style={{ color: '#f87171' }}>{error}</p>}
+            {error && <p className="text-xs" style={{ color: 'var(--danger)' }}>{error}</p>}
 
             <div className="flex gap-3 pt-2">
               <button type="button" onClick={() => setStep(1)}
@@ -506,7 +506,7 @@ function OpenShopForm() {
               </button>
               <button type="submit" disabled={loading}
                 className="flex-[2] py-2.5 rounded-xl text-sm font-bold transition-opacity"
-                style={{ background: 'linear-gradient(135deg, var(--accent), #e8590c)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
+                style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
                 {loading ? 'Създаване...' : 'Създай магазин'}
               </button>
             </div>

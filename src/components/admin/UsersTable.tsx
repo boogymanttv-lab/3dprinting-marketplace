@@ -75,18 +75,18 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-1.5">
                     {u.email_confirmed
-                      ? <CheckCircle2 size={14} style={{ color: '#22c55e' }} />
-                      : <XCircle size={14} style={{ color: '#f87171' }} />}
+                      ? <CheckCircle2 size={14} style={{ color: 'var(--success)' }} />
+                      : <XCircle size={14} style={{ color: 'var(--danger)' }} />}
                     <span style={{ color: 'var(--muted)' }}>{u.email}</span>
                   </div>
                 </td>
                 <td className="px-4 py-3">
                   {u.is_deactivated ? (
-                    <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full" style={{ background: 'rgba(234,179,8,0.12)', color: '#eab308' }}>
+                    <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full" style={{ background: 'rgba(234,179,8,0.12)', color: 'var(--warning)' }}>
                       <PauseCircle size={12} /> Деактивиран
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full" style={{ background: 'rgba(34,197,94,0.12)', color: '#22c55e' }}>
+                    <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full" style={{ background: 'rgba(34,197,94,0.12)', color: 'var(--success)' }}>
                       Активен
                     </span>
                   )}
@@ -120,7 +120,7 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
                         className="text-xs font-semibold px-3 py-1.5 rounded-lg"
                         style={{
                           background: u.is_deactivated ? 'rgba(34,197,94,0.1)' : 'rgba(234,179,8,0.1)',
-                          color: u.is_deactivated ? '#22c55e' : '#eab308',
+                          color: u.is_deactivated ? 'var(--success)' : 'var(--warning)',
                           border: 'none', cursor: 'pointer',
                         }}
                       >
@@ -132,7 +132,7 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
                           disabled={loadingId === u.id}
                           title="Изтрий завинаги"
                           className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                          style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: 'none', cursor: 'pointer' }}
+                          style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: 'none', cursor: 'pointer' }}
                         >
                           <Trash2 size={13} />
                         </button>

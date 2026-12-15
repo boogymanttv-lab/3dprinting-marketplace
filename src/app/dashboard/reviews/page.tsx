@@ -55,7 +55,7 @@ export default async function ReviewsPage() {
               <div className="flex gap-0.5 my-1">
                 {[1,2,3,4,5].map(s => (
                   <Star key={s} size={16}
-                    className={s <= Math.round(shop.rating) ? 'fill-amber-400 text-amber-400' : 'text-gray-600'} />
+                    className={s <= Math.round(shop.rating) ? 'fill-gold text-gold' : 'text-line-strong'} />
                 ))}
               </div>
               <p className="text-sm" style={{ color: 'var(--muted)' }}>{shop.review_count} ревюта</p>
@@ -70,7 +70,7 @@ export default async function ReviewsPage() {
               return (
                 <div key={star} className="flex items-center gap-2.5 text-xs">
                   <span className="w-3 text-right font-semibold" style={{ color: 'var(--muted)' }}>{star}</span>
-                  <Star size={11} className="fill-amber-400 text-amber-400 flex-shrink-0" />
+                  <Star size={11} className="fill-gold text-gold flex-shrink-0" />
                   <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--bg3)' }}>
                     <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--accent)', transition: 'width 0.6s' }} />
                   </div>
@@ -92,7 +92,7 @@ export default async function ReviewsPage() {
                 <div className="flex items-center gap-3">
                   {/* Avatar */}
                   <div className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-black flex-shrink-0"
-                    style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', color: '#fff' }}>
+                    style={{ background: 'var(--bg3)', color: 'var(--text)' }}>
                     {(review.reviewer?.full_name ?? 'А').slice(0, 1).toUpperCase()}
                   </div>
                   <div>
@@ -105,7 +105,7 @@ export default async function ReviewsPage() {
                 <div className="flex gap-0.5 flex-shrink-0">
                   {[1,2,3,4,5].map(s => (
                     <Star key={s} size={14}
-                      className={s <= review.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-600'} />
+                      className={s <= review.rating ? 'fill-gold text-gold' : 'text-line-strong'} />
                   ))}
                 </div>
               </div>

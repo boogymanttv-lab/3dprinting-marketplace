@@ -78,7 +78,7 @@ export function BlogAdmin({ posts }: { posts: PostRow[] }) {
     <div className="space-y-6">
       {msg && (
         <p className="text-sm rounded-xl px-4 py-3"
-          style={{ background: msg.ok ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.08)', color: msg.ok ? 'var(--green)' : '#f87171' }}>
+          style={{ background: msg.ok ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.08)', color: msg.ok ? 'var(--green)' : 'var(--danger)' }}>
           {msg.text}
         </p>
       )}
@@ -86,7 +86,7 @@ export function BlogAdmin({ posts }: { posts: PostRow[] }) {
       {!form && (
         <button onClick={() => { setMsg(null); setForm({ ...EMPTY }) }}
           className="text-sm font-bold px-5 py-2.5 rounded-xl"
-          style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', cursor: 'pointer' }}>
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', cursor: 'pointer' }}>
           Нова статия
         </button>
       )}
@@ -147,7 +147,7 @@ export function BlogAdmin({ posts }: { posts: PostRow[] }) {
           <div className="flex gap-2">
             <button onClick={save} disabled={busy}
               className="text-sm font-bold px-5 py-2.5 rounded-xl"
-              style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: busy ? 0.6 : 1 }}>
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: busy ? 0.6 : 1 }}>
               {busy ? 'Запис...' : 'Запази'}
             </button>
             <button onClick={() => setForm(null)} className="text-sm px-4 py-2.5 rounded-xl"
@@ -166,7 +166,7 @@ export function BlogAdmin({ posts }: { posts: PostRow[] }) {
               <p className="font-semibold truncate">{p.title}</p>
               <p className="text-xs" style={labelStyle}>
                 /blog/{p.slug} · {new Date(p.published_at).toLocaleDateString('bg-BG')} ·{' '}
-                <span style={{ color: p.is_published ? '#22c55e' : '#eab308' }}>{p.is_published ? 'Публикувана' : 'Чернова'}</span>
+                <span style={{ color: p.is_published ? 'var(--success)' : 'var(--warning)' }}>{p.is_published ? 'Публикувана' : 'Чернова'}</span>
               </p>
             </div>
             <div className="flex gap-2 items-center">
@@ -176,7 +176,7 @@ export function BlogAdmin({ posts }: { posts: PostRow[] }) {
               <button onClick={() => edit(p)} className="text-xs font-semibold px-3 py-1.5 rounded-lg"
                 style={{ border: '1px solid var(--border)', color: 'var(--text)', background: 'transparent', cursor: 'pointer' }}>Редактирай</button>
               <button onClick={() => remove(p)} className="text-xs font-semibold px-3 py-1.5 rounded-lg"
-                style={{ border: '1px solid rgba(239,68,68,0.4)', color: '#f87171', background: 'transparent', cursor: 'pointer' }}>Изтрий</button>
+                style={{ border: '1px solid rgba(239,68,68,0.4)', color: 'var(--danger)', background: 'transparent', cursor: 'pointer' }}>Изтрий</button>
             </div>
           </div>
         ))}

@@ -70,10 +70,10 @@ export function OfferForm({ requestId, shopId, currency }: OfferFormProps) {
           className="w-full rounded-lg px-3 py-2 text-sm outline-none resize-none" style={inputStyle}
           placeholder="Мога да го направя от PETG за здравина..." />
       </div>
-      {error && <p className="text-xs" style={{ color: '#f87171' }}>{error}</p>}
+      {error && <p className="text-xs" style={{ color: 'var(--danger)' }}>{error}</p>}
       <button type="submit" disabled={loading}
         className="w-full py-2.5 rounded-xl text-sm font-bold"
-        style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1 }}>
+        style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
         {loading ? 'Изпращане...' : 'Изпрати оферта'}
       </button>
     </form>
@@ -129,7 +129,7 @@ export function OffersList({ offers, requestOpen }: OffersListProps) {
     <div className="space-y-3">
       {error && (
         <div className="rounded-xl px-4 py-3 text-sm"
-          style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
+          style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
           {error}
         </div>
       )}
@@ -157,7 +157,7 @@ export function OffersList({ offers, requestOpen }: OffersListProps) {
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs" style={{ color: 'var(--muted)' }}>{formatRelativeTime(offer.created_at)}</p>
             {offer.status === 'accepted' ? (
-              <span className="text-xs font-bold px-3 py-1.5 rounded-full" style={{ background: 'rgba(34,197,94,0.15)', color: '#22c55e' }}>
+              <span className="text-xs font-bold px-3 py-1.5 rounded-full" style={{ background: 'rgba(34,197,94,0.15)', color: 'var(--success)' }}>
                 ✓ Приета
               </span>
             ) : offer.status === 'declined' ? (
@@ -167,7 +167,7 @@ export function OffersList({ offers, requestOpen }: OffersListProps) {
             ) : requestOpen ? (
               <button onClick={() => handleAccept(offer.id)} disabled={loadingId === offer.id}
                 className="text-xs font-bold px-4 py-2 rounded-lg"
-                style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', opacity: loadingId === offer.id ? 0.7 : 1 }}>
+                style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loadingId === offer.id ? 0.7 : 1 }}>
                 {loadingId === offer.id ? 'Приемане...' : '✓ Приеми офертата'}
               </button>
             ) : null}

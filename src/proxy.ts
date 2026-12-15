@@ -27,13 +27,13 @@ const BLOCK_HTML = `<!DOCTYPE html>
     <meta name="robots" content="noindex" />
     <title>Недостъпно</title>
   </head>
-  <body style="font-family: sans-serif; background: #071d26; color: #d5e6e9; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; text-align: center; padding: 24px;">
+  <body style="font-family: sans-serif; background: #FFFFFF; color: #0A0A0A; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; text-align: center; padding: 24px;">
     <div style="max-width: 440px;">
       <h1 style="font-size: 20px; margin-bottom: 10px;">Този код не е лицензиран за този домейн</h1>
-      <p style="color: #80a2ae; line-height: 1.5;">
+      <p style="color: #5F5E59; line-height: 1.5;">
         Този проект е публикуван като портфолио пример и не е лицензиран за
         деплойване на друг домейн. Живата версия е на
-        <a href="https://www.3dprintingbg.com" style="color: #f08a24;">3dprintingbg.com</a>.
+        <a href="https://www.3dprintingbg.com" style="color: #7A5A1E;">3dprintingbg.com</a>.
       </p>
     </div>
   </body>

@@ -21,74 +21,49 @@ function CategoryBarInner({ categories, subCategories, activeCategory, activeSub
     ? subCategories.filter(s => s.parent_id === activeCat.id)
     : []
 
-  return (
-    <div className="px-4 max-w-7xl mx-auto pt-6">
-      <p className="text-xs uppercase tracking-widest mb-3" style={{ color: 'var(--muted)' }}>Категории</p>
-      <div className="flex gap-2.5 flex-wrap">
-        <Link
-          href={q ? `/?q=${q}` : '/'}
-          className="chip"
-          data-active={!activeCategory ? 'true' : 'false'}
-        >
-          Всички
-        </Link>
-        {categories.map(cat => (
-          <Link
-            key={cat.id}
-            href={`/category/${cat.slug}`}
-            className="chip"
-            data-active={activeCategory === cat.slug ? 'true' : 'false'}
-          >
-            {cat.name}
-          </Link>
-        ))}
-      </div>
+  const chip = 'inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-[13px] font-medium transition-colors'
+  const chipState = (active: boolean) => active
+    ? 'border-ink bg-ink text-white'
+    : 'border-line-strong bg-white text-ink hover:border-ink'
+  const sub = 'inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border px-3 text-[12px] font-medium transition-colors'
+  const subState = (active: boolean) => active
+    ? 'border-ink bg-sand text-ink'
+    : 'border-line bg-white text-muted hover:border-line-strong hover:text-ink'
 
-      {visibleSubs.length > 0 && (
-        <div className="flex gap-2 flex-wrap mt-3">
-          <Link
-            href={`/category/${activeCategory}`}
-            className="subchip"
-            data-active={!activeSub ? 'true' : 'false'}
-          >
+  return (
+    <nav aria-label="Категории" className="w-full">
+      <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" style={{ scrollbarWidth: 'none' }}>
+        <li>
+          <Link href={q ? `/?q=${q}` : '/'} className={`${chip} ${chipState(!activeCategory)}`}
+            aria-current={!activeCategory ? 'page' : undefined}>
             Всички
           </Link>
-          {visibleSubs.map(sub => (
-            <Link
-              key={sub.id}
-              href={`/category/${activeCategory}?sub=${sub.slug}`}
-              className="subchip"
-              data-active={activeSub === sub.slug ? 'true' : 'false'}
-            >
-              {sub.name}
+        </li>
+        {categories.map(cat => (
+          <li key={cat.id}>
+            <Link href={`/category/${cat.slug}`} className={`${chip} ${chipState(activeCategory === cat.slug)}`}
+              aria-current={activeCategory === cat.slug ? 'page' : undefined}>
+              {cat.name}
             </Link>
-          ))}
-        </div>
-      )}
+          </li>
+        ))}
+      </ul>
 
-      <style>{`
-        .chip {
-          display: inline-flex; align-items: center; gap: 6px;
-          padding: 7px 15px; border-radius: 100px;
-          font-size: 13px; font-weight: 500;
-          background: transparent; border: 1px solid rgba(255,255,255,0.2);
-          color: var(--text); text-decoration: none;
-          transition: all 0.15s;
-        }
-        .chip:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.4); }
-        .chip[data-active="true"] { background: var(--accent); border-color: var(--accent); color: #1f1300; font-weight: 700; }
-        .subchip {
-          display: inline-flex; align-items: center;
-          padding: 4px 12px; border-radius: 6px;
-          font-size: 12px; font-weight: 500;
-          background: transparent; border: 1px solid rgba(255,255,255,0.2);
-          color: var(--text); text-decoration: none;
-          transition: all 0.15s;
-        }
-        .subchip:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.4); }
-        .subchip[data-active="true"] { background: var(--accent); border-color: var(--accent); color: #1f1300; font-weight: 700; }
-      `}</style>
-    </div>
+      {visibleSubs.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-2">
+          <li>
+            <Link href={`/category/${activeCategory}`} className={`${sub} ${subState(!activeSub)}`}>Всички</Link>
+          </li>
+          {visibleSubs.map(s => (
+            <li key={s.id}>
+              <Link href={`/category/${activeCategory}?sub=${s.slug}`} className={`${sub} ${subState(activeSub === s.slug)}`}>
+                {s.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </nav>
   )
 }
 

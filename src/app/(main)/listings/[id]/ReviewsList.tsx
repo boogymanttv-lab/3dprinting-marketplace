@@ -20,7 +20,7 @@ export function ReviewsList({ reviews }: ReviewsListProps) {
           <span className="text-xl font-black" style={{ color: 'var(--accent)' }}>
             {avgRating.toFixed(1)}
           </span>
-          <span className="text-amber-400">{'★'.repeat(Math.round(avgRating))}</span>
+          <span className="text-gold">{'★'.repeat(Math.round(avgRating))}</span>
         </div>
       </div>
 
@@ -40,7 +40,7 @@ export function ReviewsList({ reviews }: ReviewsListProps) {
                 {formatRelativeTime(review.created_at)}
               </span>
             </div>
-            <div className="text-amber-400 text-sm mb-1.5">
+            <div className="text-gold text-sm mb-1.5">
               {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
             </div>
             {review.comment && (

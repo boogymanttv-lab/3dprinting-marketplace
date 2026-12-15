@@ -204,7 +204,7 @@ function MessagesContent() {
                 className="flex items-start gap-3 p-4 text-left border-b transition-colors w-full"
                 style={{
                   borderColor: 'var(--border)',
-                  background: isActive ? 'rgba(240,138,36,0.05)' : 'transparent',
+                  background: isActive ? 'rgba(122,90,30,0.05)' : 'transparent',
                   borderLeftColor: isActive ? 'var(--accent)' : 'transparent',
                   borderLeftWidth: '3px',
                 }}
@@ -218,7 +218,7 @@ function MessagesContent() {
                     <p className="text-sm font-semibold truncate">{otherName ?? 'Неизвестен'}</p>
                     {unread > 0 && (
                       <span className="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center flex-shrink-0"
-                        style={{ background: 'var(--accent)', color: '#1f1300' }}>
+                        style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
                         {unread}
                       </span>
                     )}
@@ -254,7 +254,7 @@ function MessagesContent() {
                 <ArrowLeft size={16} />
               </button>
               <div className="w-9 h-9 rounded-xl flex items-center justify-center"
-                style={{ background: 'linear-gradient(135deg, var(--accent), #e8590c)' }}>
+                style={{ background: 'var(--accent)' }}>
                 {isSeller(activeConv) ? '' : ''}
               </div>
               <div className="min-w-0">

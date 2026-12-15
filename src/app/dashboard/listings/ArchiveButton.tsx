@@ -25,7 +25,7 @@ export function ArchiveButton({ listingId, isActive }: Props) {
         className="w-9 h-9 rounded-lg flex items-center justify-center transition-colors"
         style={{
           background: isActive ? 'rgba(99,102,241,0.1)' : 'rgba(34,197,94,0.1)',
-          color: isActive ? '#cfcfcf' : '#22c55e',
+          color: isActive ? 'var(--muted)' : 'var(--success)',
           border: 'none',
           cursor: 'pointer',
         }}

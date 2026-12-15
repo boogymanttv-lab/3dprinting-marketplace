@@ -1,22 +1,28 @@
 import { cn } from '@/lib/utils'
 
+export type BadgeVariant = 'default' | 'neutral' | 'gold' | 'success' | 'warning' | 'danger' | 'info' | 'muted' | 'outline'
+
 interface BadgeProps {
   children: React.ReactNode
-  variant?: 'default' | 'success' | 'warning' | 'info' | 'muted'
+  variant?: BadgeVariant
   className?: string
 }
 
-const variantStyles = {
-  default: 'bg-orange-500/15 text-orange-400',
-  success: 'bg-green-500/15 text-green-400',
-  warning: 'bg-amber-500/15 text-amber-400',
-  info:    'bg-white/10 text-neutral-300',
-  muted:   'bg-white/5 text-[var(--muted)]',
+const variantStyles: Record<BadgeVariant, string> = {
+  default: 'bg-gold-soft text-gold',
+  gold: 'bg-gold-soft text-gold',
+  neutral: 'bg-sand text-ink',
+  success: 'bg-success-soft text-success',
+  warning: 'bg-warning-soft text-warning',
+  danger: 'bg-danger-soft text-danger',
+  info: 'bg-subtle text-ink border border-line',
+  muted: 'bg-subtle text-muted',
+  outline: 'bg-white text-ink border border-line-strong',
 }
 
 export function Badge({ children, variant = 'default', className }: BadgeProps) {
   return (
-    <span className={cn('inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold', variantStyles[variant], className)}>
+    <span className={cn('inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium leading-5', variantStyles[variant], className)}>
       {children}
     </span>
   )

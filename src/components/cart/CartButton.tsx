@@ -22,15 +22,14 @@ export function CartButton() {
   return (
     <Link
       href="/cart"
-      className="relative flex items-center justify-center w-9 h-9 rounded-xl flex-shrink-0"
-      style={{ background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)' }}
-      aria-label="Количка"
+      className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle"
+      aria-label={count > 0 ? `Количка, ${count} ${count === 1 ? 'артикул' : 'артикула'}` : 'Количка'}
     >
-      <ShoppingCart size={16} />
+      <ShoppingCart size={19} strokeWidth={1.75} aria-hidden="true" />
       {count > 0 && (
         <span
-          className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-[10px] font-bold"
-          style={{ background: 'var(--accent)', color: '#1f1300' }}
+          aria-hidden="true"
+          className="absolute top-1 right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 text-[10px] font-semibold text-white"
         >
           {count > 99 ? '99+' : count}
         </span>

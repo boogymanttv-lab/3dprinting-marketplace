@@ -60,7 +60,7 @@ export function ServicesAdmin({ services, orders }: { services: AdminServiceRow[
     <div className="space-y-8">
       {msg && (
         <p className="text-sm rounded-xl px-4 py-3"
-          style={{ background: msg.ok ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.08)', color: msg.ok ? 'var(--green)' : '#f87171' }}>
+          style={{ background: msg.ok ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.08)', color: msg.ok ? 'var(--green)' : 'var(--danger)' }}>
           {msg.text}
         </p>
       )}
@@ -92,16 +92,16 @@ export function ServicesAdmin({ services, orders }: { services: AdminServiceRow[
                 <div className="flex gap-2 mt-3 flex-wrap">
                   {o.status === 'pending' && (
                     <button onClick={() => setStatus(o.id, 'in_progress')} disabled={busy}
-                      className="text-xs font-bold px-3 py-2 rounded-lg" style={{ background: 'var(--accent)', color: '#1f1300', border: 'none' }}>
+                      className="text-xs font-bold px-3 py-2 rounded-lg" style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none' }}>
                       Започни
                     </button>
                   )}
                   <button onClick={() => setStatus(o.id, 'done')} disabled={busy}
-                    className="text-xs font-bold px-3 py-2 rounded-lg" style={{ background: 'rgba(34,197,94,0.15)', color: '#22c55e', border: 'none' }}>
+                    className="text-xs font-bold px-3 py-2 rounded-lg" style={{ background: 'rgba(34,197,94,0.15)', color: 'var(--success)', border: 'none' }}>
                     ✓ Изпълнена
                   </button>
                   <button onClick={() => setStatus(o.id, 'cancelled')} disabled={busy}
-                    className="text-xs px-3 py-2 rounded-lg" style={{ border: '1px solid rgba(239,68,68,0.3)', color: '#f87171', background: 'transparent' }}>
+                    className="text-xs px-3 py-2 rounded-lg" style={{ border: '1px solid rgba(239,68,68,0.3)', color: 'var(--danger)', background: 'transparent' }}>
                     Откажи и върни кредитите
                   </button>
                 </div>
@@ -125,7 +125,7 @@ export function ServicesAdmin({ services, orders }: { services: AdminServiceRow[
             onChange={e => setGrant(g => ({ ...g, note: e.target.value }))}
             className="text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
           <button type="submit" disabled={busy} className="text-sm font-bold px-4 py-2 rounded-xl"
-            style={{ background: 'var(--accent)', color: '#1f1300', border: 'none' }}>Добави</button>
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none' }}>Добави</button>
         </form>
       </section>
 

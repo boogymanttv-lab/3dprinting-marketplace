@@ -69,7 +69,7 @@ function SuccessContent() {
         </p>
         <Link href="/dashboard"
           className="inline-flex px-8 py-3.5 rounded-xl text-sm font-bold"
-          style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}>
           Към Dashboard
         </Link>
       </div>
@@ -92,7 +92,7 @@ function SuccessContent() {
       <div className="flex flex-col sm:flex-row gap-3 justify-center">
         <Link href="/dashboard/listings/new"
           className="px-8 py-3.5 rounded-xl text-sm font-bold text-center"
-          style={{ background: 'var(--accent)', color: '#1f1300', textDecoration: 'none' }}>
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}>
           Добави първа обява
         </Link>
         <Link href="/dashboard"

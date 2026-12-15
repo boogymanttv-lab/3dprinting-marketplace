@@ -91,7 +91,7 @@ function LoginForm() {
 
           {error && (
             <div className="rounded-lg px-4 py-3 text-sm"
-              style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
+              style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
               {error}
             </div>
           )}
@@ -139,7 +139,7 @@ function LoginForm() {
             disabled={loading || (captchaRequired && !captchaToken)}
             className="w-full py-3 rounded-lg text-sm font-bold transition-opacity"
             style={{
-              background: 'var(--accent)', color: '#1f1300',
+              background: 'var(--accent)', color: 'var(--on-accent)',
               opacity: (loading || (captchaRequired && !captchaToken)) ? 0.7 : 1,
             }}
           >

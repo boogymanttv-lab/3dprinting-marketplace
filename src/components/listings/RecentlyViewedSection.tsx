@@ -23,17 +23,16 @@ export function RecentlyViewedSection({ excludeId }: Props) {
   if (items.length === 0) return null
 
   return (
-    <div className="max-w-7xl mx-auto px-4 pt-2 pb-6">
+    <div className="mx-auto w-full max-w-[1240px] px-4 pt-2 pb-10 sm:px-6 lg:px-8">
       <CatalogListImpression list="recently_viewed" ids={items.map(item => item.id)} />
-      <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--muted)' }}>Наскоро разгледани</h2>
+      <h2 className="eyebrow mb-4 text-muted!">Наскоро разгледани</h2>
       <div className="flex items-stretch gap-3 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" style={{ scrollbarWidth: 'thin' }}>
         {items.map((item, index) => (
           <Link
             key={item.id}
             href={`/listings/${item.id}`}
             onNavigate={() => trackCatalogSelection('recently_viewed', item.id, index)}
-            className="flex-shrink-0 self-stretch w-32 sm:w-36 rounded-xl overflow-hidden border transition-all hover:-translate-y-0.5 flex flex-col"
-            style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
+            className="flex shrink-0 flex-col self-stretch w-32 overflow-hidden rounded-xl border border-line bg-white transition-shadow hover:shadow-raised sm:w-36"
           >
             <div className="relative aspect-square bg-[var(--bg3)] flex items-center justify-center flex-shrink-0">
               {item.image ? (
@@ -44,7 +43,7 @@ export function RecentlyViewedSection({ excludeId }: Props) {
               <p className="text-xs font-semibold leading-snug line-clamp-2 mb-1 min-h-[2rem]" style={{ color: 'var(--text)' }}>
                 {item.title}
               </p>
-              <p className="text-xs font-black mt-auto" style={{ color: 'var(--accent)' }}>
+              <p className="mt-auto text-xs font-semibold text-ink">
                 {formatPrice(item.price, item.currency)}
               </p>
             </div>

@@ -5,11 +5,24 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { CartButton } from '@/components/cart/CartButton'
+import { Logo } from '@/components/LogoMark'
+import { SearchBar } from '@/components/search/SearchBar'
+import { Dialog } from '@/components/ui/Dialog'
+import { ButtonLink } from '@/components/ui/Button'
+import { cn } from '@/lib/utils'
 import type { User } from '@supabase/supabase-js'
 import {
-  Home, Store, MessageCircle, User as UserIcon,
-  Plus, LogOut, LayoutDashboard, Settings, ChevronDown, Package, Heart, Shield, ClipboardList, Gem
+  Home, Store, MessageCircle, User as UserIcon, Search, Menu, LayoutGrid, PencilRuler,
+  Plus, LogOut, LayoutDashboard, Settings, ChevronDown, Package, Heart, Shield, Gem, ClipboardList, ArrowRight,
 } from 'lucide-react'
+
+// Primary navigation. "Изработка по поръчка" leads: custom manufacturing is the main path.
+const PRIMARY_LINKS = [
+  { href: '/requests', label: 'Изработка по поръчка', match: (p: string) => p.startsWith('/requests') },
+  { href: '/#catalog', label: 'Готови изделия', match: (p: string) => p.startsWith('/listings') || p.startsWith('/category') },
+  { href: '/stores', label: 'Производители', match: (p: string) => p.startsWith('/stores') || p.startsWith('/grad') },
+  { href: '/#kak-raboti', label: 'Как работи', match: () => false, wide: true },
+]
 
 export function Navbar() {
   const pathname = usePathname()
@@ -19,6 +32,8 @@ export function Navbar() {
   const [isAdmin, setIsAdmin] = useState(false)
   const [credits, setCredits] = useState<number | null>(null)
   const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const activeUserId = useRef<string | null>(null)
   const [supabase] = useState(createClient)
@@ -39,9 +54,9 @@ export function Navbar() {
     return () => subscription.unsubscribe()
   }, [supabase])
 
-  // Shop/role/credits — една паралелна порция заявки при смяна на потребителя.
-  // При смяна на страница пре-проверяваме само дали вече има магазин (напр. веднага
-  // след създаване), а балансът се опреснява само в раздела с кредити.
+  // Shop/role/credits: one parallel batch whenever the user changes.
+  // On navigation we only re-check whether a shop now exists (e.g. right after creating one);
+  // the balance refreshes only in the credits and orders sections.
   useEffect(() => {
     if (!user) return
 
@@ -69,239 +84,161 @@ export function Navbar() {
     }
   }, [hasShop, pathname, supabase, user])
 
-  // Close dropdown when clicking outside
+  // Close every overlay when the route changes.
+  const [lastPath, setLastPath] = useState(pathname)
+  if (lastPath !== pathname) {
+    setLastPath(pathname)
+    setDropdownOpen(false)
+    setMenuOpen(false)
+    setSearchOpen(false)
+  }
+
+  // Account menu: close on outside click and on Escape (focus returns to the trigger).
   useEffect(() => {
+    if (!dropdownOpen) return
     function handleClickOutside(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false)
-      }
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) setDropdownOpen(false)
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return
+      setDropdownOpen(false)
+      dropdownRef.current?.querySelector<HTMLButtonElement>('button[aria-haspopup]')?.focus()
     }
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [dropdownOpen])
 
   const handleSignOut = async () => {
     setDropdownOpen(false)
+    setMenuOpen(false)
     await supabase.auth.signOut()
     router.push('/')
     router.refresh()
   }
 
   const initials = user?.email?.slice(0, 2).toUpperCase() ?? 'ME'
+  const requestHref = '/requests/new'
+
+  const accountLinks = user ? [
+    ...(hasShop ? [{ href: '/dashboard', label: 'Моят магазин', icon: LayoutDashboard }] : []),
+    ...(hasShop ? [{ href: '/dashboard/credits', label: 'Кредити', icon: Gem, meta: (credits ?? 0).toLocaleString('bg-BG') }] : []),
+    ...(!hasShop ? [{ href: '/plans', label: 'Отвори магазин', icon: Store }] : []),
+    ...(isAdmin ? [{ href: '/admin', label: 'Админ панел', icon: Shield }] : []),
+    { href: '/requests?tab=mine', label: 'Моите заявки', icon: ClipboardList },
+    { href: '/dashboard/my-orders', label: 'Моите поръчки', icon: Package },
+    { href: '/favorites', label: 'Любими', icon: Heart },
+    { href: '/dashboard/settings', label: 'Настройки', icon: Settings },
+  ] : []
 
   return (
     <>
-      {/* ── Desktop Nav ── */}
-      <nav
-        className="sticky top-0 z-50 border-b"
-        style={{ background: 'rgba(7,29,38,0.88)', borderColor: 'var(--border)', backdropFilter: 'blur(12px)' }}
-      >
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-2">
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0 min-w-0">
-            <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" className="flex-shrink-0">
-              <rect width="36" height="36" rx="9" fill="url(#logo-grad)"/>
-              <defs>
-                <linearGradient id="logo-grad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="#2bb8b4"/>
-                  <stop offset="1" stop-color="#f59e0b"/>
-                </linearGradient>
-              </defs>
-              {/* Nozzle body */}
-              <rect x="15" y="5" width="6" height="6" rx="1.5" fill="white" fillOpacity="0.95"/>
-              {/* Nozzle tip */}
-              <polygon points="15,11 18,15 21,11" fill="white" fillOpacity="0.95"/>
-              {/* Top face of cube */}
-              <polygon points="18,15 27,19.5 18,24 9,19.5" fill="white" fillOpacity="0.97"/>
-              {/* Left face */}
-              <polygon points="9,19.5 9,27 18,31.5 18,24" fill="white" fillOpacity="0.62"/>
-              {/* Right face */}
-              <polygon points="27,19.5 27,27 18,31.5 18,24" fill="white" fillOpacity="0.82"/>
-              {/* Layer lines on right face */}
-              <line x1="18.5" y1="26" x2="26.5" y2="21.8" stroke="#2bb8b4" strokeWidth="0.8" strokeOpacity="0.55"/>
-              <line x1="18.5" y1="28.5" x2="26.5" y2="24.3" stroke="#2bb8b4" strokeWidth="0.8" strokeOpacity="0.55"/>
-            </svg>
-            <span className="text-base sm:text-xl font-black tracking-tight truncate">
-              3DPrinting<span style={{ color: 'var(--accent)' }}>BG</span>
-            </span>
+      <header className="sticky top-0 z-50 border-b border-line bg-white/95 supports-[backdrop-filter]:bg-white/90 supports-[backdrop-filter]:backdrop-blur-sm">
+        <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+          <Link href="/" aria-label="3DPrintingBG, начало" className="mr-2 shrink-0 rounded-md">
+            <Logo />
           </Link>
 
-          {/* Center Links */}
-          <div className="hidden md:flex items-center gap-1">
-            {[
-              { href: '/', label: 'Обяви' },
-              { href: '/requests', label: 'Заявки' },
-              { href: '/stores', label: 'Магазини' },
-            ].map(link => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-                style={{
-                  color: pathname === link.href ? 'var(--text)' : 'var(--muted)',
-                  background: pathname === link.href ? 'var(--bg3)' : 'transparent',
-                }}
-              >
-                {link.label}
-              </Link>
-            ))}
+          {/* Desktop navigation */}
+          <nav aria-label="Основна навигация" className="hidden flex-1 items-center lg:flex">
+            <ul className="flex items-center gap-1">
+              {PRIMARY_LINKS.map(link => {
+                const active = link.match(pathname)
+                return (
+                  <li key={link.href} className={cn(link.wide && 'hidden xl:block')}>
+                    <Link
+                      href={link.href}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'relative inline-flex h-10 items-center rounded-md px-3 text-[14px] font-medium transition-colors',
+                        active ? 'text-ink' : 'text-muted hover:text-ink',
+                        active && 'after:absolute after:inset-x-3 after:-bottom-[13px] after:h-0.5 after:bg-gold',
+                      )}
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </nav>
+
+          <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Търсене"
+              className="inline-flex size-10 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle"
+            >
+              <Search size={19} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+
             {user && (
               <Link
                 href="/messages"
-                className="px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-                style={{
-                  color: pathname === '/messages' ? 'var(--text)' : 'var(--muted)',
-                  background: pathname === '/messages' ? 'var(--bg3)' : 'transparent',
-                }}
+                aria-label="Съобщения"
+                aria-current={pathname.startsWith('/messages') ? 'page' : undefined}
+                className="hidden size-10 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle md:inline-flex"
               >
-                Съобщения
+                <MessageCircle size={19} strokeWidth={1.75} aria-hidden="true" />
               </Link>
             )}
-          </div>
 
-          {/* Right */}
-          <div className="flex items-center gap-2">
             <CartButton />
+
             {user ? (
               <>
-                {/* New listing button — only if has shop */}
                 {hasShop && (
-                  <Link href="/dashboard/listings/new" className="btn-primary btn-sm flex items-center gap-1.5 whitespace-nowrap flex-shrink-0">
-                    <Plus size={15} />
+                  <ButtonLink href="/dashboard/listings/new" variant="secondary" size="sm" className="ml-1 hidden md:inline-flex"
+                    leading={<Plus size={15} aria-hidden="true" />}>
                     Нова обява
-                  </Link>
+                  </ButtonLink>
                 )}
 
-                {/* Open shop button — only if no shop */}
-                {!hasShop && (
-                  <Link href="/plans" className="btn-accent btn-sm flex items-center gap-1.5 whitespace-nowrap flex-shrink-0">
-                    Отвори магазин
-                  </Link>
-                )}
-
-                {/* User avatar dropdown — always visible when logged in */}
-                <div className="relative" ref={dropdownRef}>
+                <div className="relative hidden md:block" ref={dropdownRef}>
                   <button
+                    type="button"
                     onClick={() => setDropdownOpen(o => !o)}
-                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl transition-all"
-                    style={{
-                      background: dropdownOpen ? 'var(--bg3)' : 'transparent',
-                      border: '1px solid var(--border)',
-                      color: 'var(--text)',
-                      cursor: 'pointer',
-                    }}
+                    aria-haspopup="menu"
+                    aria-expanded={dropdownOpen}
+                    aria-label="Профил и настройки"
+                    className={cn(
+                      'ml-1 inline-flex h-10 items-center gap-1.5 rounded-lg border border-line pl-1 pr-2 transition-colors hover:border-line-strong',
+                      dropdownOpen && 'border-line-strong bg-subtle',
+                    )}
                   >
-                    {/* Avatar circle */}
-                    <div
-                      className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black"
-                      style={{ background: 'linear-gradient(135deg, #f08a24, #e8590c)', color: '#1f1300' }}
-                    >
+                    <span className="inline-flex size-8 items-center justify-center rounded-md bg-sand text-[11px] font-semibold tracking-wide text-ink">
                       {initials}
-                    </div>
-                    <ChevronDown size={13} style={{ color: 'var(--muted)', transform: dropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+                    </span>
+                    <ChevronDown size={14} aria-hidden="true"
+                      className={cn('text-muted transition-transform duration-200', dropdownOpen && 'rotate-180')} />
                   </button>
 
-                  {/* Dropdown menu */}
                   {dropdownOpen && (
-                    <div
-                      className="absolute right-0 mt-2 w-52 rounded-2xl border overflow-hidden shadow-2xl"
-                      style={{ background: 'var(--card)', borderColor: 'var(--border)', zIndex: 100 }}
-                    >
-                      {/* User info header */}
-                      <div className="px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
-                        <p className="text-xs font-semibold truncate" style={{ color: 'var(--muted)' }}>
-                          {user.email}
-                        </p>
+                    <div role="menu" aria-label="Профил"
+                      className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-line bg-white shadow-overlay">
+                      <div className="border-b border-line px-4 py-3">
+                        <p className="text-xs text-muted">Влязъл си като</p>
+                        <p className="truncate text-sm font-medium text-ink">{user.email}</p>
                       </div>
-
-                      {/* Menu items */}
                       <div className="p-1.5">
-                        {hasShop && (
-                          <Link
-                            href="/dashboard"
-                            onClick={() => setDropdownOpen(false)}
-                            className="dropdown-item"
-                          >
-                            <LayoutDashboard size={15} />
-                            Моят магазин
+                        {accountLinks.map(item => (
+                          <Link key={item.href} href={item.href} role="menuitem" onClick={() => setDropdownOpen(false)} className="dropdown-item">
+                            <item.icon size={16} aria-hidden="true" />
+                            <span className="flex-1">{item.label}</span>
+                            {'meta' in item && item.meta && (
+                              <span className="rounded-md bg-gold-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-gold">{item.meta}</span>
+                            )}
                           </Link>
-                        )}
-
-                        {hasShop && (
-                          <Link
-                            href="/dashboard/credits"
-                            onClick={() => setDropdownOpen(false)}
-                            className="dropdown-item"
-                          >
-                            <Gem size={15} />
-                            <span className="flex-1">Кредити</span>
-                            <span className="text-xs font-black px-2 py-0.5 rounded-full"
-                              style={{ background: 'rgba(240,138,36,0.15)', color: 'var(--accent)' }}>
-                              {(credits ?? 0).toLocaleString('bg-BG')}
-                            </span>
-                          </Link>
-                        )}
-
-                        {!hasShop && (
-                          <Link
-                            href="/plans"
-                            onClick={() => setDropdownOpen(false)}
-                            className="dropdown-item"
-                          >
-                            <Store size={15} />
-                            Отвори магазин
-                          </Link>
-                        )}
-
-                        {isAdmin && (
-                          <Link
-                            href="/admin"
-                            onClick={() => setDropdownOpen(false)}
-                            className="dropdown-item"
-                            style={{ color: '#f08a24' }}
-                          >
-                            <Shield size={15} />
-                            Админ панел
-                          </Link>
-                        )}
-
-                        <Link
-                          href="/favorites"
-                          onClick={() => setDropdownOpen(false)}
-                          className="dropdown-item"
-                        >
-                          <Heart size={15} />
-                          Любими
-                        </Link>
-
-                        <Link
-                          href="/dashboard/my-orders"
-                          onClick={() => setDropdownOpen(false)}
-                          className="dropdown-item"
-                        >
-                          <Package size={15} />
-                          Моите поръчки
-                        </Link>
-
-                        <Link
-                          href="/dashboard/settings"
-                          onClick={() => setDropdownOpen(false)}
-                          className="dropdown-item"
-                        >
-                          <Settings size={15} />
-                          Настройки
-                        </Link>
+                        ))}
                       </div>
-
-                      {/* Sign out */}
-                      <div className="p-1.5 border-t" style={{ borderColor: 'var(--border)' }}>
-                        <button
-                          onClick={handleSignOut}
-                          className="dropdown-item w-full text-left"
-                          style={{ color: '#f87171' }}
-                        >
-                          <LogOut size={15} />
-                          Излез
+                      <div className="border-t border-line p-1.5">
+                        <button type="button" role="menuitem" onClick={handleSignOut} className="dropdown-item text-danger!">
+                          <LogOut size={16} aria-hidden="true" className="text-danger!" />
+                          Изход
                         </button>
                       </div>
                     </div>
@@ -309,82 +246,132 @@ export function Navbar() {
                 </div>
               </>
             ) : (
-              <>
-                <Link href="/login" className="btn-ghost btn-sm hidden md:block">Вход</Link>
-                <Link href="/register" className="btn-primary btn-sm">Регистрация</Link>
-              </>
+              <Link href="/login" className="ml-1 hidden h-10 items-center rounded-lg px-3 text-sm font-medium text-ink transition-colors hover:bg-subtle md:inline-flex">
+                Вход
+              </Link>
             )}
+
+            <ButtonLink href={requestHref} variant="accent" size="sm" className="ml-1 hidden md:inline-flex"
+              trailing={<ArrowRight size={15} aria-hidden="true" />}>
+              Заяви изработка
+            </ButtonLink>
+
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Меню"
+              aria-expanded={menuOpen}
+              className="inline-flex size-10 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle lg:hidden"
+            >
+              <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
           </div>
         </div>
-      </nav>
+      </header>
 
-      {/* ── Mobile Bottom Nav ── */}
-      <div
-        className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t"
-        style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}
-      >
-        <div className="flex justify-around items-center py-2 pb-safe">
+      {/* Search: the same suggestions as on the home page, available from every page */}
+      <Dialog open={searchOpen} onClose={() => setSearchOpen(false)} title="Търсене" align="top"
+        description="Изделия, материали и категории в каталога.">
+        <SearchBar autoFocus inlineSuggestions onNavigate={() => setSearchOpen(false)} />
+      </Dialog>
+
+      {/* Mobile and tablet menu */}
+      <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} title="Меню" variant="sheet">
+        <nav aria-label="Мобилна навигация" className="flex flex-col gap-6">
+          <ButtonLink href={requestHref} variant="accent" size="lg" className="w-full" onClick={() => setMenuOpen(false)}
+            trailing={<ArrowRight size={16} aria-hidden="true" />}>
+            Заяви изработка
+          </ButtonLink>
+
+          <ul className="flex flex-col">
+            {PRIMARY_LINKS.map(link => (
+              <li key={link.href}>
+                <Link href={link.href} onClick={() => setMenuOpen(false)}
+                  aria-current={link.match(pathname) ? 'page' : undefined}
+                  className="flex items-center justify-between border-b border-line py-3.5 text-base font-medium text-ink">
+                  {link.label}
+                  <ArrowRight size={16} className="text-muted" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+            <li>
+              <Link href="/plans" onClick={() => setMenuOpen(false)}
+                className="flex items-center justify-between border-b border-line py-3.5 text-base font-medium text-ink">
+                За производители
+                <ArrowRight size={16} className="text-muted" aria-hidden="true" />
+              </Link>
+            </li>
+          </ul>
+
+          {user ? (
+            <div>
+              <p className="eyebrow mb-2 text-muted!">Профил</p>
+              <p className="mb-2 truncate text-sm text-muted">{user.email}</p>
+              <div className="-mx-2.5 flex flex-col">
+                {hasShop && (
+                  <Link href="/dashboard/listings/new" onClick={() => setMenuOpen(false)} className="dropdown-item">
+                    <Plus size={16} aria-hidden="true" /> Нова обява
+                  </Link>
+                )}
+                <Link href="/messages" onClick={() => setMenuOpen(false)} className="dropdown-item">
+                  <MessageCircle size={16} aria-hidden="true" /> Съобщения
+                </Link>
+                {accountLinks.map(item => (
+                  <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className="dropdown-item">
+                    <item.icon size={16} aria-hidden="true" />
+                    <span className="flex-1">{item.label}</span>
+                    {'meta' in item && item.meta && (
+                      <span className="rounded-md bg-gold-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-gold">{item.meta}</span>
+                    )}
+                  </Link>
+                ))}
+                <button type="button" onClick={handleSignOut} className="dropdown-item text-danger!">
+                  <LogOut size={16} aria-hidden="true" className="text-danger!" /> Изход
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <ButtonLink href="/login" variant="secondary" onClick={() => setMenuOpen(false)}>Вход</ButtonLink>
+              <ButtonLink href="/register" variant="primary" onClick={() => setMenuOpen(false)}>Регистрация</ButtonLink>
+            </div>
+          )}
+        </nav>
+      </Dialog>
+
+      {/* Mobile bottom navigation with the central "order" action */}
+      <nav aria-label="Бърза навигация"
+        className="pb-safe fixed inset-x-0 bottom-0 z-50 border-t border-line bg-white/95 backdrop-blur-sm md:hidden">
+        <ul className="mx-auto grid h-16 max-w-md grid-cols-5 items-stretch">
           {[
-            { href: '/', icon: <Home size={20} />, label: 'Начало' },
-            { href: '/requests', icon: <ClipboardList size={20} />, label: 'Заявки' },
-            { href: '/stores', icon: <Store size={20} />, label: 'Магазини' },
-            { href: '/messages', icon: <MessageCircle size={20} />, label: 'Чат' },
-            { href: user ? '/dashboard/settings' : '/login', icon: <UserIcon size={20} />, label: 'Профил' },
+            { href: '/', icon: Home, label: 'Начало', active: pathname === '/' },
+            { href: '/#catalog', icon: LayoutGrid, label: 'Каталог', active: pathname.startsWith('/category') || pathname.startsWith('/listings') },
+            { href: requestHref, icon: PencilRuler, label: 'Поръчай', active: pathname.startsWith('/requests'), primary: true },
+            { href: '/messages', icon: MessageCircle, label: 'Съобщения', active: pathname.startsWith('/messages') },
+            { href: user ? '/dashboard/settings' : '/login', icon: UserIcon, label: 'Профил', active: pathname.startsWith('/dashboard') || pathname === '/login' },
           ].map(item => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="flex flex-col items-center gap-1 px-2 py-1"
-              style={{ color: pathname === item.href ? 'var(--accent)' : 'var(--muted)' }}
-            >
-              {item.icon}
-              <span className="text-[10px] font-medium">{item.label}</span>
-            </Link>
+            <li key={item.label} className="flex">
+              <Link
+                href={item.href}
+                aria-current={item.active ? 'page' : undefined}
+                className={cn(
+                  'flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium',
+                  item.active ? 'text-ink' : 'text-muted',
+                )}
+              >
+                {item.primary ? (
+                  <span className="-mt-1 inline-flex size-9 items-center justify-center rounded-lg bg-gold text-white shadow-raised">
+                    <item.icon size={18} strokeWidth={1.9} aria-hidden="true" />
+                  </span>
+                ) : (
+                  <item.icon size={20} strokeWidth={item.active ? 2 : 1.6} aria-hidden="true" />
+                )}
+                <span className={cn(item.primary && 'text-gold')}>{item.label}</span>
+              </Link>
+            </li>
           ))}
-        </div>
-      </div>
-
-      {/* Global button styles */}
-      <style>{`
-        .btn-primary {
-          display: inline-flex; align-items: center; gap: 6px;
-          background: var(--accent); color: #fff;
-          padding: 8px 16px; border-radius: 8px;
-          font-size: 13px; font-weight: 600; border: none; cursor: pointer;
-          transition: opacity 0.15s;
-          text-decoration: none;
-        }
-        .btn-primary:hover { opacity: 0.88; }
-        .btn-ghost {
-          display: inline-flex; align-items: center; gap: 6px;
-          background: transparent; color: var(--muted);
-          padding: 8px 16px; border-radius: 8px;
-          font-size: 13px; font-weight: 600;
-          border: 1px solid var(--border); cursor: pointer;
-          transition: all 0.15s; text-decoration: none;
-        }
-        .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
-        .btn-accent {
-          display: inline-flex; align-items: center; gap: 6px;
-          background: transparent; color: var(--accent);
-          padding: 8px 16px; border-radius: 8px;
-          font-size: 13px; font-weight: 600;
-          border: 1.5px solid var(--accent); cursor: pointer;
-          transition: all 0.15s; text-decoration: none;
-        }
-        .btn-accent:hover { background: rgba(240,138,36,0.1); }
-        .btn-sm { padding: 7px 13px; font-size: 13px; }
-        .pb-safe { padding-bottom: env(safe-area-inset-bottom, 8px); }
-        .dropdown-item {
-          display: flex; align-items: center; gap: 10px;
-          width: 100%; padding: 9px 12px; border-radius: 10px;
-          font-size: 13px; font-weight: 600;
-          color: var(--text); text-decoration: none;
-          background: transparent; border: none; cursor: pointer;
-          transition: background 0.15s;
-        }
-        .dropdown-item:hover { background: var(--bg3); }
-      `}</style>
+        </ul>
+      </nav>
     </>
   )
 }

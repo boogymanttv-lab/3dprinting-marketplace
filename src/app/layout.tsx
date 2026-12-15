@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next'
 import { Suspense } from 'react'
+import { Onest, IBM_Plex_Mono } from 'next/font/google'
 import './globals.css'
+import { ToastProvider } from '@/components/ui/Toast'
 import { Navbar } from '@/components/nav/Navbar'
 import { Footer } from '@/components/nav/Footer'
 import { CookieConsent } from '@/components/CookieConsent'
@@ -8,6 +10,21 @@ import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister'
 import { SafetyBanner } from '@/components/SafetyBanner'
 import { AnalyticsNavigation } from '@/components/analytics/AnalyticsNavigation'
 import { analyticsEnabled } from '@/lib/analytics'
+
+// Free Google fonts, self-hosted by next/font (no request to Google at runtime).
+// Onest is drawn for Cyrillic first; IBM Plex Mono carries technical labels.
+const onest = Onest({
+  subsets: ['cyrillic', 'latin'],
+  variable: '--font-onest',
+  display: 'swap',
+})
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ['cyrillic', 'latin'],
+  weight: ['400', '500'],
+  variable: '--font-plex-mono',
+  display: 'swap',
+})
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
 
@@ -37,7 +54,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#071d26',
+  themeColor: '#FFFFFF',
   width: 'device-width',
   initialScale: 1,
 }
@@ -70,14 +87,17 @@ const websiteJsonLd = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="bg">
-      <body className="pb-20 md:pb-0" suppressHydrationWarning>
+    <html lang="bg" className={`${onest.variable} ${plexMono.variable}`}>
+      <body className="pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0" suppressHydrationWarning>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />
-        <Navbar />
-        <SafetyBanner />
-        <main>{children}</main>
-        <Footer />
+        <a href="#main" className="skip-link">Към съдържанието</a>
+        <ToastProvider>
+          <Navbar />
+          <SafetyBanner />
+          <main id="main" tabIndex={-1} className="outline-none">{children}</main>
+          <Footer />
+        </ToastProvider>
         {analyticsEnabled && (
           <>
             <Suspense><AnalyticsNavigation /></Suspense>

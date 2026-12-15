@@ -13,9 +13,9 @@ const OFFER_STATUS_LABELS: Record<string, string> = {
 }
 
 const OFFER_STATUS_COLORS: Record<string, { bg: string; text: string }> = {
-  pending: { bg: 'rgba(234,179,8,0.15)', text: '#eab308' },
-  accepted: { bg: 'rgba(34,197,94,0.15)', text: '#22c55e' },
-  declined: { bg: 'rgba(148,163,184,0.15)', text: '#94a3b8' },
+  pending: { bg: 'rgba(234,179,8,0.15)', text: 'var(--warning)' },
+  accepted: { bg: 'rgba(34,197,94,0.15)', text: 'var(--success)' },
+  declined: { bg: 'rgba(148,163,184,0.15)', text: 'var(--muted)' },
 }
 
 interface Props { searchParams: Promise<{ tab?: string }> }
@@ -100,7 +100,7 @@ export default async function DashboardRequestsPage({ searchParams }: Props) {
               >
                 <div className="flex items-start justify-between gap-3 mb-1.5">
                   <h3 className="font-bold text-sm">{r.title}</h3>
-                  <span className="text-xs font-bold px-4 py-1.5 rounded-lg flex-shrink-0" style={{ background: 'var(--accent)', color: '#1f1300' }}>
+                  <span className="text-xs font-bold px-4 py-1.5 rounded-lg flex-shrink-0" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
                     Оферирай →
                   </span>
                 </div>

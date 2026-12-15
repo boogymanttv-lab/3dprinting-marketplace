@@ -1,7 +1,10 @@
 import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { cityLocation, BULGARIAN_CITIES } from '@/lib/cities'
 import { CookieSettingsButton } from '@/components/CookieConsent'
+import { Logo } from '@/components/LogoMark'
+import { ButtonLink } from '@/components/ui/Button'
 import { analyticsEnabled } from '@/lib/analytics'
 
 export const revalidate = 300
@@ -27,66 +30,83 @@ async function getFooterData() {
   return { categories: categories ?? [], cities }
 }
 
+const linkClass = 'text-sm text-muted transition-colors hover:text-ink'
+
+function Column({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <h2 className="mb-4 font-mono text-[12px] font-medium tracking-[0.08em] text-ink uppercase">{title}</h2>
+      <ul className="space-y-2.5">{children}</ul>
+    </div>
+  )
+}
+
 export async function Footer() {
   const { categories, cities } = await getFooterData()
 
   return (
-    <footer className="border-t mt-16" style={{ borderColor: 'var(--border)', background: 'var(--bg2)' }}>
-      <div className="max-w-7xl mx-auto px-4 py-10 grid grid-cols-2 md:grid-cols-4 gap-8">
-        <div>
-          <h3 className="text-sm font-bold mb-3">3DPrintingBG</h3>
-          <p className="text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
-            Маркетплейс за 3D принтиране в България — филамент, принтери и 3D принтирани продукти от независими продавачи.
-          </p>
+    <footer className="border-t border-line bg-subtle">
+      <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-4 lg:grid-cols-12 lg:gap-x-8 lg:py-16">
+          <div className="col-span-2 md:col-span-4 lg:col-span-4 lg:pr-8">
+            <Link href="/" aria-label="3DPrintingBG, начало" className="inline-block rounded-md">
+              <Logo />
+            </Link>
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted">
+              Платформа за 3D печат в България: поръчай изработка по твоя идея или избери готово изделие от независими производители.
+            </p>
+            <ButtonLink href="/requests/new" variant="primary" size="sm" className="mt-6"
+              trailing={<ArrowRight size={15} aria-hidden="true" />}>
+              Заяви изработка
+            </ButtonLink>
+          </div>
+
+          <div className="lg:col-span-2">
+            <Column title="Платформа">
+              <li><Link href="/requests" className={linkClass}>Изработка по поръчка</Link></li>
+              <li><Link href="/#catalog" className={linkClass}>Готови изделия</Link></li>
+              <li><Link href="/stores" className={linkClass}>Производители</Link></li>
+              <li><Link href="/#kak-raboti" className={linkClass}>Как работи</Link></li>
+              <li><Link href="/blog" className={linkClass}>Блог</Link></li>
+            </Column>
+          </div>
+
+          {categories.length > 0 && (
+            <div className="lg:col-span-2">
+              <Column title="Категории">
+                {categories.map(c => (
+                  <li key={c.slug}><Link href={`/category/${c.slug}`} className={linkClass}>{c.name}</Link></li>
+                ))}
+              </Column>
+            </div>
+          )}
+
+          {cities.length > 0 && (
+            <div className="lg:col-span-2">
+              <Column title="Градове">
+                {cities.map(c => (
+                  <li key={c.slug}><Link href={`/grad/${c.slug}`} className={linkClass}>3D печат {cityLocation(c.name)}</Link></li>
+                ))}
+              </Column>
+            </div>
+          )}
+
+          <div className="lg:col-span-2">
+            <Column title="Помощ">
+              <li><Link href="/plans" className={linkClass}>За производители</Link></li>
+              <li><Link href="/faq" className={linkClass}>Въпроси</Link></li>
+              <li><Link href="/safety" className={linkClass}>Безопасност</Link></li>
+              <li><Link href="/terms" className={linkClass}>Общи условия</Link></li>
+              <li><Link href="/privacy" className={linkClass}>Поверителност</Link></li>
+              {analyticsEnabled && <li><CookieSettingsButton /></li>}
+            </Column>
+          </div>
         </div>
 
-        {categories.length > 0 && (
-          <div>
-            <h3 className="text-sm font-bold mb-3">Категории</h3>
-            <ul className="space-y-2">
-              {categories.map(c => (
-                <li key={c.slug}>
-                  <Link href={`/category/${c.slug}`} className="text-xs hover:underline" style={{ color: 'var(--muted)' }}>
-                    {c.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {cities.length > 0 && (
-          <div>
-            <h3 className="text-sm font-bold mb-3">Градове</h3>
-            <ul className="space-y-2">
-              {cities.map(c => (
-                <li key={c.slug}>
-                  <Link href={`/grad/${c.slug}`} className="text-xs hover:underline" style={{ color: 'var(--muted)' }}>
-                    3D печат {cityLocation(c.name)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div>
-          <h3 className="text-sm font-bold mb-3">Информация</h3>
-          <ul className="space-y-2">
-            <li><Link href="/stores" className="text-xs hover:underline" style={{ color: 'var(--muted)' }}>Магазини</Link></li>
-            <li><Link href="/blog" className="text-xs hover:underline" style={{ color: 'var(--muted)' }}>Блог</Link></li>
-            <li><Link href="/faq" className="text-xs hover:underline" style={{ color: 'var(--muted)' }}>Въпроси</Link></li>
-            <li><Link href="/safety" className="text-xs hover:underline" style={{ color: 'var(--muted)' }}>Безопасност</Link></li>
-            <li><Link href="/plans" className="text-xs hover:underline" style={{ color: 'var(--muted)' }}>Планове за продавачи</Link></li>
-            <li><Link href="/terms" className="text-xs hover:underline" style={{ color: 'var(--muted)' }}>Общи условия</Link></li>
-            <li><Link href="/privacy" className="text-xs hover:underline" style={{ color: 'var(--muted)' }}>Поверителност</Link></li>
-            {analyticsEnabled && <li><CookieSettingsButton /></li>}
-          </ul>
+        <div className="flex flex-col gap-2 border-t border-line py-6 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} 3DPrintingBG. Всички права запазени.</p>
+          <p className="font-mono text-[12px] tracking-wide">Направено слой по слой в България</p>
         </div>
-      </div>
-
-      <div className="border-t py-4 px-4 text-center text-xs" style={{ borderColor: 'var(--border)', color: 'var(--muted)' }}>
-        © {new Date().getFullYear()} 3DPrintingBG. Всички права запазени.
       </div>
     </footer>
   )

@@ -192,7 +192,7 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
   // Highlighted style for required fields that are easy to miss (address, phone)
   const requiredInputStyle = {
     background: 'var(--bg3)',
-    border: '1px solid #2c6173',
+    border: '1px solid #CFCEC9',
     color: 'var(--text)',
   }
 
@@ -204,11 +204,11 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
         <div className="flex items-center rounded-lg overflow-hidden" style={{ border: '1px solid var(--border)' }}>
           <button onClick={() => setQty(q => Math.max(1, q - 1))}
             className="w-9 h-9 flex items-center justify-center text-lg font-bold hover:opacity-80"
-            style={{ background: 'rgba(255,255,255,0.1)', color: 'var(--text)', border: 'none' }}>−</button>
+            style={{ background: 'rgba(10,10,10,0.06)', color: 'var(--text)', border: 'none' }}>−</button>
           <span className="w-10 text-center font-bold text-sm">{qty}</span>
           <button onClick={() => setQty(q => Math.min(listing.quantity, q + 1))}
             className="w-9 h-9 flex items-center justify-center text-lg font-bold hover:opacity-80"
-            style={{ background: 'rgba(255,255,255,0.1)', color: 'var(--text)', border: 'none' }}>+</button>
+            style={{ background: 'rgba(10,10,10,0.06)', color: 'var(--text)', border: 'none' }}>+</button>
         </div>
         {qty > 1 && (
           <span className="text-xs" style={{ color: 'var(--muted)' }}>= {formatPrice(total, listing.currency)}</span>
@@ -219,7 +219,7 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
           className="ml-auto flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg transition-colors"
           style={{
             background: 'transparent',
-            border: `1.5px solid ${addedToCart ? 'var(--green)' : 'rgba(255,255,255,0.35)'}`,
+            border: `1.5px solid ${addedToCart ? 'var(--green)' : 'rgba(10,10,10,0.3)'}`,
             color: addedToCart ? 'var(--green)' : 'var(--text)',
           }}
         >
@@ -239,8 +239,8 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
               className="flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all"
               style={{
                 background: deliveryType === opt.key ? 'var(--accent)' : 'transparent',
-                border: `1.5px solid ${deliveryType === opt.key ? 'var(--accent)' : 'rgba(255,255,255,0.22)'}`,
-                color: deliveryType === opt.key ? '#1f1300' : 'var(--text)',
+                border: `1.5px solid ${deliveryType === opt.key ? 'var(--accent)' : 'rgba(10,10,10,0.14)'}`,
+                color: deliveryType === opt.key ? 'var(--on-accent)' : 'var(--text)',
               }}>
               {opt.label}
             </button>
@@ -258,8 +258,8 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
                     className="flex-1 flex flex-col items-center gap-1 py-2.5 rounded-xl text-xs font-semibold transition-all"
                     style={{
                       background: courier === c.key ? 'var(--accent)' : 'transparent',
-                      border: `1.5px solid ${courier === c.key ? 'var(--accent)' : 'rgba(255,255,255,0.22)'}`,
-                      color: courier === c.key ? '#1f1300' : 'var(--text)',
+                      border: `1.5px solid ${courier === c.key ? 'var(--accent)' : 'rgba(10,10,10,0.14)'}`,
+                      color: courier === c.key ? 'var(--on-accent)' : 'var(--text)',
                     }}>
                     {c.label}
                   </button>
@@ -281,7 +281,7 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
                 className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none"
                 style={requiredInputStyle}
                 onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.target.style.borderColor = '#2c6173'}
+                onBlur={e => e.target.style.borderColor = '#CFCEC9'}
               />
             </div>
           </>
@@ -304,7 +304,7 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
             className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none"
             style={requiredInputStyle}
             onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-            onBlur={e => e.target.style.borderColor = '#2c6173'}
+            onBlur={e => e.target.style.borderColor = '#CFCEC9'}
           />
         </div>
       </div>
@@ -318,8 +318,8 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
               className="px-3 py-2 rounded-lg text-xs font-semibold transition-all"
               style={{
                 background: payment === opt.key ? 'var(--accent)' : 'transparent',
-                border: `1.5px solid ${payment === opt.key ? 'var(--accent)' : 'rgba(255,255,255,0.22)'}`,
-                color: payment === opt.key ? '#1f1300' : 'var(--text)',
+                border: `1.5px solid ${payment === opt.key ? 'var(--accent)' : 'rgba(10,10,10,0.14)'}`,
+                color: payment === opt.key ? 'var(--on-accent)' : 'var(--text)',
               }}>
               {opt.label}
             </button>
@@ -337,12 +337,12 @@ export function OrderForm({ listing, shopHasInvoice, cardEnabled, shopName }: Or
         <p className="text-xs" style={{ color: 'var(--muted)' }}>Магазинът не предлага фактури</p>
       )}
 
-      {error && <p className="text-xs" style={{ color: '#f87171' }}>{error}</p>}
+      {error && <p className="text-xs" style={{ color: 'var(--danger)' }}>{error}</p>}
 
       {/* Order Button */}
       <button onClick={handleOrder} disabled={loading}
         className="w-full py-4 rounded-xl text-base font-black transition-opacity"
-        style={{ background: 'linear-gradient(135deg, #f5a04a, #f08a24)', color: '#1f1300', border: 'none', opacity: loading ? 0.7 : 1, boxShadow: '0 6px 20px rgba(240,138,36,0.35)' }}>
+        style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1, boxShadow: '0 1px 2px rgba(10,10,10,0.06)' }}>
         {loading ? 'Обработка...' : `Поръчай — ${formatPrice(total, listing.currency)}`}
       </button>
     </div>

@@ -21,7 +21,7 @@ export function StoreFilters() {
   }
 
   const optionStyle = (active: boolean) => ({
-    background: active ? 'rgba(240,138,36,0.1)' : 'var(--bg2)',
+    background: active ? 'rgba(122,90,30,0.1)' : 'var(--bg2)',
     border: `1.5px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
     color: active ? 'var(--accent)' : 'var(--text)',
   })
@@ -56,7 +56,7 @@ export function StoreFilters() {
 
       <button onClick={apply}
         className="ml-auto px-4 py-1.5 rounded-lg text-xs font-bold"
-        style={{ background: 'var(--accent)', color: '#1f1300', border: 'none', cursor: 'pointer' }}>
+        style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', cursor: 'pointer' }}>
         Приложи
       </button>
     </div>
