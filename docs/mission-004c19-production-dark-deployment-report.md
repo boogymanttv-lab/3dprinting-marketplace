@@ -6,7 +6,7 @@
 
 | Решение | Статус |
 |---|---|
-| Dark deployment (Фаза 2) | **Готов за одобрение.** Остава проверка на стойностите във Vercel (секция 3) |
+| Dark deployment (Фаза 2) | **Готов за одобрение** (секция 8) |
 | Реален платежен пилот | **NO-GO.** Пилотът не е обхват на тази мисия (секция 10) |
 
 ---
@@ -16,7 +16,7 @@
 | # | Операция | Резултат |
 |---|---|---|
 | 1 | Git HEAD и работна директория | **PASS.** Чисто. HEAD беше `a7e12b1`, сега е `363a29b` (поправката от т. 5) |
-| 2 | Vercel проект, Production env (само имена), текущ deployment | **PASS** за имената. Стойностите **не са проверени** (секция 3) |
+| 2 | Vercel проект, Production env, текущ deployment | **PASS:** режим `live`, всички 5 флага `false`, празен pilot, акаунт, цени, Portal. Sensitive стойностите се проверяват при build (секция 3) |
 | 3 | Live Stripe, само четене, с локалния Preflight ключ | **PASS:** акаунт, цени, Portal, 3 destinations. **Непроверено:** последни събития |
 | 4 | Регресионни тестове, tsc, lint | **PASS** (0 SKIP). Lint има 20 стари грешки извън промените |
 | 5 | Production build guard | **Намерен и поправен блокиращ дефект** (секция 5) |
@@ -45,7 +45,20 @@
 | Стар акаунт | `PRINTINGBG_LEGACY_STRIPE_ACCOUNT` | **няма го** ✔ |
 | Стари Maistorix | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (Production + Preview) | все още налични — не се ползват от новия код в live режим. Махат се след стабилизиране, с отделно одобрение |
 
-**Стойности и флагове — НЕ са потвърдени.** Изтеглянето на Production стойностите (`vercel pull`) беше спряно от защитата на средата. Чака разрешение от собственика. Затова `STRIPE_MODE=live`, флаговете = `false` и съвпадението на акаунта, цените и Portal-а не са доказани от тази мисия.
+**Проверка на стойностите** (`vercel pull` с разрешение на собственика във временен git-ignored файл, изтрит веднага след проверката; стойностите не са извеждани):
+
+| Проверка | Резултат |
+|---|---|
+| `VERCEL_ENV=production`, `STRIPE_MODE=live` | **PASS** |
+| `PRINTINGBG_ENABLE_LIVE_CONNECT/CARD/SUBSCRIPTIONS/CREDITS` = `false` | **PASS** (и четирите) |
+| `PRINTINGBG_ENABLE_PAID_EMAIL` = `false` | **PASS** |
+| `PRINTINGBG_LIVE_PILOT_SHOPS` празен / липсва | **PASS** |
+| `PRINTINGBG_LEGACY_STRIPE_ACCOUNT` и `…_LIVE_READONLY_KEY` липсват във Vercel | **PASS** |
+| `PRINTINGBG_STRIPE_LIVE_ACCOUNT` = `acct_1UmJusA0wL1SSeuB` | **PASS** |
+| Pro / Business цени = проверените Live цени | **PASS** |
+| `PRINTINGBG_LIVE_PORTAL` = `bpc_1UmwaTA0wL1SSeuBeX1E0eXu` | **PASS** |
+| `livePilotAllows()` с тези стойности = `false` за Connect, Card и Subscriptions | **PASS** |
+| Runtime ключ, 3 webhook secrets, Supabase ключове, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SUPABASE_URL` | **Не могат да се проверят чрез pull.** Те са *Sensitive* във Vercel и `vercel pull` връща маската `[SENSITIVE]`. Това е защита на Vercel, не грешка в конфигурацията. Проверката става при Vercel build: `configureNext()` → `liveSettings()` проверява `rk_live_`, Live акаунта, URL-ите и Supabase ключовете и спира build-а при несъответствие. При runtime `billing()` сверява акаунта и `livemode` с Live API |
 
 Независима защита: без `PRINTINGBG_LIVE_PILOT_SHOPS` функцията `livePilotAllows()` връща `false` за Connect, Card и Subscriptions дори при флаг `true` (тест T4). Изключение е `PRINTINGBG_ENABLE_PAID_EMAIL`, който не зависи от pilot списъка. При 0 картови поръчки той няма ефект.
 
@@ -140,7 +153,7 @@ Rollback: `vercel promote` на предишния deployment `dpl_9QuEhAjF…`.
 
 | # | Блокер / риск | Тежест |
 |---|---|---|
-| 1 | Стойностите във Vercel (`STRIPE_MODE`, флагове, акаунт, цени, Portal, ключ) не са проверени. Чака разрешение за `vercel pull` или потвърждение на собственика | блокира Фаза 2 |
+| 1 | Режим, флагове, pilot списък, акаунт, цени и Portal във Vercel са **проверени (PASS)**. Sensitive стойностите (ключ, secrets, URL-и) се проверяват едва от Vercel build-а и runtime guard-а във Фаза 2 | не блокира |
 | 2 | Одобрение за Production SQL, свеж архив, deployment и push към `main` | блокира Фаза 2 |
 | 3 | Restore не е тестван, EFS recovery PFX не е експортиран. Остатъчен риск при загуба на данни | приет от собственика; смекчен от адитивни миграции + свеж dump |
 | 4 | Live събития не са проверени (няма `event_read` в Preflight ключа) | Фаза 3 |
