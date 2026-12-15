@@ -6,22 +6,19 @@ do $$
 begin
   if current_setting('printingbg.supabase_project_ref',true) is distinct from 'gyzjiwuaczfjrkztwjzm'
     or coalesce(current_setting('printingbg.live_account',true),'') !~ '^acct_[A-Za-z0-9]+$'
-    or coalesce(current_setting('printingbg.legacy_account',true),'') !~ '^acct_[A-Za-z0-9]+$'
-    or current_setting('printingbg.live_account') in (current_setting('printingbg.legacy_account'),'acct_1UhCsLPRwYpkvvAO')
+    or current_setting('printingbg.live_account',true) = 'acct_1UhCsLPRwYpkvvAO'
     or to_regclass('public.billing_sandbox') is not null then
-    raise exception 'Expected verified Production and distinct Live and legacy accounts';
+    raise exception 'Expected verified Production and confirmed Live account';
   end if;
 end $$;
 
 create table public.billing_live_configuration (
   singleton boolean primary key default true check(singleton),
-  platform text not null, legacy_platform text not null,
-  project_ref text not null check(project_ref='gyzjiwuaczfjrkztwjzm'),
-  check(platform<>legacy_platform)
+  platform text not null,
+  project_ref text not null check(project_ref='gyzjiwuaczfjrkztwjzm')
 );
-insert into public.billing_live_configuration(platform,legacy_platform,project_ref)
-values(current_setting('printingbg.live_account'),current_setting('printingbg.legacy_account'),
-       current_setting('printingbg.supabase_project_ref'));
+insert into public.billing_live_configuration(platform,project_ref)
+values(current_setting('printingbg.live_account'),current_setting('printingbg.supabase_project_ref'));
 
 -- Preview catalog. Existing plans, credits, and Stripe columns remain as they are.
 create table public.billing_live_offers (

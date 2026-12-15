@@ -4,8 +4,7 @@ set local statement_timeout='2min';
 do $$ begin
   if not exists (select from public.billing_live_configuration where singleton and
       project_ref=current_setting('printingbg.supabase_project_ref',true) and
-      platform=current_setting('printingbg.live_account',true) and
-      legacy_platform=current_setting('printingbg.legacy_account',true)) then
+      platform=current_setting('printingbg.live_account',true)) then
     raise exception 'Expected verified Live billing database';
   end if;
 end $$;

@@ -70,8 +70,7 @@ export function liveSettings(env: NodeJS.ProcessEnv) {
     env.NEXT_PUBLIC_SUPABASE_URL === 'https://' + productionRef + '.supabase.co' &&
     key && /^sk_live_[a-zA-Z0-9]+$/.test(key) && platform && /^acct_[a-zA-Z0-9]+$/.test(platform) &&
     platform !== env.PRINTINGBG_STRIPE_SANDBOX_ACCOUNT &&
-    platform !== 'acct_1UhCsLPRwYpkvvAO' && platform !== env.PRINTINGBG_LEGACY_STRIPE_ACCOUNT &&
-    /^acct_[a-zA-Z0-9]+$/.test(env.PRINTINGBG_LEGACY_STRIPE_ACCOUNT ?? ''),
+    platform !== 'acct_1UhCsLPRwYpkvvAO',
     503, 'Необходима е потвърдена Live конфигурация.')
   return { key, platform, base: productionBase, ref: productionRef }
 }

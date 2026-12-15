@@ -1,3 +1,5 @@
+-- SUPERSEDED by Mission 004C.14 (single-account cutover). The old Maistorix account has no
+-- 3DPrintingBG payments, so apply_legacy_card_order is never called. Skip this migration.
 -- Legacy platform receipts use their original local columns and do not enter the v2 stock pipeline.
 begin;
 set local lock_timeout='5s';

@@ -1,4 +1,4 @@
-import type Stripe from 'stripe'
+import Stripe from 'stripe'
 import { billingResponse } from '../stripe'
 import { legacy, verifyLegacyEvent } from './legacy'
 import { check, objectId } from './policy'
@@ -163,5 +163,12 @@ export function legacyWebhook(request: Request) {
     const event = verifyLegacyEvent(await request.text(), request.headers.get('stripe-signature') ?? '', process.env)
     await handleLegacyEvent(await legacy(), event)
     return { received: true }
+  })
+}
+
+// Single-account mode: old Maistorix destination is decommissioned. Return 410 so Stripe stops retrying.
+export function legacySignatureOnly(_request: Request) {
+  return billingResponse(async () => {
+    check(false, 410, 'Endpoint деактивиран.')
   })
 }
