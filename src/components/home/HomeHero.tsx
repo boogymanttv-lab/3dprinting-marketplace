@@ -34,7 +34,7 @@ const PATHS = [
 export function HomeHero({ categories, shopCount, cityCount }: { categories: HeroCategory[]; shopCount: number; cityCount: number }) {
   return (
     <section aria-labelledby="hero-title" className="border-b border-line bg-white">
-      <Container className="grid gap-10 py-12 md:py-16 lg:grid-cols-12 lg:items-center lg:gap-12 lg:py-20">
+      <Container className="grid grid-cols-1 gap-10 py-12 md:py-16 lg:grid-cols-12 lg:items-center lg:gap-12 lg:py-20">
         <div className="lg:col-span-6">
           <p className="eyebrow mb-5">3D печат по поръчка · България</p>
           <h1 id="hero-title" className="text-[40px] leading-[1.05] font-semibold tracking-[-0.03em] text-ink sm:text-5xl lg:text-[56px]">
