@@ -6,6 +6,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ListingCard } from '@/components/listings/ListingCard'
+import { EmptyState } from '@/components/ui/States'
+import { ButtonLink } from '@/components/ui/Button'
 import { CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import type { Listing, Category } from '@/types'
 import type { Metadata } from 'next'
@@ -119,66 +121,42 @@ export default async function CategoryPage({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
 
-      {/* Hero */}
-      <section
-        className="border-b py-12 px-4"
-        style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}
-      >
-        <div className="max-w-3xl mx-auto text-center">
-          <p className="text-xs mb-2" style={{ color: 'var(--muted)' }}>
-            <Link href="/" className="hover:underline">Начало</Link> / {subCategory ? <><Link href={`/category/${slug}`} className="hover:underline">{category.name}</Link> / {name}</> : name}
-          </p>
-          <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-3">
-            {name}
-          </h1>
-          <p className="text-sm md:text-base leading-relaxed" style={{ color: 'var(--muted)' }}>
-            {intro}
-          </p>
-          {slug === 'uslugi' && <p className="text-sm mt-3">
-            <Link href="/requests" className="underline">Индивидуални заявки за 3D печат</Link>
-          </p>}
+      <section className="border-b border-line bg-subtle px-4 py-10 md:py-14">
+        <div className="mx-auto max-w-5xl">
+          <nav aria-label="Навигация" className="mb-4 text-[13px] text-muted">
+            <Link href="/" className="hover:text-ink">Начало</Link> / {subCategory ? <><Link href={`/category/${slug}`} className="hover:text-ink">{category.name}</Link> / <span className="text-ink">{name}</span></> : <span className="text-ink">{name}</span>}
+          </nav>
+          <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.02em] text-ink md:text-4xl">{name}</h1>
+          <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{intro}</p>
+          {slug === 'uslugi' && <p className="mt-3 text-sm"><Link href="/requests" className="font-medium text-ink underline underline-offset-4">Индивидуални заявки за 3D печат</Link></p>}
         </div>
       </section>
 
-      {/* Subcategory chips */}
       {subCategories.length > 0 && (
-        <div className="px-4 max-w-7xl mx-auto pt-5 flex gap-2 flex-wrap">
-          <Link href={`/category/${slug}`} className="subchip" data-active={!sub ? 'true' : 'false'}>Всички</Link>
-          {subCategories.map(s => (
-            <Link key={s.id} href={`/category/${slug}?sub=${s.slug}`} className="subchip" data-active={sub === s.slug ? 'true' : 'false'}>
-              {s.name}
-            </Link>
+        <nav aria-label="Подкатегории" className="mx-auto flex max-w-7xl flex-wrap gap-2 px-4 pt-6">
+          {[{ href: `/category/${slug}`, label: 'Всички', active: !sub }, ...subCategories.map(s => ({ href: `/category/${slug}?sub=${s.slug}`, label: s.name, active: sub === s.slug }))].map(c => (
+            <Link key={c.href} href={c.href} aria-current={c.active ? 'true' : undefined}
+              className={`inline-flex h-9 items-center rounded-full border px-4 text-sm font-medium transition-colors ${c.active ? 'border-ink bg-ink text-white' : 'border-line-strong bg-white text-ink hover:border-ink'}`}>{c.label}</Link>
           ))}
-          <style>{`
-            .subchip { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; background: transparent; border: 1px solid rgba(10,10,10,0.14); color: var(--text); text-decoration: none; transition: all 0.15s; }
-            .subchip:hover { background: rgba(10,10,10,0.05); } .subchip[data-active="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
-          `}</style>
-        </div>
+        </nav>
       )}
 
-      {/* Listings */}
-      <div className="max-w-7xl mx-auto px-4 py-7">
+      <div className="mx-auto max-w-7xl px-4 py-8">
         {listings && listings.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             <CatalogListImpression list="category" ids={listings.map(l => l.id)} />
-            {listings.map((l, index) => (
-              <ListingCard key={l.id} listing={l as Listing} list="category" index={index} />
-            ))}
+            {listings.map((l, index) => <ListingCard key={l.id} listing={l as Listing} list="category" index={index} />)}
           </div>
         ) : (
-          <div className="text-center py-24" style={{ color: 'var(--muted)' }}>
-            <p className="font-semibold">Все още няма обяви в тази категория</p>
-            <p className="text-sm mt-1">Разгледай всички обяви от началната страница</p>
-          </div>
+          <EmptyState title="Още няма обяви в тази категория" description="Разгледай всички обяви в каталога." action={<ButtonLink href="/listings" variant="secondary">Към каталога</ButtonLink>} />
         )}
       </div>
 
-      {/* SEO tips block */}
-      <div className="max-w-3xl mx-auto px-4 pb-14">
-        <div className="rounded-2xl border p-6" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <h2 className="text-sm font-bold mb-2" style={{ color: 'var(--accent)' }}>Полезно да знаеш</h2>
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>{tips}</p>
-        </div>
+      <div className="mx-auto max-w-3xl px-4 pb-14">
+        <aside className="rounded-xl border border-line bg-subtle p-6">
+          <h2 className="text-sm font-semibold text-ink">Полезно да знаеш</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted">{tips}</p>
+        </aside>
       </div>
     </div>
   )

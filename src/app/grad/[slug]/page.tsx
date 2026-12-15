@@ -113,82 +113,52 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
 
-      {/* Hero */}
-      <section
-        className="border-b py-12 px-4"
-        style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}
-      >
-        <div className="max-w-3xl mx-auto text-center">
-          <p className="text-xs mb-2" style={{ color: 'var(--muted)' }}>
-            <Link href="/" className="hover:underline">Начало</Link> / {city.name}
-          </p>
-          <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-3">
-            3D печат {cityLocation(city.name)}
-          </h1>
-          <p className="text-sm md:text-base leading-relaxed" style={{ color: 'var(--muted)' }}>
+      <section className="border-b border-line bg-subtle px-4 py-10 md:py-14">
+        <div className="mx-auto max-w-5xl">
+          <nav aria-label="Навигация" className="mb-4 text-[13px] text-muted"><Link href="/" className="hover:text-ink">Начало</Link> / <span className="text-ink">{city.name}</span></nav>
+          <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.02em] text-ink md:text-4xl">3D печат {cityLocation(city.name)}</h1>
+          <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">
             Намери 3D принтери, филамент, готови 3D принтирани продукти и услуги по поръчка от продавачи {cityLocation(city.name)}.
-            Всички магазини и обяви тук са от независими продавачи и малки бизнеси, свързани директно с купувачите —
-            без посредници.
+            Всички магазини и обяви тук са от независими продавачи и малки бизнеси, свързани директно с купувачите — без посредници.
           </p>
-          <p className="text-sm mt-3">
-            <Link href="/category/uslugi" className="underline">Услуги за 3D печат</Link>
+          <p className="mt-3 text-sm">
+            <Link href="/category/uslugi" className="font-medium text-ink underline underline-offset-4">Услуги за 3D печат</Link>
             {' · '}
-            <Link href="/requests" className="underline">Индивидуални заявки</Link>
+            <Link href="/requests" className="font-medium text-ink underline underline-offset-4">Индивидуални заявки</Link>
           </p>
         </div>
       </section>
 
-      <div className="max-w-7xl mx-auto px-4 py-7 space-y-12">
-        {/* Shops */}
+      <div className="mx-auto max-w-7xl space-y-12 px-4 py-8">
         {shops && shops.length > 0 && (
           <section>
-            <h2 className="text-lg font-bold mb-4">Магазини {cityLocation(city.name)}</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <h2 className="mb-4 text-xl font-semibold text-ink">Магазини {cityLocation(city.name)}</h2>
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {shops.map(shop => (
-                <Link key={shop.id} href={`/stores/${shop.slug}`}>
-                  <div
-                    className="rounded-2xl border p-6 h-full flex flex-col transition-all hover:-translate-y-0.5 cursor-pointer"
-                    style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
-                  >
-                    <div className="w-14 h-14 rounded-xl flex items-center justify-center text-2xl mb-3 overflow-hidden relative flex-shrink-0"
-                      style={{ background: shop.logo_url ? 'var(--bg3)' : 'var(--bg3)' }}>
-                      {shop.logo_url
-                        ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="56px" className="object-cover" />
-                        : null
-                      }
-                    </div>
-                    <h3 className="text-base font-bold mb-1">{shop.name}</h3>
-                    <p className="text-xs mb-3 line-clamp-2" style={{ color: 'var(--muted)' }}>
-                      {shop.description ?? 'Без описание'}
-                    </p>
-                    <div className="flex gap-5 mt-auto">
-                      <div>
-                        <div className="text-lg font-black" style={{ color: 'var(--accent)' }}>{shop.total_sales}</div>
-                        <div className="text-xs" style={{ color: 'var(--muted)' }}>Продажби</div>
-                      </div>
-                      <div>
-                        <div className="text-lg font-black" style={{ color: 'var(--accent)' }}>
-                          {shop.rating > 0 ? shop.rating.toFixed(1) : '—'}
-                        </div>
-                        <div className="text-xs" style={{ color: 'var(--muted)' }}>Рейтинг </div>
-                      </div>
-                    </div>
-                  </div>
-                </Link>
+                <li key={shop.id}>
+                  <Link href={`/stores/${shop.slug}`} className="flex h-full flex-col rounded-xl border border-line bg-white p-5 transition-colors hover:border-line-strong">
+                    <span className="relative mb-3 block size-12 shrink-0 overflow-hidden rounded-lg bg-subtle">
+                      {shop.logo_url && <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="48px" className="object-cover" />}
+                    </span>
+                    <h3 className="text-base font-medium text-ink">{shop.name}</h3>
+                    <p className="mt-1 mb-3 line-clamp-2 text-sm text-muted">{shop.description ?? 'Без описание'}</p>
+                    <dl className="mt-auto flex gap-6 text-sm">
+                      <div><dt className="text-xs text-muted">Продажби</dt><dd className="font-semibold text-ink tabular-nums">{shop.total_sales}</dd></div>
+                      <div><dt className="text-xs text-muted">Рейтинг</dt><dd className="font-semibold text-ink tabular-nums">{shop.rating > 0 ? shop.rating.toFixed(1) : '—'}</dd></div>
+                    </dl>
+                  </Link>
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
         )}
 
-        {/* Listings */}
         {listings && listings.length > 0 && (
           <section>
-            <h2 className="text-lg font-bold mb-4">Обяви {cityLocation(city.name)}</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            <h2 className="mb-4 text-xl font-semibold text-ink">Обяви {cityLocation(city.name)}</h2>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               <CatalogListImpression list="city" ids={listings.map(l => l.id)} />
-              {listings.map((l, index) => (
-                <ListingCard key={l.id} listing={l as Listing} list="city" index={index} />
-              ))}
+              {listings.map((l, index) => <ListingCard key={l.id} listing={l as Listing} list="city" index={index} />)}
             </div>
           </section>
         )}
