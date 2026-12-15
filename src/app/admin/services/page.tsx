@@ -3,6 +3,8 @@ import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { ServicesAdmin, type AdminServiceRow, type AdminOrderRow } from './ServicesAdmin'
 
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
+
 export const dynamic = 'force-dynamic'
 
 export default async function AdminServicesPage() {
@@ -32,10 +34,7 @@ export default async function AdminServicesPage() {
 
   return (
     <div>
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold text-ink">Кредити и услуги</h1>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>100 кредита = 1 €. Рекламите се изпълняват ръчно от тук.</p>
-      </div>
+      <DashboardHeader title="Кредити и услуги" description={<>100 кредита = 1 €. Рекламите се изпълняват ръчно от тук.</>} />
       <ServicesAdmin services={(services ?? []) as AdminServiceRow[]} orders={rows} />
     </div>
   )

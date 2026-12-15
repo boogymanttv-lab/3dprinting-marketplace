@@ -55,19 +55,19 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
   }
 
   return (
-    <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+    <div className="overflow-hidden rounded-xl border border-line bg-white">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr style={{ borderBottom: '1px solid var(--border)' }}>
+            <tr className="border-b border-line last:border-0">
               {['Потребител', 'Имейл', 'Статус', 'Роля', 'Регистриран', ''].map(h => (
-                <th key={h} className="text-left px-4 py-3 font-semibold" style={{ color: 'var(--muted)' }}>{h}</th>
+                <th key={h} className="px-4 py-3 text-left text-xs font-medium tracking-wide text-muted uppercase">{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {users.map(u => (
-              <tr key={u.id} style={{ borderBottom: '1px solid var(--border)' }}>
+              <tr key={u.id} className="border-b border-line last:border-0">
                 <td className="px-4 py-3">
                   <div className="font-semibold">{u.full_name || '—'}</div>
                   {u.has_shop && <span className="text-xs" style={{ color: 'var(--accent)' }}>има магазин</span>}

@@ -3,6 +3,8 @@ import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { PromoManager, type PromoRow } from './PromoManager'
 
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
+
 export const dynamic = 'force-dynamic'
 
 export default async function AdminPromoPage() {
@@ -38,12 +40,9 @@ export default async function AdminPromoPage() {
 
   return (
     <div>
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold text-ink">Промо линкове</h1>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>
+      <DashboardHeader title="Промо линкове" description={<>
           Линк за регистрация, който дава безплатен период на избран план — без абонамент и без карта.
-        </p>
-      </div>
+        </>} />
       <PromoManager rows={rows} plans={plans ?? []} />
     </div>
   )

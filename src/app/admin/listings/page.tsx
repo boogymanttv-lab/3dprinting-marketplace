@@ -3,6 +3,8 @@ import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { AdminListingsTable, type AdminListingRow } from '@/components/admin/AdminListingsTable'
 
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
+
 export const dynamic = 'force-dynamic'
 
 export default async function AdminListingsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
@@ -42,14 +44,11 @@ export default async function AdminListingsPage({ searchParams }: { searchParams
 
   return (
     <div>
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold text-ink">{flaggedOnly ? 'Модерация' : 'Обяви'}</h1>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>
+      <DashboardHeader title={flaggedOnly ? 'Модерация' : 'Обяви'} description={<>
           {flaggedOnly
             ? `${rows.length} ${rows.length === 1 ? 'обява е върната' : 'обяви са върнати'} на продавача за редакция`
             : `${rows.length} последни обяви в платформата`}
-        </p>
-      </div>
+        </>} />
       <AdminListingsTable listings={rows} viewerRole={role} />
     </div>
   )

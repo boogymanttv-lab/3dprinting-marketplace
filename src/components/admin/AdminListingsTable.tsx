@@ -57,19 +57,19 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
 
   return (
     <>
-      <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+      <div className="overflow-hidden rounded-xl border border-line bg-white">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--border)' }}>
+              <tr className="border-b border-line last:border-0">
                 {['Обява', 'Магазин', 'Цена', 'Статус', ''].map(h => (
-                  <th key={h} className="text-left px-4 py-3 font-semibold" style={{ color: 'var(--muted)' }}>{h}</th>
+                  <th key={h} className="px-4 py-3 text-left text-xs font-medium tracking-wide text-muted uppercase">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {listings.map(l => (
-                <tr key={l.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                <tr key={l.id} className="border-b border-line last:border-0">
                   <td className="px-4 py-3">
                     <div className="font-semibold">{l.title}</div>
                     <div className="text-xs" style={{ color: 'var(--muted)' }}>{l.category_name ?? '—'}</div>

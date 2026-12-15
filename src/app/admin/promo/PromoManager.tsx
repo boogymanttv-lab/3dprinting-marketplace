@@ -105,11 +105,11 @@ export function PromoManager({ rows, plans }: { rows: PromoRow[]; plans: { id: s
         </button>
       </form>
 
-      <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+      <div className="overflow-hidden rounded-xl border border-line bg-white">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--border)' }}>
+              <tr className="border-b border-line last:border-0">
                 {['Линк', 'План', 'Регистрации', 'Магазини', 'Валиден до', 'Статус', ''].map(h => (
                   <th key={h} className="text-left px-4 py-3 font-semibold whitespace-nowrap" style={{ color: 'var(--muted)' }}>{h}</th>
                 ))}
@@ -120,7 +120,7 @@ export function PromoManager({ rows, plans }: { rows: PromoRow[]; plans: { id: s
                 <tr><td colSpan={7} className="px-4 py-8 text-center" style={{ color: 'var(--muted)' }}>Още няма линкове.</td></tr>
               )}
               {rows.map(r => (
-                <tr key={r.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                <tr key={r.id} className="border-b border-line last:border-0">
                   <td className="px-4 py-3">
                     <div className="font-mono font-bold">{r.code}</div>
                     {r.note && <div className="text-xs" style={{ color: 'var(--muted)' }}>{r.note}</div>}

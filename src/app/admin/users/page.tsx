@@ -3,6 +3,8 @@ import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { UsersTable, type AdminUserRow } from '@/components/admin/UsersTable'
 
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
+
 export const dynamic = 'force-dynamic'
 
 export default async function AdminUsersPage() {
@@ -38,10 +40,7 @@ export default async function AdminUsersPage() {
 
   return (
     <div>
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold text-ink">Потребители</h1>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>{rows.length} регистрирани акаунта</p>
-      </div>
+      <DashboardHeader title="Потребители" description={<>{rows.length} регистрирани акаунта</>} />
       <UsersTable users={rows} viewerRole={role} viewerId={user.id} />
     </div>
   )

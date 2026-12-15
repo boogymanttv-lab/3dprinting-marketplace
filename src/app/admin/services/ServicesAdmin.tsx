@@ -132,7 +132,7 @@ export function ServicesAdmin({ services, orders }: { services: AdminServiceRow[
       {/* Каталог */}
       <section>
         <h3 className="font-bold mb-3">Цени на услугите</h3>
-        <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+        <div className="overflow-hidden rounded-xl border border-line bg-white">
           <table className="w-full text-sm">
             <tbody>
               {services.map(s => (
@@ -171,7 +171,7 @@ export function ServicesAdmin({ services, orders }: { services: AdminServiceRow[
             <tbody>
               {orders.length === 0 && <tr><td className="px-4 py-6 text-center" style={{ color: 'var(--muted)' }}>Още няма покупки.</td></tr>}
               {orders.map(o => (
-                <tr key={o.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                <tr key={o.id} className="border-b border-line last:border-0">
                   <td className="px-4 py-2.5">{o.name}</td>
                   <td className="px-4 py-2.5 whitespace-nowrap" style={{ color: 'var(--muted)' }}>{o.shop_name}</td>
                   <td className="px-4 py-2.5 whitespace-nowrap">{o.price_credits} кр.</td>

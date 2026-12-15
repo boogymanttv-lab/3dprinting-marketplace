@@ -8,6 +8,8 @@ import { formatPrice, formatDate } from '@/lib/utils'
 import { PAYMENT_METHOD_LABELS, type OrderStatus, type PaymentMethod } from '@/types'
 import { AdminOrderActions } from './AdminOrderActions'
 
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
+
 export const dynamic = 'force-dynamic'
 
 const TABS: { key: string; label: string }[] = [
@@ -50,10 +52,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
   return (
     <div>
       <OrderRefresh />
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold text-ink">Поръчки</h1>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>Всички поръчки в платформата</p>
-      </div>
+      <DashboardHeader title="Поръчки" description={<>Всички поръчки в платформата</>} />
 
       {/* Status tabs */}
       <div className="flex gap-1.5 flex-wrap mb-6">
@@ -83,11 +82,11 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
       </div>
 
       {orders && orders.length > 0 ? (
-        <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+        <div className="overflow-hidden rounded-xl border border-line bg-white">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                <tr className="border-b border-line last:border-0">
                   {['Обява', 'Купувач', 'Магазин', 'Сума', 'Плащане', 'Статус', 'Дата', 'Действия'].map(h => (
                     <th key={h} className="text-left px-4 py-3 font-semibold whitespace-nowrap" style={{ color: 'var(--muted)' }}>{h}</th>
                   ))}
@@ -97,7 +96,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
                 {orders.map(o => {
                   const items = (o.items ?? []) as { id: string; listing_title: string; quantity: number }[]
                   return (
-                    <tr key={o.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                    <tr key={o.id} className="border-b border-line last:border-0">
                       <td className="px-4 py-3 max-w-[220px]">
                         {items.length > 1 ? (
                           <>

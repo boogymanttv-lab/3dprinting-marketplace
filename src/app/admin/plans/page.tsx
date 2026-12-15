@@ -3,6 +3,8 @@ import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { PlansAdmin, type AdminPlanRow } from './PlansAdmin'
 
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
+
 export const dynamic = 'force-dynamic'
 
 export default async function AdminPlansPage() {
@@ -34,13 +36,10 @@ export default async function AdminPlansPage() {
 
   return (
     <div>
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold text-ink">Планове</h1>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>
+      <DashboardHeader title="Планове" description={<>
           Цени, лимит на обяви и описание на плановете. Промяната на цена създава нова цена в Stripe:
           новите абонати плащат новата, а текущите остават на старата.
-        </p>
-      </div>
+        </>} />
       <PlansAdmin plans={rows} />
     </div>
   )

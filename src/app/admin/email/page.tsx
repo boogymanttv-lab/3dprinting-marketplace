@@ -3,6 +3,8 @@ import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { EmailComposer } from './EmailComposer'
 
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
+
 export const dynamic = 'force-dynamic'
 
 export default async function AdminEmailPage() {
@@ -24,12 +26,9 @@ export default async function AdminEmailPage() {
 
   return (
     <div>
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold text-ink">Масов имейл</h1>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>
+      <DashboardHeader title="Масов имейл" description={<>
           Изпрати съобщение до регистрираните потребители. Първо прати тест на себе си.
-        </p>
-      </div>
+        </>} />
       <EmailComposer allCount={allCount} sellersCount={sellersCount} buyersCount={buyersCount} />
     </div>
   )

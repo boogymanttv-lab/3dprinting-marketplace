@@ -3,6 +3,8 @@ import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { BlogAdmin, type PostRow } from './BlogAdmin'
 
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
+
 export const dynamic = 'force-dynamic'
 
 export default async function AdminBlogPage() {
@@ -15,12 +17,9 @@ export default async function AdminBlogPage() {
 
   return (
     <div>
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold text-ink">Блог</h1>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>
+      <DashboardHeader title="Блог" description={<>
           Статии за SEO. Публикуват се на /blog и влизат автоматично в sitemap.
-        </p>
-      </div>
+        </>} />
       <BlogAdmin posts={(data ?? []) as PostRow[]} />
     </div>
   )

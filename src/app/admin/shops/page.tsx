@@ -3,6 +3,8 @@ import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { ShopsTable, type AdminShopRow } from '@/components/admin/ShopsTable'
 
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
+
 export const dynamic = 'force-dynamic'
 
 export default async function AdminShopsPage() {
@@ -40,10 +42,7 @@ export default async function AdminShopsPage() {
 
   return (
     <div>
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold text-ink">Магазини</h1>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>{rows.length} общо</p>
-      </div>
+      <DashboardHeader title="Магазини" description={<>{rows.length} общо</>} />
 
       <ShopsTable shops={rows} plans={plans ?? []} isSuperAdmin={role === 'super_admin'} />
     </div>

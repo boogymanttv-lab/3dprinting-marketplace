@@ -164,11 +164,11 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
         )}
       </div>
     )}
-    <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+    <div className="overflow-hidden rounded-xl border border-line bg-white">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr style={{ borderBottom: '1px solid var(--border)' }}>
+            <tr className="border-b border-line last:border-0">
               {isSuperAdmin && (
                 <th className="px-4 py-3 w-8">
                   <input type="checkbox" checked={allSelected} onChange={toggleAll} className="accent-orange-500"
@@ -176,7 +176,7 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                 </th>
               )}
               {['Магазин', 'Собственик', 'План', 'Град', 'Статус', ''].map(h => (
-                <th key={h} className="text-left px-4 py-3 font-semibold" style={{ color: 'var(--muted)' }}>{h}</th>
+                <th key={h} className="px-4 py-3 text-left text-xs font-medium tracking-wide text-muted uppercase">{h}</th>
               ))}
             </tr>
           </thead>
