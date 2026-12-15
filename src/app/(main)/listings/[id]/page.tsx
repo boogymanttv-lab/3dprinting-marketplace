@@ -9,7 +9,8 @@ import Image from 'next/image'
 import { formatPrice, formatRelativeTime } from '@/lib/utils'
 import { OrderForm } from './OrderForm'
 import { ReviewsList } from './ReviewsList'
-import { MATERIAL_LABELS, type Listing } from '@/types'
+import { MATERIAL_LABELS, CONDITION_LABELS, type Listing } from '@/types'
+import { buttonClass } from '@/components/ui/Button'
 import { MapPin, Eye, Star } from 'lucide-react'
 import { ImageGallery, ShareButton, PhoneReveal } from './ListingActions'
 import { ListingCard } from '@/components/listings/ListingCard'
@@ -169,7 +170,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8">
+    <div className="mx-auto max-w-6xl px-4 py-8 md:py-10">
       {!l.is_request_order && <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd).replace(/</g, '\\u003c') }}
@@ -187,163 +188,98 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         image={l.images?.[0] ?? null}
         shopName={l.shop?.name ?? null}
       />
-      {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-xs mb-6" style={{ color: 'var(--muted)' }}>
-        <Link href="/" className="hover:text-ink transition-colors">Начало</Link>
-        <span>›</span>
-        {categoryParent && (
-          <>
-            <Link href={`/category/${categoryParent.slug}`} className="hover:text-ink transition-colors">
-              {categoryParent.name}
-            </Link>
-            <span>›</span>
-          </>
-        )}
-        {l.category && (
-          <Link
-            href={categoryParent ? `/category/${categoryParent.slug}?sub=${l.category.slug}` : `/category/${l.category.slug}`}
-            className="hover:text-ink transition-colors"
-          >
-            {l.category.name}
-          </Link>
-        )}
-        <span>›</span>
-        <span className="truncate max-w-[200px]">{l.title}</span>
+      <nav aria-label="Навигация" className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+        <Link href="/" className="hover:text-ink">Начало</Link>
+        <span aria-hidden="true">/</span>
+        {categoryParent && (<><Link href={`/category/${categoryParent.slug}`} className="hover:text-ink">{categoryParent.name}</Link><span aria-hidden="true">/</span></>)}
+        {l.category && (<><Link href={categoryParent ? `/category/${categoryParent.slug}?sub=${l.category.slug}` : `/category/${l.category.slug}`} className="hover:text-ink">{l.category.name}</Link><span aria-hidden="true">/</span></>)}
+        <span className="max-w-[240px] truncate text-ink" aria-current="page">{l.title}</span>
       </nav>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-7">
-        {/* LEFT — Images + Info */}
-        <div className="space-y-5">
-          {/* Gallery */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10">
+        <div className="space-y-10">
           <ImageGallery images={l.images ?? []} title={l.title} />
 
-          {/* Description */}
-          <div className="rounded-2xl border p-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--muted)' }}>ОПИСАНИЕ</h2>
-            <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--muted)' }}>
-              {l.description ?? 'Без описание.'}
-            </p>
+          <section aria-labelledby="listing-details">
+            <h2 id="listing-details" className="mb-4 border-b border-line pb-3 text-lg font-semibold text-ink">Описание</h2>
+            <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted">{l.description ?? 'Без описание.'}</p>
             {l.tags && l.tags.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-4">
-                {l.tags.map(tag => (
-                  <span key={tag} className="text-xs px-2.5 py-1 rounded-lg"
-                    style={{ background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--muted)' }}>
-                    {tag}
-                  </span>
-                ))}
-              </div>
+              <ul className="mt-4 flex flex-wrap gap-2">
+                {l.tags.map(tag => <li key={tag} className="rounded-md border border-line bg-subtle px-2.5 py-1 text-xs text-muted">{tag}</li>)}
+              </ul>
             )}
-          </div>
+            <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl border border-line p-5 text-sm sm:grid-cols-3">
+              {l.material && <div><dt className="text-muted">Материал</dt><dd className="mt-0.5 font-medium text-ink">{MATERIAL_LABELS[l.material]}</dd></div>}
+              {l.condition && <div><dt className="text-muted">Състояние</dt><dd className="mt-0.5 font-medium text-ink">{CONDITION_LABELS[l.condition]}</dd></div>}
+              <div><dt className="text-muted">Наличност</dt><dd className="mt-0.5 font-medium text-ink">{l.quantity > 0 ? `${l.quantity} бр.` : 'Няма наличност'}</dd></div>
+              {l.city && <div><dt className="text-muted">Град</dt><dd className="mt-0.5 font-medium text-ink">{l.city}</dd></div>}
+              <div><dt className="text-muted">Публикувана</dt><dd className="mt-0.5 font-medium text-ink">{formatRelativeTime(l.created_at)}</dd></div>
+            </dl>
+          </section>
 
-          {/* Reviews */}
           <ReviewsList reviews={reviews ?? []} />
         </div>
 
-        {/* RIGHT — Order + Seller */}
-        <div className="space-y-4">
-          {/* Main Card */}
-          <div className="rounded-2xl border p-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            {l.category && (
-              <p className="text-xs uppercase tracking-wider mb-1.5" style={{ color: 'var(--muted)' }}>
-                {l.category.name}
-              </p>
-            )}
-            <h1 className="text-xl font-black mb-3 leading-snug">{l.title}</h1>
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <div className="rounded-xl border border-line bg-white p-6">
+            {l.category && <p className="eyebrow mb-2">{l.category.name}</p>}
+            <h1 className="text-[24px] leading-snug font-semibold tracking-[-0.01em] text-ink">{l.title}</h1>
+            <p className="mt-4 flex items-baseline gap-2">
+              <span className="text-[32px] leading-none font-semibold text-ink tabular-nums">{formatPrice(l.price, l.currency)}</span>
+            </p>
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
+              {l.city && <span className="inline-flex items-center gap-1"><MapPin size={13} aria-hidden="true" />{city ? <Link href={`/grad/${city.slug}`} className="hover:underline">{l.city}</Link> : l.city}</span>}
+              <span className="inline-flex items-center gap-1"><Eye size={13} aria-hidden="true" />{l.view_count} прегледа</span>
+            </p>
 
-            <div className="flex items-baseline gap-2 mb-1">
-              <span className="text-3xl font-black" style={{ color: 'var(--text)' }}>
-                {formatPrice(l.price, l.currency)}
-              </span>
-              <span className="text-xs" style={{ color: 'var(--muted)' }}>вкл. ДДС</span>
+            <div className="mt-5">
+              <OrderForm
+                listing={l as Listing}
+                shopHasInvoice={!!l.shop?.eik}
+                cardEnabled={!!l.shop?.stripe_connect_charges_enabled ||
+                  (process.env.STRIPE_MODE === 'live' && !!l.shop?.stripe_live_connect_charges_enabled &&
+                    livePilotAllows(process.env, 'CARD', l.shop.id))}
+                shopName={l.shop?.name ?? ''}
+              />
             </div>
-
-            <div className="flex items-center gap-3 mb-5 text-xs" style={{ color: 'var(--muted)' }}>
-              {l.city && (
-                <span className="flex items-center gap-1">
-                  <MapPin size={11} />
-                  {city ? <Link href={`/grad/${city.slug}`} className="hover:underline">{l.city}</Link> : l.city}
-                </span>
-              )}
-              <span className="flex items-center gap-1"><Eye size={11} />{l.view_count} прегледа</span>
-              <span>{formatRelativeTime(l.created_at)}</span>
-            </div>
-
-            {l.material && (
-              <span className="inline-block text-xs font-bold px-2.5 py-1 rounded-lg mb-4"
-                style={{ background: 'rgba(10,10,10,0.05)', color: 'var(--muted)' }}>
-                {MATERIAL_LABELS[l.material]}
-              </span>
-            )}
-
-            <OrderForm
-              listing={l as Listing}
-              shopHasInvoice={!!l.shop?.eik}
-              cardEnabled={!!l.shop?.stripe_connect_charges_enabled ||
-                (process.env.STRIPE_MODE === 'live' && !!l.shop?.stripe_live_connect_charges_enabled &&
-                  livePilotAllows(process.env, 'CARD', l.shop.id))}
-              shopName={l.shop?.name ?? ''}
-            />
-
-            {/* Share */}
-            <ShareButton url={shareUrl} />
+            <div className="mt-4 border-t border-line pt-4"><ShareButton url={shareUrl} /></div>
           </div>
 
-          {/* Seller Card */}
-          <div className="rounded-2xl border p-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center text-xl flex-shrink-0 overflow-hidden relative"
-                style={{ background: l.shop.logo_url ? 'var(--bg3)' : 'var(--bg3)' }}>
-                {l.shop.logo_url
-                  ? <Image src={l.shop.logo_url} alt={`${l.shop.name} лого`} fill sizes="48px" className="object-cover" />
-                  : null
-                }
-              </div>
-              <div>
-                <p className="font-bold flex items-center gap-2 flex-wrap">
-                  {l.shop.name}
+          <div className="rounded-xl border border-line bg-white p-6">
+            <div className="flex items-center gap-3">
+              <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-subtle">
+                {l.shop.logo_url && <Image src={l.shop.logo_url} alt={`${l.shop.name} лого`} fill sizes="48px" className="object-cover" />}
+              </span>
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
+                  <Link href={`/stores/${l.shop.slug}`} className="hover:underline">{l.shop.name}</Link>
                   {l.shop.stripe_connect_charges_enabled && <VerifiedSellerBadge />}
                 </p>
-                <p className="text-xs flex items-center gap-1" style={{ color: 'var(--muted)' }}>
-                  {l.shop.rating > 0 && (
-                    <><Star size={11} className="fill-gold text-gold" />
-                    {l.shop.rating.toFixed(1)} · </>
-                  )}
-                  {l.shop.review_count} ревюта
-                  {l.shop.city && <> · {l.shop.city}</>}
+                <p className="flex items-center gap-1 text-[13px] text-muted">
+                  {l.shop.rating > 0 && <><Star size={12} aria-hidden="true" className="fill-gold text-gold" />{l.shop.rating.toFixed(1)} · </>}
+                  {l.shop.review_count} {l.shop.review_count === 1 ? 'отзив' : 'отзива'}{l.shop.city && <> · {l.shop.city}</>}
                 </p>
               </div>
             </div>
-
-            <div className="flex gap-2">
-              <Link href={`/messages?shop=${l.shop.id}&listing=${l.id}`}
-                className="flex-1 py-2.5 rounded-lg text-sm font-semibold text-center"
-                style={{ background: 'transparent', border: '1.5px solid var(--accent)', color: 'var(--accent)' }}>
-                Съобщение
-              </Link>
+            <div className="mt-4 flex gap-2">
+              <Link href={`/messages?shop=${l.shop.id}&listing=${l.id}`} className={buttonClass('secondary', 'md', 'flex-1')}>Съобщение</Link>
               {l.shop.phone && <PhoneReveal phone={l.shop.phone} />}
             </div>
-
-            <Link href={`/stores/${l.shop.slug}`}
-              className="block text-center text-xs mt-3 transition-colors hover:opacity-80"
-              style={{ color: 'var(--muted)' }}>
-              Виж целия магазин →
-            </Link>
-
+            <Link href={`/stores/${l.shop.slug}`} className="mt-3 block text-center text-[13px] font-medium text-muted hover:text-ink">Виж целия магазин →</Link>
             <a
               href={`mailto:wellecfx@gmail.com?subject=${encodeURIComponent(`Сигнал за обява: ${l.title}`)}&body=${encodeURIComponent(`Обява: ${l.title}\nМагазин: ${l.shop.name}\nЛинк: ${shareUrl}\n\nОпиши проблема тук:\n`)}`}
-              className="flex items-center justify-center gap-1.5 text-xs mt-3 py-2 rounded-lg transition-colors hover:opacity-80"
-              style={{ color: 'var(--muted)', border: '1px solid var(--border)' }}
+              className="mt-3 block text-center text-xs text-muted hover:text-ink"
             >
               Докладвай обявата
             </a>
           </div>
-        </div>
+        </aside>
       </div>
 
       {/* Similar listings */}
       {similarListings.length > 0 && (
-        <div className="mt-12">
-          <h2 className="text-lg font-bold mb-4">Подобни обяви</h2>
+        <div className="mt-14 border-t border-line pt-10">
+          <h2 className="mb-5 text-xl font-semibold text-ink">Подобни обяви</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
             <CatalogListImpression list="similar_listings" ids={similarListings.map(sl => sl.id)} />
             {similarListings.map((sl, index) => (
