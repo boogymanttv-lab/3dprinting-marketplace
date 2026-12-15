@@ -110,6 +110,9 @@ export function catalogUrl(filters: CatalogFilters, page = 1, path = CATALOG_PAT
  * Those addresses now redirect permanently to the same view of /listings, so
  * links and search signals carry over. Returns null when no redirect is needed.
  */
+/** Items per page of the catalog while it lived on the home page (before 005B). */
+export const LEGACY_HOME_PAGE_SIZE = 15
+
 export function legacyHomeCatalogTarget(raw: RawParams): string | null {
   const keys = ['q', 'category', 'sub', 'page', 'tab'] as const
   if (!keys.some(key => raw[key] !== undefined)) return null
@@ -121,6 +124,10 @@ export function legacyHomeCatalogTarget(raw: RawParams): string | null {
     else if (Array.isArray(value)) value.forEach(item => query.append(key, item))
   }
   if (raw.tab !== undefined && raw.tab !== 'listings') query.set('tab', String(raw.tab))
+  // The old home catalog showed 15 items per page, /listings shows CATALOG_PAGE_SIZE. Old page N starts at item
+  // (N-1)*15+1, so it redirects to the new page that contains that item (otherwise old pages near the end would 404).
+  const oldPage = query.getAll('page').length === 1 && /^[1-9]\d{0,5}$/.test(query.get('page') ?? '') ? Number(query.get('page')) : null
+  if (oldPage !== null) query.set('page', String(Math.ceil(((oldPage - 1) * LEGACY_HOME_PAGE_SIZE + 1) / CATALOG_PAGE_SIZE)))
   if (query.get('page') === '1') query.delete('page')
   return query.size ? `${CATALOG_PATH}?${query}` : CATALOG_PATH
 }

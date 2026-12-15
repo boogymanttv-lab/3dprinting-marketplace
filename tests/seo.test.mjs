@@ -41,7 +41,14 @@ test('catalog parameters accept only real filters and legacy home URLs map to /l
   assert.equal(catalogUrl({ sort: 'price-asc', q: 'a & b', material: 'pla' }, 2), '/listings?q=a+%26+b&material=pla&sort=price-asc&page=2')
   assert.equal(legacyHomeCatalogTarget({}), null)
   assert.equal(legacyHomeCatalogTarget({ deactivated: '1' }), null)
-  assert.equal(legacyHomeCatalogTarget({ page: '2' }), '/listings?page=2')
+  // Old pages held 15 items, new pages 24: old page N maps to the new page containing its first item.
+  assert.equal(legacyHomeCatalogTarget({ page: '2' }), '/listings')
+  assert.equal(legacyHomeCatalogTarget({ page: '3' }), '/listings?page=2')
+  assert.equal(legacyHomeCatalogTarget({ page: '4' }), '/listings?page=2')
+  assert.equal(legacyHomeCatalogTarget({ page: '7' }), '/listings?page=4')
+  assert.equal(legacyHomeCatalogTarget({ page: 'abc' }), '/listings?page=abc')
+  assert.equal(legacyHomeCatalogTarget({ page: '0' }), '/listings?page=0')
+  assert.equal(legacyHomeCatalogTarget({ page: '3', q: 'pla' }), '/listings?q=pla&page=2')
   assert.equal(legacyHomeCatalogTarget({ page: '1' }), '/listings')
   assert.equal(legacyHomeCatalogTarget({ q: 'pla', category: 'filament' }), '/listings?q=pla&category=filament')
   assert.equal(legacyHomeCatalogTarget({ tab: 'stores' }), '/stores')
@@ -148,7 +155,7 @@ test('public listings link back to their city even without a local shop', { skip
 })
 
 test('the catalog moved to /listings: old home catalog URLs redirect permanently', { skip: !origin }, async () => {
-  const cases = [['/?page=2', '/listings?page=2'], ['/?q=filament', '/listings?q=filament'], ['/?category=uslugi', '/listings?category=uslugi'], ['/?tab=stores', '/stores']]
+  const cases = [['/?page=3', '/listings?page=2'], ['/?q=filament', '/listings?q=filament'], ['/?category=uslugi', '/listings?category=uslugi'], ['/?tab=stores', '/stores']]
   for (const [from, to] of cases) {
     const { status, headers } = await get(from)
     assert.equal(status, 308, from)
