@@ -101,7 +101,7 @@ async function main() {
     await db.query(`insert into conversations(listing_id) values($1)`, [id])
     const result = await removeListing(api, id, SHOP)
     const row = (await db.query<{ is_active: boolean; moderation_status: string }>('select is_active, moderation_status from listings where id=$1', [id])).rows[0]
-    ok('B-flagged then removed → archived and no longer "needs edit"', result === 'archived' && row.is_active === false && row.moderation_status === 'active', JSON.stringify(row))
+    ok('B-flagged then removed → archived but the moderation flag is KEPT (no bypass)', result === 'archived' && row.is_active === false && row.moderation_status === 'flagged', JSON.stringify(row))
   }
   {
     const { db, mk, api } = await fresh(); const id = await mk()

@@ -63,7 +63,7 @@ export async function POST(
 
   const { error } = await admin
     .from('listings')
-    .update(listing.is_active ? { is_active: false, moderation_status: 'active' } : { is_active: true })
+    .update({ is_active: !listing.is_active })
     .eq('id', id)
     .eq('shop_id', shop.id)
 
