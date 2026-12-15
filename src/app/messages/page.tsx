@@ -4,7 +4,8 @@ import { useEffect, useState, useRef } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { formatRelativeTime, formatDate } from '@/lib/utils'
-import { Send, ArrowLeft, Flag } from 'lucide-react'
+import Link from 'next/link'
+import { Send, ArrowLeft, Flag, Search } from 'lucide-react'
 import type { User } from '@supabase/supabase-js'
 import { Suspense } from 'react'
 import { hasAnalyticsConsent, trackAnalytics } from '@/lib/analytics'
@@ -43,6 +44,8 @@ function MessagesContent() {
   const [messages, setMessages] = useState<Message[]>([])
   const [newMsg, setNewMsg] = useState('')
   const [sending, setSending] = useState(false)
+  const [query, setQuery] = useState('')
+  const [onlyUnread, setOnlyUnread] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -169,149 +172,109 @@ function MessagesContent() {
   }
 
   const isSeller = (conv: Conversation) => shopId === conv.shop_id
+  const unreadOf = (conv: Conversation) => isSeller(conv) ? conv.seller_unread : conv.buyer_unread
+  const nameOf = (conv: Conversation) => (isSeller(conv) ? conv.buyer?.full_name : conv.shop?.name) ?? 'Неизвестен'
+  const totalUnread = conversations.reduce((n, c) => n + unreadOf(c), 0)
+  const visible = conversations.filter(c => {
+    if (onlyUnread && unreadOf(c) === 0) return false
+    const needle = query.trim().toLowerCase()
+    return !needle || `${nameOf(c)} ${c.listing?.title ?? ''} ${c.last_message ?? ''}`.toLowerCase().includes(needle)
+  })
+  const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('') || '?'
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 h-[calc(100vh-80px)] flex flex-col">
-      <h1 className="text-xl font-black mb-4">Съобщения</h1>
+    <div className="mx-auto flex h-[calc(100vh-4rem)] max-w-6xl flex-col px-4 py-6">
+      <div className="mb-4 flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-ink">Съобщения</h1>
+          <p className="mt-1 text-sm text-muted">{conversations.length === 0 ? 'Все още няма разговори.' : `${conversations.length} разговора${totalUnread ? ` · ${totalUnread} непрочетени` : ''}`}</p>
+        </div>
+      </div>
 
-      <div className="flex-1 flex gap-4 overflow-hidden rounded-2xl border"
-        style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-
-        {/* Conversations List */}
-        <div
-          className={`${activeConv ? 'hidden md:flex' : 'flex'} flex-col w-full md:w-72 flex-shrink-0 border-r overflow-y-auto`}
-          style={{ borderColor: 'var(--border)' }}
-        >
-          <div className="p-4 border-b font-semibold text-sm" style={{ borderColor: 'var(--border)' }}>
-            Разговори ({conversations.length})
+      <div className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-line bg-white">
+        <section aria-label="Разговори" className={`${activeConv ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r border-line md:w-80`}>
+          <div className="space-y-3 border-b border-line p-3">
+            <div className="relative">
+              <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+              <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Търси в разговорите" aria-label="Търси в разговорите"
+                className="h-10 w-full rounded-lg border border-line-strong bg-white pl-9 pr-3 text-sm text-ink placeholder:text-muted/80 focus:border-ink focus:outline-none focus:ring-4 focus:ring-gold/15" />
+            </div>
+            <div className="flex gap-1.5">
+              {[{ v: false, label: 'Всички' }, { v: true, label: `Непрочетени${totalUnread ? ` (${totalUnread})` : ''}` }].map(t => (
+                <button key={String(t.v)} type="button" aria-pressed={onlyUnread === t.v} onClick={() => setOnlyUnread(t.v)}
+                  className={`h-8 rounded-md px-3 text-[13px] font-medium ${onlyUnread === t.v ? 'bg-ink text-white' : 'text-muted hover:bg-subtle hover:text-ink'}`}>{t.label}</button>
+              ))}
+            </div>
           </div>
 
-          {conversations.length === 0 && (
-            <div className="p-8 text-center" style={{ color: 'var(--muted)' }}>
-              <p className="text-sm">Нямаш съобщения</p>
-            </div>
-          )}
-
-          {conversations.map(conv => {
-            const isActive = activeConv?.id === conv.id
-            const unread = isSeller(conv) ? conv.seller_unread : conv.buyer_unread
-            const otherName = isSeller(conv) ? conv.buyer?.full_name : conv.shop?.name
-
-            return (
-              <button
-                key={conv.id}
-                onClick={() => setActiveConv(conv)}
-                className="flex items-start gap-3 p-4 text-left border-b transition-colors w-full"
-                style={{
-                  borderColor: 'var(--border)',
-                  background: isActive ? 'rgba(122,90,30,0.05)' : 'transparent',
-                  borderLeftColor: isActive ? 'var(--accent)' : 'transparent',
-                  borderLeftWidth: '3px',
-                }}
-              >
-                <div className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center text-base"
-                  style={{ background: 'var(--bg3)' }}>
-                  {isSeller(conv) ? '' : ''}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold truncate">{otherName ?? 'Неизвестен'}</p>
-                    {unread > 0 && (
-                      <span className="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center flex-shrink-0"
-                        style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
-                        {unread}
+          <ul className="flex-1 overflow-y-auto">
+            {visible.length === 0 && (
+              <li className="p-8 text-center text-sm text-muted">
+                {conversations.length === 0 ? 'Започни разговор от страницата на обява или магазин.' : 'Няма разговори по този филтър.'}
+              </li>
+            )}
+            {visible.map(conv => {
+              const isActive = activeConv?.id === conv.id
+              const unread = unreadOf(conv)
+              return (
+                <li key={conv.id}>
+                  <button type="button" onClick={() => setActiveConv(conv)} aria-current={isActive ? 'true' : undefined}
+                    className={`flex w-full items-start gap-3 border-b border-line px-4 py-3.5 text-left transition-colors ${isActive ? 'bg-subtle' : 'hover:bg-subtle/60'}`}>
+                    <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-subtle text-xs font-semibold text-muted ring-1 ring-line">{initials(nameOf(conv))}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className={`truncate text-sm ${unread ? 'font-semibold' : 'font-medium'} text-ink`}>{nameOf(conv)}</span>
+                        {conv.last_message_at && <time className="shrink-0 text-[11px] text-muted">{formatRelativeTime(conv.last_message_at)}</time>}
                       </span>
-                    )}
-                  </div>
-                  {conv.listing?.title && (
-                    <p className="text-xs truncate" style={{ color: 'var(--accent)' }}>
-                      Re: {conv.listing.title}
-                    </p>
-                  )}
-                  {conv.last_message && (
-                    <p className="text-xs truncate mt-0.5" style={{ color: 'var(--muted)' }}>
-                      {conv.last_message}
-                    </p>
-                  )}
-                  {conv.last_message_at && (
-                    <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>
-                      {formatRelativeTime(conv.last_message_at)}
-                    </p>
-                  )}
-                </div>
-              </button>
-            )
-          })}
-        </div>
+                      {conv.listing?.title && <span className="block truncate text-xs text-muted">{conv.listing.title}</span>}
+                      <span className="mt-0.5 flex items-center justify-between gap-2">
+                        <span className="truncate text-[13px] text-muted">{conv.last_message ?? 'Няма съобщения'}</span>
+                        {unread > 0 && <span aria-label={`${unread} непрочетени`} className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white">{unread}</span>}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
 
-        {/* Chat Window */}
         {activeConv ? (
-          <div className="flex-1 flex flex-col overflow-hidden">
-            {/* Header */}
-            <div className="flex items-center gap-3 p-4 border-b" style={{ borderColor: 'var(--border)' }}>
-              <button className="md:hidden p-1.5 rounded-lg" style={{ background: 'var(--bg3)' }}
-                onClick={() => setActiveConv(null)}>
-                <ArrowLeft size={16} />
-              </button>
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center"
-                style={{ background: 'var(--accent)' }}>
-                {isSeller(activeConv) ? '' : ''}
-              </div>
-              <div className="min-w-0">
-                <p className="font-bold text-sm truncate">
-                  {isSeller(activeConv) ? (activeConv.buyer?.full_name ?? 'Купувач') : activeConv.shop?.name}
+          <section aria-label="Разговор" className="flex min-w-0 flex-1 flex-col">
+            <header className="flex items-center gap-3 border-b border-line px-4 py-3">
+              <button type="button" aria-label="Назад към разговорите" className="rounded-md p-1.5 text-ink hover:bg-subtle md:hidden" onClick={() => setActiveConv(null)}><ArrowLeft size={18} aria-hidden="true" /></button>
+              <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-subtle text-xs font-semibold text-muted ring-1 ring-line">{initials(nameOf(activeConv))}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-ink">
+                  {isSeller(activeConv) ? nameOf(activeConv) : <Link href={`/stores/${activeConv.shop?.slug}`} className="hover:underline">{nameOf(activeConv)}</Link>}
                 </p>
-                {isSeller(activeConv) && activeConv.buyer?.created_at ? (
-                  <p className="text-xs" style={{ color: 'var(--muted)' }}>
-                    Член от {formatDate(activeConv.buyer.created_at)}
-                  </p>
-                ) : activeConv.listing?.title && (
-                  <p className="text-xs truncate" style={{ color: 'var(--muted)' }}>
-                    Re: {activeConv.listing.title}
-                  </p>
-                )}
+                <p className="truncate text-xs text-muted">
+                  {activeConv.listing_id && activeConv.listing?.title
+                    ? <>Относно <Link href={`/listings/${activeConv.listing_id}`} className="underline underline-offset-2 hover:text-ink">{activeConv.listing.title}</Link></>
+                    : isSeller(activeConv) && activeConv.buyer?.created_at ? `Член от ${formatDate(activeConv.buyer.created_at)}` : null}
+                </p>
               </div>
-              <div className="ml-auto flex items-center gap-3 flex-shrink-0">
-                <a
-                  href={`mailto:wellecfx@gmail.com?subject=${encodeURIComponent(
-                    isSeller(activeConv)
-                      ? `Сигнал за купувач: ${activeConv.buyer?.full_name ?? activeConv.buyer_id}`
-                      : `Сигнал за магазин: ${activeConv.shop?.name ?? ''}`
-                  )}&body=${encodeURIComponent(`Разговор ID: ${activeConv.id}\n\nОпиши проблема тук:\n`)}`}
-                  className="p-1.5 rounded-lg transition-colors hover:opacity-80"
-                  style={{ background: 'var(--bg3)', color: 'var(--muted)' }}
-                  title="Докладвай"
-                >
-                  <Flag size={14} />
-                </a>
-                <div className="hidden sm:flex items-center gap-1.5">
-                  <div className="w-2 h-2 rounded-full" style={{ background: 'var(--green)' }} />
-                  <span className="text-xs" style={{ color: 'var(--green)' }}>Онлайн</span>
-                </div>
-              </div>
-            </div>
+              <a
+                href={`mailto:wellecfx@gmail.com?subject=${encodeURIComponent(
+                  isSeller(activeConv)
+                    ? `Сигнал за купувач: ${activeConv.buyer?.full_name ?? activeConv.buyer_id}`
+                    : `Сигнал за магазин: ${activeConv.shop?.name ?? ''}`
+                )}&body=${encodeURIComponent(`Разговор ID: ${activeConv.id}\n\nОпиши проблема тук:\n`)}`}
+                className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] text-muted hover:bg-subtle hover:text-ink"
+              >
+                <Flag size={14} aria-hidden="true" /> <span className="hidden sm:inline">Докладвай</span>
+              </a>
+            </header>
 
-            {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="flex-1 space-y-3 overflow-y-auto bg-subtle/50 p-4">
+              {messages.length === 0 && <p className="py-10 text-center text-sm text-muted">Напиши първото съобщение.</p>}
               {messages.map(msg => {
                 const isMe = msg.sender_id === user?.id
                 return (
                   <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[70%] ${isMe ? 'items-end' : 'items-start'} flex flex-col gap-1`}>
-                      <div
-                        className="px-4 py-2.5 rounded-2xl text-sm leading-relaxed"
-                        style={{
-                          background: isMe ? 'var(--accent)' : 'var(--bg3)',
-                          color: isMe ? '#fff' : 'var(--text)',
-                          borderBottomRightRadius: isMe ? '4px' : '16px',
-                          borderBottomLeftRadius: isMe ? '16px' : '4px',
-                        }}
-                      >
-                        {msg.content}
-                      </div>
-                      <span className="text-xs px-1" style={{ color: 'var(--muted)' }}>
-                        {formatRelativeTime(msg.created_at)}
-                      </span>
+                    <div className={`flex max-w-[80%] flex-col gap-1 sm:max-w-[70%] ${isMe ? 'items-end' : 'items-start'}`}>
+                      <p className={`whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${isMe ? 'rounded-br-md bg-ink text-white' : 'rounded-bl-md border border-line bg-white text-ink'}`}>{msg.content}</p>
+                      <time className="px-1 text-[11px] text-muted">{formatRelativeTime(msg.created_at)}</time>
                     </div>
                   </div>
                 )
@@ -319,34 +282,21 @@ function MessagesContent() {
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Input */}
-            <form onSubmit={sendMessage}
-              className="flex gap-3 p-4 border-t" style={{ borderColor: 'var(--border)' }}>
-              <input
-                value={newMsg}
-                onChange={e => setNewMsg(e.target.value)}
-                placeholder="Напиши съобщение..."
-                className="flex-1 rounded-xl px-4 py-2.5 text-sm outline-none"
-                style={{ background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' }}
-                onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.target.style.borderColor = 'var(--border)'}
-              />
-              <button
-                type="submit"
-                disabled={sending || !newMsg.trim()}
-                className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-opacity"
-                style={{ background: 'var(--accent)', border: 'none', opacity: sending ? 0.6 : 1 }}
-              >
-                <Send size={18} color="#fff" />
+            <form onSubmit={sendMessage} className="flex items-end gap-2 border-t border-line p-3">
+              <textarea value={newMsg} onChange={e => setNewMsg(e.target.value)} rows={1} aria-label="Съобщение" placeholder="Напиши съобщение…"
+                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
+                className="max-h-32 min-h-11 flex-1 resize-none rounded-lg border border-line-strong bg-white px-3.5 py-2.5 text-[15px] text-ink placeholder:text-muted/80 focus:border-ink focus:outline-none focus:ring-4 focus:ring-gold/15" />
+              <button type="submit" disabled={sending || !newMsg.trim()} aria-label="Изпрати"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-ink text-white transition-opacity disabled:opacity-40">
+                <Send size={17} aria-hidden="true" />
               </button>
             </form>
-          </div>
+          </section>
         ) : (
-          <div className="flex-1 hidden md:flex items-center justify-center"
-            style={{ color: 'var(--muted)' }}>
+          <div className="hidden flex-1 items-center justify-center md:flex">
             <div className="text-center">
-              <p className="font-semibold">Избери разговор</p>
-              <p className="text-sm mt-1">или изпрати съобщение от обява</p>
+              <p className="font-medium text-ink">Избери разговор</p>
+              <p className="mt-1 text-sm text-muted">или изпрати съобщение от страница на обява</p>
             </div>
           </div>
         )}

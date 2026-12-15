@@ -1,6 +1,9 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
+import { Heart } from 'lucide-react'
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
+import { ButtonLink } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/States'
 import { ListingCard } from '@/components/listings/ListingCard'
 import { CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import type { Listing } from '@/types'
@@ -24,36 +27,46 @@ export default async function FavoritesPage() {
     ?.map(f => Array.isArray(f.listing) ? f.listing[0] : f.listing)
     .filter(Boolean) ?? []) as unknown as Listing[]
 
+  // Hidden or archived listings stay in the list (so nothing disappears silently) but are separated and marked.
+  const available = listings.filter(l => l.is_active)
+  const unavailable = listings.filter(l => !l.is_active)
+
   return (
     <div className="max-w-6xl">
-      <div className="flex items-center gap-3 mb-8">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Любими обяви</h1>
-          <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>
-            {listings?.length ?? 0} запазени обяви
-          </p>
-        </div>
-      </div>
+      <DashboardHeader
+        title="Любими"
+        description={listings.length === 0 ? 'Запази обяви, за да ги намериш лесно по-късно.' : `${available.length} налични${unavailable.length ? ` · ${unavailable.length} вече недостъпни` : ''}`}
+        actions={<ButtonLink href="/listings" variant="secondary">Към каталога</ButtonLink>}
+      />
 
-      {!listings || listings.length === 0 ? (
-        <div className="rounded-2xl border p-16 text-center"
-          style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <p className="font-bold text-lg mb-1">Нямаш любими обяви</p>
-          <p className="text-sm mb-6" style={{ color: 'var(--muted)' }}>
-            Натисни сърцето на обява за да я запазиш тук
-          </p>
-          <Link href="/"
-            className="inline-flex px-6 py-3 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}>
-            Разгледай обяви
-          </Link>
-        </div>
+      {listings.length === 0 ? (
+        <EmptyState
+          icon={<Heart size={22} aria-hidden="true" />}
+          title="Още нямаш любими"
+          description="Натисни сърцето на обява, за да я запазиш тук."
+          action={<ButtonLink href="/listings">Разгледай каталога</ButtonLink>}
+        />
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-          <CatalogListImpression list="favorites" ids={listings.map(listing => listing.id)} />
-          {listings.map((listing, index) => (
-            <ListingCard key={listing.id} listing={listing} list="favorites" index={index} />
-          ))}
+        <div className="space-y-10">
+          {available.length > 0 && (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+              <CatalogListImpression list="favorites" ids={available.map(listing => listing.id)} />
+              {available.map((listing, index) => (
+                <li key={listing.id}><ListingCard listing={listing} list="favorites" index={index} /></li>
+              ))}
+            </ul>
+          )}
+          {unavailable.length > 0 && (
+            <section aria-labelledby="fav-unavailable">
+              <h2 id="fav-unavailable" className="mb-1 text-lg font-semibold text-ink">Недостъпни</h2>
+              <p className="mb-4 text-sm text-muted">Продавачът е архивирал или скрил тези обяви.</p>
+              <ul className="grid grid-cols-2 gap-3 opacity-60 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+                {unavailable.map((listing, index) => (
+                  <li key={listing.id}><ListingCard listing={listing} list="favorites" index={index} /></li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       )}
     </div>
