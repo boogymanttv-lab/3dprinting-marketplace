@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { legacyHomeCatalogTarget, type RawParams } from '@/lib/catalog'
+import { hasMalformedLegacyCategory, legacyHomeCatalogTarget, type RawParams } from '@/lib/catalog'
 import { ListingCard } from '@/components/listings/ListingCard'
 import { CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import type { Listing, Category } from '@/types'
@@ -102,6 +102,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // The catalog moved to /listings. Old catalog addresses (/?page=2, /?q=…, /?category=…, /?tab=stores)
   // redirect permanently to the same view there, so existing links and search signals carry over.
   if (params.tab !== undefined && params.tab !== 'listings' && params.tab !== 'stores') notFound()
+  if (hasMalformedLegacyCategory(params)) notFound()
   const legacy = legacyHomeCatalogTarget(params)
   if (legacy) permanentRedirect(legacy)
 

@@ -262,7 +262,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               </div>
             </div>
             <div className="mt-4 flex gap-2">
-              <Link href={`/messages?shop=${l.shop.id}&listing=${l.id}`} className={buttonClass('secondary', 'md', 'flex-1')}>Съобщение</Link>
+              <Link href={`/messages?shop=${l.shop.id}&listing=${l.id}`} rel="nofollow" className={buttonClass('secondary', 'md', 'flex-1')}>Съобщение</Link>
               {l.shop.phone && <PhoneReveal phone={l.shop.phone} />}
             </div>
             <Link href={`/stores/${l.shop.slug}`} className="mt-3 block text-center text-[13px] font-medium text-muted hover:text-ink">Виж целия магазин →</Link>

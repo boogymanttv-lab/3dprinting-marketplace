@@ -13,7 +13,7 @@ function loadTypeScript(file, modules = {}) {
 }
 
 const { catalogPage, catalogHref, categoryScope, isPublicId, metaDescription } = loadTypeScript('seo')
-const { parseCatalogParams, catalogUrl, isFilteredCatalog, legacyHomeCatalogTarget } = loadTypeScript('catalog')
+const { parseCatalogParams, catalogUrl, isFilteredCatalog, legacyHomeCatalogTarget, hasMalformedLegacyCategory } = loadTypeScript('catalog')
 const { cityLocation, findCityByName } = loadTypeScript('cities')
 const { getSubcategoryCopy, hasSubcategoryEditorial } = loadTypeScript('category-copy')
 const { isBlogSchemaUnavailable } = loadTypeScript('blog', { react: { cache: fn => fn } })
@@ -42,6 +42,11 @@ test('catalog parameters accept only real filters and legacy home URLs map to /l
   assert.equal(legacyHomeCatalogTarget({}), null)
   assert.equal(legacyHomeCatalogTarget({ deactivated: '1' }), null)
   // Old pages held 15 items, new pages 24: old page N maps to the new page containing its first item.
+  assert.equal(hasMalformedLegacyCategory({ category: 'undefined' }), true)
+  assert.equal(hasMalformedLegacyCategory({ category: '13' }), true)
+  assert.equal(hasMalformedLegacyCategory({ category: 'filament', sub: 'undefined' }), true)
+  assert.equal(hasMalformedLegacyCategory({ category: 'filament', sub: 'pla' }), false)
+  assert.equal(hasMalformedLegacyCategory({ q: 'pla' }), false)
   assert.equal(legacyHomeCatalogTarget({ page: '2' }), '/listings')
   assert.equal(legacyHomeCatalogTarget({ page: '3' }), '/listings?page=2')
   assert.equal(legacyHomeCatalogTarget({ page: '4' }), '/listings?page=2')

@@ -113,6 +113,19 @@ export function catalogUrl(filters: CatalogFilters, page = 1, path = CATALOG_PAT
 /** Items per page of the catalog while it lived on the home page (before 005B). */
 export const LEGACY_HOME_PAGE_SIZE = 15
 
+/**
+ * Old links such as /?category=undefined or /?category=13 (a numeric id from a former schema) carry no usable
+ * category. They are answered with a plain 404 instead of a redirect to a view that would 404 anyway (an avoidable
+ * chain), and are never redirected to unrelated content.
+ */
+export function hasMalformedLegacyCategory(raw: RawParams): boolean {
+  return (['category', 'sub'] as const).some(key => {
+    const value = raw[key]
+    const items = Array.isArray(value) ? value : value === undefined ? [] : [value]
+    return items.some(item => item === '' || /^(undefined|null|nan|\d+)$/i.test(item))
+  })
+}
+
 export function legacyHomeCatalogTarget(raw: RawParams): string | null {
   const keys = ['q', 'category', 'sub', 'page', 'tab'] as const
   if (!keys.some(key => raw[key] !== undefined)) return null
