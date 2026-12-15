@@ -3,7 +3,7 @@
  * Run: npx tsx test/004c19-build-guard.ts
  * Fixture values only; no secrets.
  */
-import configureNext from '../next.config'
+import configureNext, { verifyLiveRuntimeAccount } from '../next.config'
 
 const live: Record<string, string> = {
   STRIPE_MODE: 'live', VERCEL_ENV: 'production',
@@ -32,6 +32,23 @@ async function main() {
   await test('B3 live build on a Preview deployment fails', { ...live, VERCEL_ENV: 'preview' }, false)
   await test('B4 live build with the Sandbox platform account fails', { ...live, PRINTINGBG_STRIPE_LIVE_ACCOUNT: 'acct_1UhCsLPRwYpkvvAO' }, false)
   await test('B5 live build with a foreign Supabase project fails', { ...live, NEXT_PUBLIC_SUPABASE_URL: 'https://otherproject000000000.supabase.co' }, false)
+  // Runtime account check with a stubbed Stripe API (no network).
+  const stub = (account: object, balance: object, status = 200) => (async (url: string | URL | Request) =>
+    new Response(JSON.stringify(String(url).endsWith('/account') ? account : balance), { status })) as typeof fetch
+  async function runtime(name: string, fetcher: typeof fetch, expectOk: boolean) {
+    let ok = true
+    const log = console.log
+    console.log = () => {}
+    try { await verifyLiveRuntimeAccount(live as NodeJS.ProcessEnv, fetcher) } catch { ok = false }
+    console.log = log
+    const pass = ok === expectOk
+    pass ? passed++ : failed++
+    console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}`)
+  }
+  await runtime('B6 runtime key on the configured Live account passes', stub({ id: 'acct_newfixture' }, { livemode: true }), true)
+  await runtime('B7 runtime key on another account fails', stub({ id: 'acct_other' }, { livemode: true }), false)
+  await runtime('B8 runtime key in test mode fails', stub({ id: 'acct_newfixture' }, { livemode: false }), false)
+  await runtime('B9 Stripe rejects the key (401) fails', stub({}, {}, 401), false)
   console.log(`\n${passed} passed, ${failed} failed`)
   process.exit(failed ? 1 : 0)
 }
