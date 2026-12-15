@@ -22,10 +22,10 @@
 
 | Категория | Страници |
 | --- | --- |
-| Изцяло преработена | Начална (hero), `/listings`, `/dashboard` (обзор, 005B), `/dashboard/listings`, `/dashboard/orders`, `/dashboard/my-orders`, `/account`, `/stores/[slug]`, `/plans`, `/login`, `/register`, `/forgot-password` |
-| Частично преработена | `/dashboard/stats` (добавена графика), `/dashboard/credits` (наследен режим), `/account/requests` (реални оферти), `/listings/[id]` (галерия, отзиви, действия), админ таблица на обяви (статус) |
+| Изцяло преработена | Начална (hero), `/listings`, `/dashboard` (обзор, 005B), `/dashboard/listings`, `/dashboard/orders`, `/dashboard/my-orders`, `/dashboard/requests`, `/account`, `/stores/[slug]`, `/plans`, `/login`, `/register`, `/forgot-password` |
+| Частично преработена | `/dashboard/stats` (добавена графика), `/dashboard/credits` (наследен режим), `/account/requests` (реални оферти), `/listings/[id]` (нова композиция със спецификации, лепкава карта за покупка и карта на продавача; формата за поръчка `OrderForm` е със стария вид), админ таблица на обяви (статус) |
 | Само визуално адаптирана | Страници, които ползват общите токени/рамка от 005A–005B, но запазват старата структура — виж следващия ред |
-| Все още непокътната (стар интерфейс) | `/dashboard/settings`, `/dashboard/listings/new`, `/dashboard/listings/[id]/edit`, `/dashboard/requests`, `/dashboard/reviews`, `/dashboard/payments`, `/messages`, `/favorites`, известия, `/cart` и поръчка, `/requests`, `/requests/new`, `/requests/[id]`, `/stores` (списък), `/open-shop`, `/category/[slug]`, `/grad/[slug]`, администрация (orders, shops, users, services, plans, promo, email, blog) |
+| Все още непокътната (стар интерфейс) | `/dashboard/settings`, `/dashboard/listings/new`, `/dashboard/listings/[id]/edit`, `/dashboard/reviews`, `/dashboard/payments`, `/messages`, `/favorites`, известия, `/cart` и поръчка, `/requests`, `/requests/new`, `/requests/[id]`, `/stores` (списък), `/open-shop`, `/category/[slug]`, `/grad/[slug]`, администрация (orders, shops, users, services, plans, promo, email, blog) |
 
 Индикатор: към момента 40+ файла в `src/app` и `src/components` още ползват старите инлайн променливи (`var(--card)`, `var(--bg2)`, `var(--accent)`…), най-много `dashboard/settings` (68), `open-shop` (48), редакция на обява (39), `cart` (35), нова обява (34).
 
@@ -35,7 +35,7 @@
 
 - Заобиколено в кода: страниците за купувача и администрацията броят реалните оферти.
 - Предложение (НЕ е прилагано, изисква преглед и одобрение): да стане функцията на тригера `SECURITY DEFINER` със зададен `search_path = public`, плюс еднократно преизчисляване `update requests r set offer_count = (select count(*) from request_offers o where o.request_id = r.id)`. Да се провери първо в Sandbox.
-- `dashboard/requests` (производител) още чете `offer_count`.
+- Страницата `dashboard/requests` (производител) вече не показва `offer_count`, защото стойността е ненадеждна и производителят не вижда чужди оферти заради RLS.
 
 ## 4. Наследени данни и статуси
 
@@ -79,7 +79,9 @@
 | `npx tsx test/005c-listing-status.ts` | 7 успешни, 0 неуспешни |
 | `npx tsc --noEmit` | чисто (без шума от `.next`) |
 | `tests/seo.test.mjs` срещу локален сървър | 11/13 (2 данни-само, виж по-горе) |
-| Пълен `node --test tests/*.mjs`, ESLint за цялото дърво, Sandbox build | **още не са изпълнени в 005C** |
+| `node --test tests/*.test.mjs` | 67 теста: 59 успешни, 0 неуспешни, 8 пропуснати (изискват външна среда) |
+| ESLint върху файловете, променени в 005C | без грешки |
+| Sandbox build | **още не е изпълнен в 005C** |
 | Браузър (Sandbox купувач/производител/админ) | Проверени на 1440 px: начална, магазин, обяви, поръчки (приемане на поръчка), статистика, планове, регистрация. Мобилни (375 px) проверки още не са направени. |
 
 Stripe тестове не са повтаряни. Всички Live платежни feature flags са непроменени (false).
@@ -88,7 +90,9 @@ Stripe тестове не са повтаряни. Всички Live плате
 
 - `a94a9b9` — hero, статуси, поръчки, магазин, планове, наследени кредити
 - `2d895ee` — вход/регистрация, галерия и отзиви на продукта
+- `46df7cf` — междинен отчет
+- следващите два commit-а — продуктова страница и заявки/оферти на производителя (виж `git log`)
 
 ## 8. Оставащи задачи
 
-Продуктова страница (композиция), настройки, заявки/оферти на производителя, отзиви и плащания, съобщения/любими/известия, формите за обява, количка и поръчка, администрация, отваряне на магазин, мобилни проверки с трите акаунта, пълни тестове, ESLint и Sandbox build, Core Web Vitals.
+Форма за поръчка (`OrderForm`), настройки, отзиви и плащания, съобщения/любими/известия, формите за обява, количка и поръчка, администрация, отваряне на магазин, мобилни проверки с трите акаунта, пълни тестове, ESLint и Sandbox build, Core Web Vitals.
