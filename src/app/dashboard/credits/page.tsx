@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
 import { CreditsClient, type ServiceRow, type ListingOption, type TxRow, type OrderRow } from './CreditsClient'
 
 export const dynamic = 'force-dynamic'
@@ -23,11 +24,7 @@ export default async function CreditsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="max-w-4xl">
-      <div className="flex items-center gap-3 mb-8">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Кредити и промоции</h1>
-        </div>
-      </div>
+      <DashboardHeader title="Кредити (наследени)" description="Баланс, промоции и история на кредитите от предишния модел." />
 
       <CreditsClient
         balance={bal?.balance ?? 0}

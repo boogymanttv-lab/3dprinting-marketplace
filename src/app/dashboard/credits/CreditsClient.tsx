@@ -1,9 +1,8 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { TOPUP_PACKAGES, formatCredits, PROMO_LABEL, activePromoRank } from '@/lib/credits'
-import { trackStripeCheckout } from '@/lib/analytics-checkout'
+import { formatCredits, PROMO_LABEL, activePromoRank } from '@/lib/credits'
 
 export interface ServiceRow { code: string; kind: 'promo' | 'vip' | 'top' | 'ad'; channel: string | null; name: string; days: number; price_credits: number }
 export interface ListingOption { id: string; title: string; promo_rank: number; promo_until: string | null }
@@ -32,7 +31,6 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
   services: ServiceRow[]; listings: ListingOption[]; txs: TxRow[]; orders: OrderRow[]
 }) {
   const router = useRouter()
-  const attempts = useRef<Record<string,string>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(
     topupStatus === 'success' ? { ok: true, text: 'Проверяваме плащането. Обнови страницата след потвърждение.' }
@@ -48,23 +46,6 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
   const hasAd = basket.some(b => b.service.kind === 'ad')
   const enough = balance >= total
   const canBuy = basket.length > 0 && enough && busy === null && (!hasAd || details.trim().length >= 5)
-
-  async function topup(packageId: string) {
-    setMsg(null); setBusy(packageId)
-    try {
-      const res = await fetch('/api/credits/topup', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ packageId, attempt: attempts.current[packageId] ??= crypto.randomUUID() }),
-      })
-      const data = await res.json()
-      if (res.ok && data.url) {
-        trackStripeCheckout(data.sessionId, { checkout_type: 'credits', items: [{ item_id: 'credit_topup' }] })
-        window.location.assign(data.url)
-        return
-      }
-      setMsg({ ok: false, text: data.error || 'Грешка при зареждане.' })
-    } catch { setMsg({ ok: false, text: 'Грешка при зареждане.' }) }
-    setBusy(null)
-  }
 
   function clickService(s: ServiceRow) {
     setMsg(null)
@@ -136,25 +117,10 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
         </p>
       )}
 
-      {/* Зареждане */}
-      <section>
-        <h2 className="font-bold mb-3">Зареди кредити</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          {TOPUP_PACKAGES.map(p => (
-            <button key={p.id} onClick={() => topup(p.id)} disabled={busy !== null}
-              className="rounded-2xl border p-4 text-center transition-all hover:-translate-y-0.5"
-              style={{ background: 'var(--card)', borderColor: 'var(--border)', color: 'var(--text)', cursor: 'pointer', opacity: busy && busy !== p.id ? 0.5 : 1 }}>
-              <p className="text-xl font-black">{(p.credits + p.bonus).toLocaleString('bg-BG')}</p>
-              <p className="text-xs" style={{ color: 'var(--muted)' }}>кредита</p>
-              {p.bonus > 0
-                ? <p className="text-xs font-bold mt-1" style={{ color: 'var(--success)' }}>+{p.bonus} бонус</p>
-                : <p className="text-xs mt-1">&nbsp;</p>}
-              <p className="mt-2 text-sm font-bold" style={{ color: 'var(--accent)' }}>
-                {busy === p.id ? '...' : `${p.eur} €`}
-              </p>
-            </button>
-          ))}
-        </div>
+      {/* 005C: credits are not sold in the new pricing. Existing balances can still be spent below. */}
+      <section className="rounded-xl border border-line bg-subtle p-5 text-sm text-muted">
+        <p className="font-medium text-ink">Кредитите не са част от новите планове</p>
+        <p className="mt-1">Нови кредити не се продават. Наличният ти баланс и историята се пазят — можеш да използваш баланса за промоции по-долу.</p>
       </section>
 
       {/* Услуги */}
@@ -276,7 +242,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
 
             {!enough && (
               <p className="text-xs" style={{ color: 'var(--danger)' }}>
-                Нямаш достатъчно кредити (липсват {formatCredits(total - balance)}). Зареди отгоре.
+                Нямаш достатъчно кредити (липсват {formatCredits(total - balance)}).
               </p>
             )}
 

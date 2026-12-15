@@ -137,7 +137,7 @@ export function Navbar() {
     { href: '/account/requests', label: 'Моите заявки', icon: ClipboardList },
     { href: '/favorites', label: 'Любими', icon: Heart },
     ...(hasShop ? [{ href: '/dashboard', label: 'Табло на магазина', icon: LayoutDashboard }] : []),
-    ...(hasShop ? [{ href: '/dashboard/credits', label: 'Кредити', icon: Gem, meta: (credits ?? 0).toLocaleString('bg-BG') }] : []),
+    ...(hasShop && (credits ?? 0) > 0 ? [{ href: '/dashboard/credits', label: 'Кредити', icon: Gem, meta: (credits ?? 0).toLocaleString('bg-BG') }] : []),
     ...(!hasShop ? [{ href: '/plans', label: 'Отвори магазин', icon: Store }] : []),
     ...(isAdmin ? [{ href: '/admin', label: 'Админ панел', icon: Shield }] : []),
     { href: '/dashboard/settings', label: 'Настройки', icon: Settings },

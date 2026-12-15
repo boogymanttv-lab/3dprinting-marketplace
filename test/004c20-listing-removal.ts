@@ -51,7 +51,7 @@ function adapter(db: PGlite) {
 }
 
 const SCHEMA = `
-create table listings(id uuid primary key default gen_random_uuid(), shop_id uuid not null, title text, is_active boolean default true);
+create table listings(id uuid primary key default gen_random_uuid(), shop_id uuid not null, title text, is_active boolean default true, moderation_status text not null default 'active');
 create table orders(id uuid primary key default gen_random_uuid(), listing_id uuid references listings(id) on delete set null, listing_title text, total_amount numeric);
 create table order_items(id uuid primary key default gen_random_uuid(), order_id uuid references orders(id), listing_id uuid references listings(id), listing_title text);
 create table billing_checkouts(id uuid primary key default gen_random_uuid(), stock_listing_id uuid references listings(id), state text);
@@ -93,6 +93,15 @@ async function main() {
     const result = await removeListing(api, id, SHOP)
     const row = (await db.query<{ is_active: boolean }>('select is_active from listings where id=$1', [id])).rows[0]
     ok(`B-${table} reference → archived, listing kept and hidden`, result === 'archived' && row?.is_active === false, result)
+  }
+  {
+    // 005C: a listing returned by a moderator and then removed by its seller shows as archived, not "needs edit".
+    const { db, mk, api } = await fresh(); const id = await mk()
+    await db.query(`update listings set is_active=false, moderation_status='flagged' where id=$1`, [id])
+    await db.query(`insert into conversations(listing_id) values($1)`, [id])
+    const result = await removeListing(api, id, SHOP)
+    const row = (await db.query<{ is_active: boolean; moderation_status: string }>('select is_active, moderation_status from listings where id=$1', [id])).rows[0]
+    ok('B-flagged then removed → archived and no longer "needs edit"', result === 'archived' && row.is_active === false && row.moderation_status === 'active', JSON.stringify(row))
   }
   {
     const { db, mk, api } = await fresh(); const id = await mk()

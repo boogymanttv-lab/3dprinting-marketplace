@@ -8,9 +8,13 @@ import { CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import { formatDate } from '@/lib/utils'
 import type { Listing } from '@/types'
 import Image from 'next/image'
-import { MapPin, Star, Package, ShoppingBag, ExternalLink } from 'lucide-react'
+import { MapPin, Star, Package, ShoppingBag, ExternalLink, CalendarDays, FileText, Flag, PencilRuler, Store } from 'lucide-react'
 import { ShareButton, PhoneReveal } from './StoreActions'
 import { VerifiedSellerBadge } from '@/components/shops/VerifiedSellerBadge'
+import { Container } from '@/components/ui/Layout'
+import { Badge } from '@/components/ui/Badge'
+import { ButtonLink } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/States'
 import type { Metadata } from 'next'
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
@@ -68,25 +72,40 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
   if (!shop) notFound()
 
   const city = findCityByName(shop.city)
-  const { data: listings, error: listingError } = await supabase
-    .from('listings')
-    .select('*, shop:shops(id, name, city, rating), category:categories(id, name, slug)')
-    .eq('shop_id', shop.id)
-    .eq('is_active', true)
-    .eq('is_request_order', false)
-    .order('promo_rank', { ascending: false })
-    .order('created_at', { ascending: false })
+  const [{ data: listings, error: listingError }, { data: reviews }, { data: ratings }] = await Promise.all([
+    supabase
+      .from('listings')
+      .select('*, shop:shops(id, name, city, rating), category:categories(id, name, slug)')
+      .eq('shop_id', shop.id)
+      .eq('is_active', true)
+      .eq('is_request_order', false)
+      .order('promo_rank', { ascending: false })
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('reviews')
+      .select('*, reviewer:profiles(full_name)')
+      .eq('shop_id', shop.id)
+      .order('created_at', { ascending: false })
+      .limit(6),
+    supabase.from('reviews').select('rating').eq('shop_id', shop.id),
+  ])
 
   if (listingError) throw listingError
 
-  const { data: reviews } = await supabase
-    .from('reviews')
-    .select('*, reviewer:profiles(full_name)')
-    .eq('shop_id', shop.id)
-    .order('created_at', { ascending: false })
-    .limit(6)
-
   const shareUrl = `${SITE_URL}/stores/${slug}`
+  const items = (listings ?? []) as Listing[]
+
+  // Categories the shop really has listings in, for a quick overview.
+  const categoryCounts = new Map<string, { name: string; slug: string; count: number }>()
+  for (const listing of items) {
+    const category = listing.category as { name: string; slug: string } | null | undefined
+    if (!category) continue
+    const entry = categoryCounts.get(category.slug) ?? { name: category.name, slug: category.slug, count: 0 }
+    entry.count += 1
+    categoryCounts.set(category.slug, entry)
+  }
+  const ratingRows = (ratings ?? []) as Array<{ rating: number }>
+  const distribution = [5, 4, 3, 2, 1].map(stars => ({ stars, count: ratingRows.filter(r => r.rating === stars).length }))
 
   const storeJsonLd = {
     '@context': 'https://schema.org',
@@ -117,220 +136,192 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
-      />
-      <nav className="flex items-center gap-2 text-xs mb-4" style={{ color: 'var(--muted)' }}>
-        <Link href="/" className="hover:text-ink transition-colors">Начало</Link>
-        <span>›</span>
-        <Link href="/stores" className="hover:text-ink transition-colors">Магазини</Link>
-        <span>›</span>
-        <span className="truncate max-w-[200px]">{shop.name}</span>
-      </nav>
-      {/* Shop Header */}
-      <div
-        className="rounded-2xl border overflow-hidden mb-8"
-        style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
-      >
-        {/* Banner */}
-        <div
-          className="relative h-32 md:h-48 flex items-center justify-center text-6xl overflow-hidden"
-          style={{ background: 'var(--bg3)' }}
-        >
-          {shop.banner_url
-            ? <Image src={shop.banner_url} alt={`${shop.name} банер`} fill sizes="(min-width: 1152px) 1120px, 100vw" className="object-cover" />
-            : null
-          }
-        </div>
+    <div className="bg-white">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
 
-        <div className="p-6">
-          <div className="flex flex-col md:flex-row md:items-start gap-4">
-            {/* Logo */}
-            <div
-              className="-mt-12 w-20 h-20 rounded-2xl flex items-center justify-center text-3xl border-4 flex-shrink-0 overflow-hidden relative"
-              style={{
-                background: shop.logo_url ? 'var(--bg3)' : 'var(--bg3)',
-                borderColor: 'var(--card)'
-              }}
-            >
-              {shop.logo_url
-                ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="80px" className="object-cover" />
-                : null
-              }
+      {/* Identity */}
+      <header className="border-b border-line">
+        {shop.banner_url && (
+          <div className="relative h-36 bg-sand md:h-56">
+            <Image src={shop.banner_url} alt="" fill priority sizes="100vw" className="object-cover" />
+          </div>
+        )}
+        <Container className={shop.banner_url ? 'pb-8' : 'py-8 md:py-10'}>
+          <nav aria-label="Навигация" className={shop.banner_url ? 'pt-5' : ''}>
+            <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
+              <li><Link href="/" className="hover:text-ink">Начало</Link></li>
+              <li aria-hidden="true">/</li>
+              <li><Link href="/stores" className="hover:text-ink">Магазини</Link></li>
+              <li aria-hidden="true">/</li>
+              <li aria-current="page" className="max-w-[220px] truncate text-ink">{shop.name}</li>
+            </ol>
+          </nav>
+
+          <div className="mt-6 flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+            <div className="flex min-w-0 gap-5">
+              <span className="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-sand text-ink md:size-24">
+                {shop.logo_url
+                  ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="96px" className="object-cover" />
+                  : <span className="text-2xl font-semibold" aria-hidden="true">{shop.name.slice(0, 1).toUpperCase()}</span>}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-2xl leading-tight font-semibold tracking-[-0.02em] text-ink md:text-[32px]">{shop.name}</h1>
+                  {shop.stripe_connect_charges_enabled && <VerifiedSellerBadge size="md" />}
+                  {shop.plan?.id && shop.plan.id !== 'free' && <Badge variant="gold">{shop.plan.name}</Badge>}
+                </div>
+                <ul className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
+                  {shop.city && (
+                    <li className="flex items-center gap-1.5">
+                      <MapPin size={15} aria-hidden="true" />
+                      {city ? <Link href={`/grad/${city.slug}`} className="hover:text-ink hover:underline">{shop.city}</Link> : shop.city}
+                    </li>
+                  )}
+                  <li className="flex items-center gap-1.5">
+                    <Star size={15} aria-hidden="true" className={shop.review_count > 0 ? 'fill-gold text-gold' : ''} />
+                    {shop.review_count > 0 ? <><span className="font-medium text-ink">{Number(shop.rating).toFixed(1)}</span> · {shop.review_count} {shop.review_count === 1 ? 'отзив' : 'отзива'}</> : 'Още няма отзиви'}
+                  </li>
+                  <li className="flex items-center gap-1.5"><Package size={15} aria-hidden="true" /> {items.length} {items.length === 1 ? 'обява' : 'обяви'}</li>
+                  {shop.total_sales > 0 && <li className="flex items-center gap-1.5"><ShoppingBag size={15} aria-hidden="true" /> {shop.total_sales} продажби</li>}
+                </ul>
+                {shop.description && <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{shop.description}</p>}
+              </div>
             </div>
-
-            <div className="flex-1 md:mt-0 mt-2">
-              <div className="flex flex-wrap items-center gap-3 mb-1">
-                <h1 className="text-2xl font-black">{shop.name}</h1>
-                {shop.plan?.id !== 'free' && (
-                  <span
-                    className="text-xs font-bold px-2.5 py-1 rounded-full"
-                    style={{ background: 'rgba(122,90,30,0.15)', color: 'var(--accent)' }}
-                  >
-                    {shop.plan?.name}
-                  </span>
-                )}
-                {shop.stripe_connect_charges_enabled && <VerifiedSellerBadge size="md" />}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-4 text-sm mb-3" style={{ color: 'var(--muted)' }}>
-                {shop.rating > 0 && (
-                  <span className="flex items-center gap-1">
-                    <Star size={14} className="fill-gold text-gold" />
-                    {shop.rating.toFixed(1)} ({shop.review_count} ревюта)
-                  </span>
-                )}
-                {shop.city && (
-                  <span className="flex items-center gap-1">
-                    <MapPin size={14} /> {city ? <Link href={`/grad/${city.slug}`} className="hover:underline">{shop.city}</Link> : shop.city}
-                  </span>
-                )}
-                <span className="flex items-center gap-1">
-                  <Package size={14} /> {listings?.length ?? 0} обяви
-                </span>
-                <span className="flex items-center gap-1">
-                  <ShoppingBag size={14} /> {shop.total_sales} продажби
-                </span>
-                {shop.owner?.created_at && (
-                  <span>Член от {formatDate(shop.owner.created_at)}</span>
-                )}
-              </div>
-
-              {shop.description && (
-                <p className="text-sm leading-relaxed mb-4" style={{ color: 'var(--muted)' }}>
-                  {shop.description}
-                </p>
+            <div className="flex shrink-0 flex-wrap gap-2 md:justify-end">
+              {shop.website && (
+                <a href={shop.website} target="_blank" rel="noopener noreferrer nofollow"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-white px-3.5 text-[13px] font-semibold text-ink hover:border-ink">
+                  <ExternalLink size={14} aria-hidden="true" /> Уебсайт
+                </a>
               )}
-
-              <div className="flex flex-wrap gap-3">
-                {shop.website && (
-                  <a
-                    href={shop.website}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 text-sm font-medium"
-                    style={{ color: 'var(--accent)' }}
-                  >
-                    <ExternalLink size={14} /> Уебсайт
-                  </a>
-                )}
-
-                {/* Share */}
-                <ShareButton url={shareUrl} />
-              </div>
+              <ShareButton url={shareUrl} />
             </div>
           </div>
+        </Container>
+      </header>
 
-          {/* Invoice badge */}
-          {shop.eik && (
-            <div
-              className="mt-4 inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg"
-              style={{ background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.2)', color: 'var(--success)' }}
-            >
-              Издава фактури · {shop.company_name ?? shop.name}
+      <Container className="grid gap-10 py-10 lg:grid-cols-[1fr_300px]">
+        <section aria-labelledby="store-products">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="store-products" className="text-xl font-semibold text-ink">Продукти</h2>
+              <p className="mt-1 text-sm text-muted">{items.length} активни {items.length === 1 ? 'обява' : 'обяви'}</p>
             </div>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-8">
-        {/* Listings */}
-        <div>
-          <h2 className="font-bold text-lg mb-4">
-            Всички обяви
-            <span className="text-sm font-normal ml-2" style={{ color: 'var(--muted)' }}>
-              ({listings?.length ?? 0})
-            </span>
-          </h2>
-
-          {listings && listings.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-              <CatalogListImpression list="store" ids={listings.map(l => l.id)} />
-              {listings.map((l, index) => (
-                <ListingCard key={l.id} listing={l as Listing} list="store" index={index} />
-              ))}
-            </div>
-          ) : (
-            <div
-              className="rounded-2xl border p-12 text-center"
-              style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
-            >
-              <p className="font-semibold">Няма активни обяви</p>
-            </div>
-          )}
-        </div>
-
-        {/* Sidebar — Reviews */}
-        <div>
-          <h2 className="font-bold text-lg mb-4">
-            Ревюта
-            {shop.rating > 0 && (
-              <span className="text-gold ml-2">★ {shop.rating.toFixed(1)}</span>
+            {categoryCounts.size > 1 && (
+              <ul className="flex flex-wrap gap-2" aria-label="Категории в магазина">
+                {[...categoryCounts.values()].map(category => (
+                  <li key={category.slug}>
+                    <Link href={`/category/${category.slug}`} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-sm text-ink hover:border-ink/40">
+                      {category.name} <span className="text-xs text-muted">{category.count}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             )}
-          </h2>
+          </div>
 
-          {reviews && reviews.length > 0 ? (
-            <div className="space-y-3">
-              {reviews.map(review => (
-                <div
-                  key={review.id}
-                  className="rounded-xl border p-4"
-                  style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-semibold">
-                      {review.reviewer?.full_name ?? 'Анонимен'}
-                    </span>
-                    <span className="text-gold text-sm">
-                      {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
-                    </span>
-                  </div>
-                  {review.comment && (
-                    <p className="text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
-                      {review.comment}
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
+          {items.length > 0 ? (
+            <>
+              <CatalogListImpression list="store" ids={items.map(l => l.id)} />
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+                {items.map((listing, index) => (
+                  <li key={listing.id}><ListingCard listing={listing} list="store" index={index} /></li>
+                ))}
+              </ul>
+            </>
           ) : (
-            <div
-              className="rounded-xl border p-6 text-center"
-              style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
-            >
-              <p className="text-sm" style={{ color: 'var(--muted)' }}>Няма ревюта още</p>
-            </div>
+            <EmptyState
+              icon={<Store size={20} aria-hidden="true" />}
+              title="Магазинът няма активни обяви"
+              description="Можеш да публикуваш заявка за изработка — производителите, включително този магазин, могат да ти изпратят оферта."
+              action={<ButtonLink href="/requests/new" variant="secondary">Публикувай заявка</ButtonLink>}
+            />
           )}
 
-          {/* Contact */}
-          {shop.phone && (
-            <div
-              className="rounded-xl border p-4 mt-4"
-              style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
-            >
-              <p className="text-xs font-bold mb-2 uppercase tracking-wider" style={{ color: 'var(--muted)' }}>
-                Контакт
-              </p>
-              <PhoneReveal phone={shop.phone} />
-            </div>
-          )}
+          <section aria-labelledby="store-reviews" className="mt-12">
+            <h2 id="store-reviews" className="mb-5 text-xl font-semibold text-ink">Отзиви</h2>
+            {reviews && reviews.length > 0 ? (
+              <div className="grid gap-6 md:grid-cols-[220px_1fr]">
+                <div className="rounded-xl border border-line p-5">
+                  <p className="text-[40px] leading-none font-semibold text-ink">{Number(shop.rating).toFixed(1)}</p>
+                  <p className="mt-1 text-sm text-muted">от {ratingRows.length} {ratingRows.length === 1 ? 'отзив' : 'отзива'}</p>
+                  <ul className="mt-4 space-y-1.5">
+                    {distribution.map(row => (
+                      <li key={row.stars} className="flex items-center gap-2 text-xs text-muted">
+                        <span className="w-3 tabular-nums">{row.stars}</span>
+                        <Star size={11} aria-hidden="true" className="fill-gold text-gold" />
+                        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-sand">
+                          <span className="block h-full rounded-full bg-gold" style={{ width: `${ratingRows.length ? (row.count / ratingRows.length) * 100 : 0}%` }} />
+                        </span>
+                        <span className="w-5 text-right tabular-nums">{row.count}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <ul className="divide-y divide-line rounded-xl border border-line">
+                  {reviews.map(review => (
+                    <li key={review.id} className="p-5">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-sm font-medium text-ink">{review.reviewer?.full_name ?? 'Купувач'}</span>
+                        <span className="flex items-center gap-0.5" aria-label={`${review.rating} от 5`}>
+                          {[1, 2, 3, 4, 5].map(star => (
+                            <Star key={star} size={13} aria-hidden="true" className={star <= review.rating ? 'fill-gold text-gold' : 'text-line-strong'} />
+                          ))}
+                        </span>
+                      </div>
+                      {review.comment && <p className="mt-2 text-sm leading-relaxed text-muted">{review.comment}</p>}
+                      <p className="mt-2 text-xs text-muted">{formatDate(review.created_at)}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="rounded-xl border border-line px-5 py-6 text-sm text-muted">Магазинът още няма отзиви. Отзиви могат да оставят само купувачи със завършена поръчка.</p>
+            )}
+          </section>
+        </section>
 
-          {/* Report */}
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <section aria-labelledby="store-about" className="rounded-xl border border-line p-5">
+            <h2 id="store-about" className="text-sm font-medium text-ink">За магазина</h2>
+            <dl className="mt-3 space-y-3 text-sm">
+              {shop.owner?.created_at && (
+                <div className="flex items-start gap-2.5">
+                  <CalendarDays size={15} aria-hidden="true" className="mt-0.5 text-muted" />
+                  <div><dt className="sr-only">В платформата от</dt><dd className="text-ink">В платформата от {formatDate(shop.owner.created_at)}</dd></div>
+                </div>
+              )}
+              {shop.city && (
+                <div className="flex items-start gap-2.5">
+                  <MapPin size={15} aria-hidden="true" className="mt-0.5 text-muted" />
+                  <div><dt className="sr-only">Град</dt><dd className="text-ink">{shop.city}</dd></div>
+                </div>
+              )}
+              {shop.eik && (
+                <div className="flex items-start gap-2.5">
+                  <FileText size={15} aria-hidden="true" className="mt-0.5 text-muted" />
+                  <div><dt className="sr-only">Фактури</dt><dd className="text-ink">Издава фактури · {shop.company_name ?? shop.name}</dd></div>
+                </div>
+              )}
+            </dl>
+            {shop.phone && <div className="mt-4"><PhoneReveal phone={shop.phone} /></div>}
+          </section>
+
+          <section aria-labelledby="store-custom" className="rounded-xl border border-line bg-subtle p-5">
+            <h2 id="store-custom" className="flex items-center gap-2 text-sm font-medium text-ink"><PencilRuler size={15} aria-hidden="true" /> Нужно ти е нещо по поръчка?</h2>
+            <p className="mt-2 text-sm text-muted">Опиши го в заявка — производителите в платформата ще ти изпратят оферти с цена и срок.</p>
+            <ButtonLink href="/requests/new" variant="secondary" size="sm" className="mt-4 w-full">Публикувай заявка</ButtonLink>
+          </section>
+
           <a
             href={`mailto:wellecfx@gmail.com?subject=${encodeURIComponent(`Сигнал за магазин: ${shop.name}`)}&body=${encodeURIComponent(`Магазин: ${shop.name}\nЛинк: ${shareUrl}\n\nОпиши проблема тук:\n`)}`}
-            className="flex items-center justify-center gap-1.5 text-xs mt-4 py-2.5 rounded-xl transition-colors hover:opacity-80"
-            style={{ color: 'var(--muted)', border: '1px solid var(--border)' }}
+            className="flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs text-muted transition-colors hover:bg-subtle hover:text-ink"
           >
-            Докладвай магазина
+            <Flag size={13} aria-hidden="true" /> Докладвай магазина
           </a>
-        </div>
-      </div>
+        </aside>
+      </Container>
     </div>
   )
 }

@@ -26,7 +26,7 @@ export default async function AdminRequestsPage({ searchParams }: { searchParams
   const filter = TABS.find(tab => tab.key === status)?.key ?? 'all'
   const admin = createAdminClient()
   let query = admin.from('requests')
-    .select('id, title, status, offer_count, budget_min, budget_max, currency, city, created_at, category:categories(name)')
+    .select('id, title, status, offers:request_offers!request_offers_request_id_fkey(id), budget_min, budget_max, currency, city, created_at, category:categories(name)')
     .order('created_at', { ascending: false })
     .limit(200)
   if (filter !== 'all') query = query.eq('status', filter)
@@ -89,7 +89,7 @@ export default async function AdminRequestsPage({ searchParams }: { searchParams
                         {REQUEST_STATUS_LABELS[request.status as RequestStatus] ?? request.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-ink">{request.offer_count ?? 0}</td>
+                    <td className="px-4 py-3 text-ink">{(request.offers as unknown as unknown[] | null)?.length ?? 0}</td>
                     <td className="px-4 py-3 text-ink">{budget}</td>
                     <td className="px-4 py-3 text-muted">{request.city ?? '—'}</td>
                     <td className="px-4 py-3 text-muted">{formatDate(request.created_at)}</td>

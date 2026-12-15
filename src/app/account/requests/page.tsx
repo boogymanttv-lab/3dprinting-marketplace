@@ -16,7 +16,7 @@ export default async function MyRequestsPage() {
   if (!user) redirect('/login?redirectTo=/account/requests')
 
   const { data: requests, error } = await supabase.from('requests')
-    .select('id, title, status, offer_count, budget_min, budget_max, currency, created_at, deadline')
+    .select('id, title, status, budget_min, budget_max, currency, created_at, deadline, offers:request_offers!request_offers_request_id_fkey(id, status)')
     .eq('buyer_id', user.id)
     .order('created_at', { ascending: false })
   if (error) throw new Error('Unable to load your requests', { cause: error })
@@ -37,6 +37,8 @@ export default async function MyRequestsPage() {
           {requests!.map(request => {
             const status = request.status as RequestStatus
             const currency = request.currency ?? 'EUR'
+            const offers = (request.offers ?? []) as Array<{ id: string; status: string }>
+            const pending = offers.filter(o => o.status === 'pending').length
             const budget = request.budget_max ? `до ${formatPrice(request.budget_max, currency)}` : request.budget_min ? `от ${formatPrice(request.budget_min, currency)}` : 'По договаряне'
             return (
               <li key={request.id}>
@@ -46,7 +48,7 @@ export default async function MyRequestsPage() {
                     <span className="mt-1 block text-[13px] text-muted">{budget} · публикувана {formatRelativeTime(request.created_at)}</span>
                   </span>
                   <span className="flex items-center gap-3">
-                    <span className="text-sm text-ink"><strong className="font-semibold">{request.offer_count ?? 0}</strong> {request.offer_count === 1 ? 'оферта' : 'оферти'}</span>
+                    <span className="text-sm text-ink"><strong className="font-semibold">{offers.length}</strong> {offers.length === 1 ? 'оферта' : 'оферти'}{pending > 0 && status === 'open' ? <span className="ml-1 text-gold">· {pending} чака{pending === 1 ? '' : 'т'} избор</span> : null}</span>
                     <span className="rounded-md px-2 py-0.5 text-xs font-medium" style={{ background: REQUEST_STATUS_COLORS[status]?.bg, color: REQUEST_STATUS_COLORS[status]?.text }}>
                       {REQUEST_STATUS_LABELS[status] ?? request.status}
                     </span>

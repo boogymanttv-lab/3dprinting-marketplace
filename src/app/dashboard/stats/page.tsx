@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { ORDER_STATUS_LABELS, type OrderStatus } from '@/types'
 import { DashboardHeader, StatCard } from '@/components/dashboard/PageHeader'
 import { EmptyState } from '@/components/ui/States'
+import { WeeklyChart, weeklySeries } from '@/components/dashboard/WeeklyChart'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +21,7 @@ export default async function StatsPage() {
 
   const [{ data: listings }, { data: orders }, { data: offers }] = await Promise.all([
     supabase.from('listings').select('id, title, view_count, is_active').eq('shop_id', shop.id).eq('is_request_order', false),
-    supabase.from('orders').select('status').eq('shop_id', shop.id),
+    supabase.from('orders').select('status, created_at, total_amount').eq('shop_id', shop.id),
     supabase.from('request_offers').select('status').eq('shop_id', shop.id),
   ])
 
@@ -41,6 +42,14 @@ export default async function StatsPage() {
         <StatCard label="Изпратени оферти" value={(offers ?? []).length} href="/dashboard/requests" />
         <StatCard label="Приети оферти" value={accepted} href="/dashboard/requests" />
       </div>
+
+      <section aria-labelledby="weekly" className="mb-6 rounded-xl border border-line bg-white p-5">
+        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="weekly" className="font-semibold text-ink">Поръчки по седмици</h2>
+          <p className="text-xs text-muted">Последни 12 седмици · без отменените</p>
+        </div>
+        <WeeklyChart points={weeklySeries(orders ?? [])} title="Поръчки по седмици за последните 12 седмици" />
+      </section>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section aria-labelledby="top-listings" className="rounded-xl border border-line bg-white p-5">

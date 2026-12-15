@@ -23,15 +23,20 @@ export async function POST(
   // Get current state
   const { data: listing } = await supabase
     .from('listings')
-    .select('is_active')
+    .select('is_active, moderation_status')
     .eq('id', id)
     .eq('shop_id', shop.id)
     .maybeSingle()
 
   if (!listing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const admin = createAdminClient()
   const base0 = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
+  // A listing returned by a moderator goes back online through an edit, not a toggle.
+  if (!listing.is_active && listing.moderation_status === 'flagged') {
+    return NextResponse.redirect(new URL(`/dashboard/listings/${id}/edit`, base0), { status: 303 })
+  }
+
+  const admin = createAdminClient()
 
   // Активиране на скрита обява — не позволяваме да надвишава лимита на плана
   if (!listing.is_active) {
@@ -58,7 +63,7 @@ export async function POST(
 
   const { error } = await admin
     .from('listings')
-    .update({ is_active: !listing.is_active })
+    .update(listing.is_active ? { is_active: false, moderation_status: 'active' } : { is_active: true })
     .eq('id', id)
     .eq('shop_id', shop.id)
 

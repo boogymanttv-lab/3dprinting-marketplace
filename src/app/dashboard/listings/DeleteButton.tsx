@@ -16,11 +16,11 @@ export function DeleteButton({ listingId }: { listingId: string }) {
     >
       <button
         type="submit"
-        className="w-9 h-9 rounded-lg flex items-center justify-center transition-colors"
-        style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: 'none', cursor: 'pointer' }}
+        className="inline-flex size-9 items-center justify-center rounded-lg border border-line bg-white text-danger transition-colors hover:border-danger/40 hover:bg-danger-soft"
         title="Изтрий"
+        aria-label="Изтрий обявата"
       >
-        <Trash2 size={15} />
+        <Trash2 size={15} aria-hidden="true" />
       </button>
     </form>
   )

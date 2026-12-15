@@ -17,12 +17,14 @@ export async function DashboardShell({ children }: { children: ReactNode }) {
   // Signed-out visitors get the page as is; the page itself redirects to /login.
   if (!user) return children
 
-  const [{ data: profile }, { data: shop }, unread, store] = await Promise.all([
+  const [{ data: profile }, { data: shop }, unread, store, balance, history] = await Promise.all([
     supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
     supabase.from('shops').select('name, slug, plan:plans(name)').eq('owner_id', user.id).maybeSingle(),
     supabase.from('order_notifications').select('order_id', { count: 'exact', head: true })
       .eq('recipient_id', user.id).is('read_at', null),
     cookies(),
+    supabase.from('credit_balances').select('balance').eq('user_id', user.id).maybeSingle(),
+    supabase.from('credit_transactions').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
   ])
 
   const plan = shop?.plan as { name?: string } | { name?: string }[] | null | undefined
@@ -32,6 +34,7 @@ export async function DashboardShell({ children }: { children: ReactNode }) {
     role,
     shop: shop ? { name: shop.name, slug: shop.slug, plan: (Array.isArray(plan) ? plan[0]?.name : plan?.name) ?? null } : null,
     unread: unread.count ?? 0,
+    legacyCredits: Number(balance.data?.balance ?? 0) > 0 || (history.count ?? 0) > 0,
   }
   const saved = store.get('dash_area')?.value
   const initialArea: DashboardArea = saved === 'maker' || saved === 'admin' ? saved : 'buyer'

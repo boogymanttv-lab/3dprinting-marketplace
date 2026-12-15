@@ -1,110 +1,77 @@
 'use client'
 
 import { useState } from 'react'
+import { Check, Truck, X } from 'lucide-react'
 import type { OrderStatus } from '@/types'
+import { Button } from '@/components/ui/Button'
+import { cn } from '@/lib/utils'
 
 const NEXT_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
-  new:        'accepted',
-  accepted:   'processing',
+  new: 'accepted',
+  accepted: 'processing',
   processing: 'shipped',
-  shipped:    'completed',
+  shipped: 'completed',
 }
 
 const NEXT_LABEL: Partial<Record<OrderStatus, string>> = {
-  new:        '✓ Приеми',
-  accepted:   'Обработи',
-  processing: 'Изпрати',
-  shipped:    'Завърши',
+  new: 'Приеми',
+  accepted: 'Започни изработка',
+  processing: 'Маркирай като изпратена',
+  shipped: 'Маркирай като завършена',
 }
 
 interface Props {
   orderId: string
   status: OrderStatus
+  layout?: 'row' | 'stack'
 }
 
-export function OrderActions({ orderId, status }: Props) {
+/** Moves an order to its next real status through the existing /api/orders/[id]/status route. */
+export function OrderActions({ orderId, status, layout = 'stack' }: Props) {
   const [showTracking, setShowTracking] = useState(false)
   const [trackingNumber, setTrackingNumber] = useState('')
 
   const next = NEXT_STATUS[status]
   const nextLabel = NEXT_LABEL[status]
   const isShipping = next === 'shipped'
+  const canCancel = status === 'new' || status === 'accepted' || status === 'processing'
 
   if (!next) return null
 
   return (
-    <div className="flex flex-col gap-2">
-      {/* Shipping step — needs tracking number */}
-      {isShipping ? (
-        showTracking ? (
-          <form action={`/api/orders/${orderId}/status`} method="POST" className="space-y-2">
-            <input type="hidden" name="status" value="shipped" />
-            <input
-              name="tracking_number"
-              value={trackingNumber}
-              onChange={e => setTrackingNumber(e.target.value)}
-              placeholder="Номер на товарителница..."
-              autoFocus
-              className="w-full rounded-lg px-3 py-2 text-xs outline-none"
-              style={{
-                background: 'var(--bg2)',
-                border: '1.5px solid var(--accent)',
-                color: 'var(--text)',
-                minWidth: '180px',
-              }}
-            />
-            <div className="flex gap-1.5">
-              <button
-                type="submit"
-                className="flex-1 text-xs px-3 py-1.5 rounded-lg font-bold"
-                style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', cursor: 'pointer' }}
-              >
-                Потвърди
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowTracking(false)}
-                className="text-xs px-2.5 py-1.5 rounded-lg font-semibold"
-                style={{ border: '1px solid var(--border)', color: 'var(--muted)', background: 'transparent', cursor: 'pointer' }}
-              >
-                ✕
-              </button>
-            </div>
-          </form>
-        ) : (
-          <button
-            onClick={() => setShowTracking(true)}
-            className="text-xs px-4 py-2 rounded-lg font-bold"
-            style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', cursor: 'pointer' }}
-          >
-            {nextLabel}
-          </button>
-        )
+    <div className={cn('flex gap-2', layout === 'stack' ? 'flex-col' : 'flex-wrap items-center')}>
+      {isShipping && showTracking ? (
+        <form action={`/api/orders/${orderId}/status`} method="POST" className="flex w-full flex-col gap-2 sm:min-w-64">
+          <input type="hidden" name="status" value="shipped" />
+          <label htmlFor={`tracking-${orderId}`} className="text-xs font-medium text-ink">Номер на товарителница</label>
+          <input
+            id={`tracking-${orderId}`}
+            name="tracking_number"
+            value={trackingNumber}
+            onChange={e => setTrackingNumber(e.target.value)}
+            placeholder="напр. 1234567890"
+            autoFocus
+            className="h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-sm text-ink focus:border-ink focus:ring-4 focus:ring-gold/15 focus:outline-none"
+          />
+          <div className="flex gap-2">
+            <Button type="submit" variant="primary" size="sm" className="flex-1" leading={<Truck size={14} aria-hidden="true" />}>Потвърди изпращане</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setShowTracking(false)} aria-label="Откажи въвеждането"><X size={14} aria-hidden="true" /></Button>
+          </div>
+        </form>
+      ) : isShipping ? (
+        <Button type="button" variant="primary" size="sm" onClick={() => setShowTracking(true)} leading={<Truck size={14} aria-hidden="true" />}>{nextLabel}</Button>
       ) : (
-        /* All other steps — simple form submit */
         <form action={`/api/orders/${orderId}/status`} method="POST">
           <input type="hidden" name="status" value={next} />
-          <button
-            type="submit"
-            className="text-xs px-4 py-2 rounded-lg font-bold"
-            style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', cursor: 'pointer' }}
-          >
-            {nextLabel}
-          </button>
+          <Button type="submit" variant="primary" size="sm" className="w-full" leading={<Check size={14} aria-hidden="true" />}>{nextLabel}</Button>
         </form>
       )}
 
-      {/* Cancel button — only for new/accepted/processing */}
-      {(status === 'new' || status === 'accepted' || status === 'processing') && (
-        <form action={`/api/orders/${orderId}/status`} method="POST">
+      {canCancel && !(isShipping && showTracking) && (
+        <form action={`/api/orders/${orderId}/status`} method="POST"
+          onSubmit={event => { if (!confirm('Да откажа ли поръчката? Купувачът ще види, че е отменена.')) event.preventDefault() }}>
           <input type="hidden" name="status" value="cancelled" />
-          <button
-            type="submit"
-            className="text-xs px-3 py-1.5 rounded-lg font-semibold w-full"
-            style={{ border: '1px solid rgba(239,68,68,0.3)', color: 'var(--danger)', background: 'transparent', cursor: 'pointer' }}
-          >
-            Откажи
-          </button>
+          <Button type="submit" variant="ghost" size="sm" className="w-full text-danger hover:bg-danger-soft">Откажи поръчката</Button>
         </form>
       )}
     </div>

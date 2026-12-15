@@ -21,16 +21,13 @@ export function ArchiveButton({ listingId, isActive }: Props) {
     >
       <button
         type="submit"
-        title={isActive ? 'Архивирай' : 'Активирай'}
-        className="w-9 h-9 rounded-lg flex items-center justify-center transition-colors"
-        style={{
-          background: isActive ? 'rgba(99,102,241,0.1)' : 'rgba(34,197,94,0.1)',
-          color: isActive ? 'var(--muted)' : 'var(--success)',
-          border: 'none',
-          cursor: 'pointer',
-        }}
+        title={isActive ? 'Архивирай (скрий от сайта)' : 'Активирай отново'}
+        aria-label={isActive ? 'Архивирай обявата' : 'Активирай обявата'}
+        className={isActive
+          ? 'inline-flex size-9 items-center justify-center rounded-lg border border-line bg-white text-muted transition-colors hover:border-line-strong hover:text-ink'
+          : 'inline-flex size-9 items-center justify-center rounded-lg border border-success/25 bg-success-soft text-success transition-colors hover:border-success/50'}
       >
-        {isActive ? <Archive size={15} /> : <ArchiveRestore size={15} />}
+        {isActive ? <Archive size={15} aria-hidden="true" /> : <ArchiveRestore size={15} aria-hidden="true" />}
       </button>
     </form>
   )

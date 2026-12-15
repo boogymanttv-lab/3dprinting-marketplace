@@ -53,68 +53,73 @@ export default async function PlansPage({
     ? offers.filter(offer => offer.id !== 'free').map(offer => offer.id)
     : undefined
 
+  // Commission comes from the plans' own fee_bps (basis points); shown only when every plan states it.
+  const feeRates = [...new Set(visiblePlans.map(plan => (plan as Plan & { fee_bps?: number | null }).fee_bps).filter((v): v is number => typeof v === 'number'))]
+  const commission = feeRates.length === 1 ? `${(feeRates[0] / 100).toLocaleString('bg-BG')}%` : null
+
   return (
-    <div className="max-w-5xl mx-auto px-4 py-12">
-      {cancelled && (
-        <div
-          className="max-w-2xl mx-auto mb-8 rounded-xl px-5 py-3.5 text-sm text-center font-semibold"
-          style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}
-        >
-          Плащането не е завършено. Избери план по-долу, за да опиташ отново.
+    <div className="bg-white">
+      <div className="border-b border-line bg-subtle">
+        <div className="mx-auto max-w-5xl px-4 py-12 text-center md:py-16">
+          {!myShop && (
+            <ol className="mb-8 flex items-center justify-center gap-2 text-xs text-muted" aria-label="Стъпки за отваряне на магазин">
+              {['Избери план', 'Основна информация', 'Фирмени данни'].map((label, i) => (
+                <li key={label} className="flex items-center gap-2">
+                  <span aria-current={i === 0 ? 'step' : undefined} className={i === 0 ? 'inline-flex size-6 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white' : 'inline-flex size-6 items-center justify-center rounded-full border border-line-strong bg-white text-[11px] text-muted'}>{i + 1}</span>
+                  <span className={i === 0 ? 'hidden font-medium text-ink sm:inline' : 'hidden sm:inline'}>{label}</span>
+                  {i < 2 && <span aria-hidden="true" className="h-px w-6 bg-line-strong sm:w-10" />}
+                </li>
+              ))}
+            </ol>
+          )}
+          <p className="eyebrow mb-4">Планове за магазини</p>
+          <h1 className="text-3xl font-semibold tracking-[-0.02em] text-ink md:text-[40px]">{myShop ? 'Планът на магазина ти' : 'Избери план за магазина си'}</h1>
+          <p className="mx-auto mt-3 max-w-xl text-[15px] text-muted">
+            Цените са в евро. Разликата между плановете е броят на активните обяви.
+          </p>
         </div>
-      )}
+      </div>
 
-      {/* Progress steps — само при отваряне на нов магазин */}
-      <div className={myShop ? 'hidden' : 'flex items-center justify-center gap-0 mb-10'}>
-        {[
-          { n: 1, label: 'Избери план' },
-          { n: 2, label: 'Основна информация' },
-          { n: 3, label: 'Фирмени данни' },
-        ].map((step, i) => (
-          <div key={step.n} className="flex items-center">
-            <div className="flex flex-col items-center">
-              <div
-                className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold"
-                style={{
-                  background: step.n === 1 ? 'var(--accent)' : 'var(--bg3)',
-                  color: step.n === 1 ? '#fff' : 'var(--muted)',
-                  border: `2px solid ${step.n === 1 ? 'var(--accent)' : 'var(--border)'}`,
-                }}
-              >
-                {step.n}
-              </div>
-              <span className="text-xs mt-1.5 whitespace-nowrap" style={{ color: step.n === 1 ? 'var(--text)' : 'var(--muted)' }}>
-                {step.label}
-              </span>
-            </div>
-            {i < 2 && (
-              <div className="w-16 sm:w-24 h-0.5 mx-2 mb-4" style={{ background: 'var(--border)' }} />
-            )}
+      <div className="mx-auto max-w-5xl px-4 py-10 md:py-14">
+        {cancelled && (
+          <div role="status" className="mx-auto mb-8 max-w-2xl rounded-lg border border-danger/20 bg-danger-soft px-5 py-3.5 text-center text-sm text-danger">
+            Плащането не е завършено. Избери план по-долу, за да опиташ отново.
           </div>
-        ))}
+        )}
+
+        <PlansGrid
+          plans={visiblePlans as Plan[]}
+          checkoutPlans={checkoutPlans}
+          shop={myShop ? {
+            id: myShop.id,
+            planId: activeOffer ? liveShop!.billing_live_plan_id : myShop.plan_id,
+            hasSubscription: activeOffer || !!myShop.stripe_subscription_id,
+            expiresAt: activeOffer ? liveShop!.billing_live_plan_until : myShop.plan_expires_at,
+          } : null}
+        />
+
+        <section aria-labelledby="billing-facts" className="mt-12 grid gap-4 md:grid-cols-3">
+          <h2 id="billing-facts" className="sr-only">Как се таксува</h2>
+          <div className="rounded-xl border border-line p-5">
+            <h3 className="font-medium text-ink">Такса при картово плащане</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              {commission
+                ? `При поръчка, платена с карта през платформата, се удържа комисиона ${commission} от сумата.`
+                : 'При поръчка, платена с карта през платформата, се удържа комисиона според плана.'}
+            </p>
+          </div>
+          <div className="rounded-xl border border-line p-5">
+            <h3 className="font-medium text-ink">Наложен платеж и лично предаване</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted">Платформата не удържа комисиона при поръчки, платени с наложен платеж или на място.</p>
+          </div>
+          <div className="rounded-xl border border-line p-5">
+            <h3 className="font-medium text-ink">Смяна и прекратяване</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted">Можеш да смениш или прекратиш плана. Прекратяването влиза в сила в края на платения период.</p>
+          </div>
+        </section>
+
+        <p className="mt-8 text-center text-xs text-muted">Плащанията се обработват от Stripe. Съществуващите магазини запазват текущия си план и условия.</p>
       </div>
-
-      <div className="text-center mb-10">
-        <h1 className="text-3xl font-black mb-2">Избери своя план</h1>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>
-          Започни безплатно, надгради когато растеш. Прекратяването влиза в сила в края на платения период.
-        </p>
-      </div>
-
-      <PlansGrid
-        plans={visiblePlans as Plan[]}
-        checkoutPlans={checkoutPlans}
-        shop={myShop ? {
-          id: myShop.id,
-          planId: activeOffer ? liveShop!.billing_live_plan_id : myShop.plan_id,
-          hasSubscription: activeOffer || !!myShop.stripe_subscription_id,
-          expiresAt: activeOffer ? liveShop!.billing_live_plan_until : myShop.plan_expires_at,
-        } : null}
-      />
-
-      <p className="text-xs text-center mt-8" style={{ color: 'var(--muted)' }}>
-        Плащането се обработва сигурно през Stripe. Можеш да смениш или отмениш плана си по всяко време.
-      </p>
     </div>
   )
 }

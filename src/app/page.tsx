@@ -124,7 +124,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </Container>
       )}
 
-      <HomeHero />
+      <HomeHero categories={parents.slice(0, 6)} shopCount={stats.shopCount} cityCount={stats.cityCount} />
       <CategoryGrid parents={parents} subcategories={subcategories} limit={6} />
 
       {featured.length > 0 && (

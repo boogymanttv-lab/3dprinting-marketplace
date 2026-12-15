@@ -48,7 +48,9 @@ export async function removeListing(db: Db, listingId: string, shopId: string | 
   if (!listing) return 'not_found'
 
   const archive = async (): Promise<ListingRemoval> => {
-    let update = db.from('listings').update({ is_active: false }).eq('id', listingId)
+    // Archiving supersedes a pending moderation request: the listing is withdrawn, not waiting for edits.
+    // The moderator's note is kept for the record; only the "needs edit" state is cleared.
+    let update = db.from('listings').update({ is_active: false, moderation_status: 'active' }).eq('id', listingId)
     if (shopId) update = update.eq('shop_id', shopId)
     const { error } = await update
     if (error) throw error

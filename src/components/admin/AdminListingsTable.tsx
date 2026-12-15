@@ -1,5 +1,7 @@
 'use client'
 
+import { ListingStatus } from '@/components/listings/ListingStatus'
+
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -80,13 +82,7 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
                     {formatPrice(l.price, l.currency)}
                   </td>
                   <td className="px-4 py-3">
-                    {l.moderation_status === 'flagged' ? (
-                      <span className="text-xs px-2 py-1 rounded-full" style={{ background: 'rgba(234,179,8,0.12)', color: 'var(--warning)' }}>За редакция</span>
-                    ) : l.is_active ? (
-                      <span className="text-xs px-2 py-1 rounded-full" style={{ background: 'rgba(34,197,94,0.12)', color: 'var(--success)' }}>Активна</span>
-                    ) : (
-                      <span className="text-xs px-2 py-1 rounded-full" style={{ background: 'var(--bg3)', color: 'var(--muted)' }}>Неактивна</span>
-                    )}
+                    <ListingStatus listing={l} />
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
