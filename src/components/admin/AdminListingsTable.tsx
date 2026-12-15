@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Flag, Pencil, Trash2, ExternalLink } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
+import { LISTING_CONFIRMATION, LISTING_REMOVAL_MESSAGES } from '@/lib/listing-removal'
 import type { UserRole } from '@/types'
 
 export interface AdminListingRow {
@@ -43,10 +44,12 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Изтриване завинаги на тази обява?')) return
+    if (!confirm(LISTING_CONFIRMATION)) return
     setLoadingId(id)
-    await fetch(`/api/admin/listings/${id}/delete`, { method: 'POST' })
+    const response = await fetch(`/api/admin/listings/${id}/delete`, { method: 'POST' }).catch(() => null)
+    const body = await response?.json().catch(() => null)
     setLoadingId(null)
+    alert(body?.message ?? body?.error ?? LISTING_REMOVAL_MESSAGES.error)
     router.refresh()
   }
 

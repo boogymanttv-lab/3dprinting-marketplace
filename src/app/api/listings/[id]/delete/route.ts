@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { removeListing } from '@/lib/listing-removal'
 import { NextResponse } from 'next/server'
 
 export async function POST(
@@ -7,10 +8,11 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
+  const base = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
   const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.redirect(new URL('/login', process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'))
+  if (!user) return NextResponse.redirect(new URL('/login', base))
 
   // Verify ownership
   const { data: shop } = await supabase
@@ -19,18 +21,18 @@ export async function POST(
     .eq('owner_id', user.id)
     .maybeSingle()
 
-  if (!shop) return NextResponse.redirect(new URL('/dashboard', process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'))
+  if (!shop) return NextResponse.redirect(new URL('/dashboard', base))
 
-  // Hard delete — FK is SET NULL so orders are preserved without the listing reference
-  const admin = createAdminClient()
-  const { error } = await admin.from('listings').delete().eq('id', id).eq('shop_id', shop.id)
-
-  if (error) {
+  // Delete when nothing refers to the listing, otherwise archive it. Scoped to the owner's shop.
+  let outcome: string
+  try {
+    outcome = await removeListing(createAdminClient(), id, shop.id)
+  } catch (error) {
     console.error('[listings/delete]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    outcome = 'error'
   }
 
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
-  const referer = _req.headers.get('referer') || `${base}/dashboard/listings`
-  return NextResponse.redirect(new URL(referer, base), { status: 303 })
+  const target = new URL('/dashboard/listings', base)
+  target.searchParams.set('removed', outcome)
+  return NextResponse.redirect(target, { status: 303 })
 }

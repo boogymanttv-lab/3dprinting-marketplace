@@ -5,12 +5,13 @@ import Image from 'next/image'
 import { formatPrice, formatRelativeTime } from '@/lib/utils'
 import { Plus, Edit, Eye, Package } from 'lucide-react'
 import { DeleteButton } from './DeleteButton'
+import { LISTING_REMOVAL_MESSAGES } from '@/lib/listing-removal'
 import { ArchiveButton } from './ArchiveButton'
 
 export const dynamic = 'force-dynamic'
 
-export default async function ListingsPage({ searchParams }: { searchParams: Promise<{ limit?: string }> }) {
-  const { limit: limitHit } = await searchParams
+export default async function ListingsPage({ searchParams }: { searchParams: Promise<{ limit?: string; removed?: string }> }) {
+  const { limit: limitHit, removed } = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?redirectTo=/dashboard/listings')
@@ -59,6 +60,16 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
           <Plus size={15} /> Нова обява
         </Link>
       </div>
+
+      {removed && removed in LISTING_REMOVAL_MESSAGES && (
+        <div role="status" className="rounded-xl p-4 mb-6 text-sm"
+          style={{
+            background: removed === 'error' || removed === 'not_found' ? 'rgba(239,68,68,0.1)' : 'rgba(34,197,94,0.1)',
+            border: `1px solid ${removed === 'error' || removed === 'not_found' ? 'rgba(239,68,68,0.3)' : 'rgba(34,197,94,0.3)'}`,
+          }}>
+          {LISTING_REMOVAL_MESSAGES[removed as keyof typeof LISTING_REMOVAL_MESSAGES]}
+        </div>
+      )}
 
       {/* Over-limit / hidden-by-plan notice */}
       {maxListings && (limitHit === '1' || (listings?.filter(l => !l.is_active).length ?? 0) > 0 && activeCount >= maxListings) && (

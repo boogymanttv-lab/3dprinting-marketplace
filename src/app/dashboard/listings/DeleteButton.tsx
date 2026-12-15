@@ -1,6 +1,7 @@
 'use client'
 
 import { Trash2 } from 'lucide-react'
+import { LISTING_CONFIRMATION } from '@/lib/listing-removal'
 
 export function DeleteButton({ listingId }: { listingId: string }) {
   return (
@@ -8,7 +9,7 @@ export function DeleteButton({ listingId }: { listingId: string }) {
       action={`/api/listings/${listingId}/delete`}
       method="POST"
       onSubmit={e => {
-        if (!confirm('Сигурен ли си, че искаш да изтриеш тази обява?')) {
+        if (!confirm(LISTING_CONFIRMATION)) {
           e.preventDefault()
         }
       }}
