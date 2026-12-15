@@ -5,7 +5,8 @@ import { trackStripeCheckout } from '@/lib/analytics-checkout'
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import Link from 'next/link'
+import { Field, Input, Textarea } from '@/components/ui/Input'
+import { Button, ButtonLink } from '@/components/ui/Button'
 import { createClient } from '@/lib/supabase/client'
 import { slugify } from '@/lib/utils'
 import { Suspense } from 'react'
@@ -75,11 +76,6 @@ function OpenShopForm() {
   const update = (field: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm(prev => ({ ...prev, [field]: e.target.value }))
 
-  const inputStyle = {
-    background: 'var(--bg2)',
-    border: '1px solid var(--border)',
-    color: 'var(--text)',
-  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -219,15 +215,15 @@ function OpenShopForm() {
     free: 'Free', starter: 'Starter', pro: 'Pro', business: 'Business', unlimited: 'Unlimited'
   }
 
+  const card = 'mx-auto max-w-lg px-4 py-16 text-center'
+
   // ── Redirecting to Stripe ─────────────────────────────────────────
   if (successState === 'redirecting') {
     return (
-      <div className="max-w-lg mx-auto px-4 py-24 text-center">
-        <div className="mx-auto mb-6 animate-pulse w-14 h-14"><LogoMark size={56} /></div>
-        <h2 className="text-2xl font-black mb-2">Пренасочваме те към Stripe...</h2>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>
-          Магазинът ще се създаде автоматично веднага след успешно плащане.
-        </p>
+      <div className={card} role="status">
+        <div className="mx-auto mb-6 size-14 animate-pulse"><LogoMark size={56} /></div>
+        <h1 className="text-2xl font-semibold text-ink">Пренасочваме те към Stripe…</h1>
+        <p className="mt-2 text-sm text-muted">Магазинът се създава автоматично след успешно плащане.</p>
       </div>
     )
   }
@@ -238,61 +234,34 @@ function OpenShopForm() {
     const radius = 54
     const circumference = 2 * Math.PI * radius
     const dashOffset = circumference - (progress / 100) * circumference
-
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center">
-        <div className="relative inline-flex items-center justify-center mb-8">
-          <svg width="140" height="140" className="rotate-[-90deg]">
-            {/* Track */}
-            <circle cx="70" cy="70" r={radius} fill="none" stroke="var(--bg3)" strokeWidth="8" />
-            {/* Progress */}
-            <circle
-              cx="70" cy="70" r={radius}
-              fill="none"
-              stroke="var(--accent)"
-              strokeWidth="8"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={dashOffset}
-              style={{ transition: 'stroke-dashoffset 1s linear' }}
-            />
+      <div className={card} role="status" aria-live="polite">
+        <div className="relative mb-8 inline-flex items-center justify-center">
+          <svg width="140" height="140" className="-rotate-90" aria-hidden="true">
+            <circle cx="70" cy="70" r={radius} fill="none" className="stroke-line" strokeWidth="8" />
+            <circle cx="70" cy="70" r={radius} fill="none" className="stroke-gold" strokeWidth="8" strokeLinecap="round"
+              strokeDasharray={circumference} strokeDashoffset={dashOffset} style={{ transition: 'stroke-dashoffset 1s linear' }} />
           </svg>
-          {/* Number in center */}
           <div className="absolute flex flex-col items-center">
-            <span className="text-4xl font-black" style={{ color: 'var(--accent)' }}>{countdown}</span>
-            <span className="text-xs" style={{ color: 'var(--muted)' }}>сек.</span>
+            <span className="text-4xl font-semibold text-ink tabular-nums">{countdown}</span>
+            <span className="text-xs text-muted">сек.</span>
           </div>
         </div>
-
-        <h2 className="text-2xl font-black mb-2">Създаваме магазина ти...</h2>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>
-          Настройваме профила, активираме плана и подготвяме всичко за теб.
-        </p>
-
-        <div className="mt-8 rounded-2xl border p-5 text-left space-y-2.5"
-          style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+        <h1 className="text-2xl font-semibold text-ink">Създаваме магазина ти…</h1>
+        <p className="mt-2 text-sm text-muted">Настройваме профила, активираме плана и подготвяме всичко.</p>
+        <ul className="mt-8 space-y-2.5 rounded-xl border border-line bg-white p-5 text-left">
           {[
             { done: countdown < 28, label: 'Профил на магазина създаден' },
             { done: countdown < 22, label: 'Активиране на плана' },
             { done: countdown < 14, label: 'Настройване на каталога' },
-            { done: countdown < 6,  label: 'Финална проверка' },
-          ].map((item, i) => (
-            <div key={i} className="flex items-center gap-3 text-sm">
-              <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold"
-                style={{
-                  background: item.done ? 'rgba(34,197,94,0.15)' : 'var(--bg3)',
-                  color: item.done ? 'var(--success)' : 'var(--muted)',
-                  border: `1.5px solid ${item.done ? 'rgba(34,197,94,0.4)' : 'var(--border)'}`,
-                  transition: 'all 0.4s',
-                }}>
-                {item.done ? '✓' : '·'}
-              </div>
-              <span style={{ color: item.done ? 'var(--text)' : 'var(--muted)', transition: 'color 0.4s' }}>
-                {item.label}
-              </span>
-            </div>
+            { done: countdown < 6, label: 'Финална проверка' },
+          ].map(item => (
+            <li key={item.label} className="flex items-center gap-3 text-sm">
+              <span aria-hidden="true" className={`inline-flex size-5 items-center justify-center rounded-full border text-xs font-semibold transition-colors ${item.done ? 'border-success/40 bg-success-soft text-success' : 'border-line-strong text-muted'}`}>{item.done ? '✓' : '·'}</span>
+              <span className={item.done ? 'text-ink' : 'text-muted'}>{item.label}</span>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     )
   }
@@ -300,215 +269,92 @@ function OpenShopForm() {
   // ── Success: done ──────────────────────────────────────────────────
   if (successState === 'done') {
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center">
-        {/* Checkmark animation */}
-        <div className="relative inline-flex items-center justify-center mb-6">
-          <div className="w-28 h-28 rounded-full flex items-center justify-center"
-            style={{ background: 'rgba(34,197,94,0.12)', border: '3px solid rgba(34,197,94,0.4)' }}>
-            <span className="text-5xl font-black" style={{ animation: 'pop 0.4s ease-out', color: 'var(--success)' }}>✓</span>
-          </div>
+      <div className={card}>
+        <div className="mx-auto mb-6 inline-flex size-20 items-center justify-center rounded-full border border-success/30 bg-success-soft text-4xl text-success" aria-hidden="true">✓</div>
+        <h1 className="text-2xl font-semibold text-ink">Магазинът е създаден</h1>
+        <p className="mt-2 mb-8 text-sm text-muted">Добре дошъл в <strong className="font-medium text-ink">{form.name}</strong>. Вече можеш да добавяш обяви и да приемаш поръчки.</p>
+        <div className="flex flex-col justify-center gap-3 sm:flex-row">
+          <ButtonLink href="/dashboard/listings/new" size="lg">Добави първа обява</ButtonLink>
+          <ButtonLink href="/dashboard" variant="secondary" size="lg">Към таблото</ButtonLink>
+          {shopSlug && <ButtonLink href={`/stores/${shopSlug}`} variant="ghost" size="lg">Към магазина</ButtonLink>}
         </div>
-
-        <h2 className="text-3xl font-black mb-3">Магазинът е успешно създаден!</h2>
-        <p className="text-sm mb-8" style={{ color: 'var(--muted)' }}>
-          Добре дошъл в <strong style={{ color: 'var(--accent)' }}>{form.name}</strong>!
-          Вече можеш да добавяш обяви и да приемаш поръчки.
-        </p>
-
-        <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <Link
-            href="/dashboard/listings/new"
-            className="px-8 py-3.5 rounded-xl text-sm font-bold text-center"
-            style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}
-          >
-            Добави първа обява
-          </Link>
-          <Link
-            href="/dashboard"
-            className="px-8 py-3.5 rounded-xl text-sm font-bold text-center"
-            style={{ border: '1.5px solid var(--border)', color: 'var(--text)', textDecoration: 'none' }}
-          >
-            Към магазина
-          </Link>
-        </div>
-
-        <style>{`
-          @keyframes pop {
-            0% { transform: scale(0.5); opacity: 0; }
-            70% { transform: scale(1.15); }
-            100% { transform: scale(1); opacity: 1; }
-          }
-        `}</style>
       </div>
     )
   }
 
   // ── Form ───────────────────────────────────────────────────────────
+  const steps = [
+    { n: 1, label: planLabel[promo?.planId ?? planId ?? ''] ?? 'План' },
+    { n: 2, label: 'Основна информация' },
+    { n: 3, label: 'Фирмени данни' },
+  ]
   return (
-    <div className="max-w-lg mx-auto px-4 py-12">
-      <h1 className="text-3xl font-black mb-2">Отвори магазин</h1>
-      <p className="text-sm mb-8" style={{ color: 'var(--muted)' }}>
-        Попълни данните и започни да продаваш
-      </p>
+    <div className="mx-auto max-w-xl px-4 py-10 md:py-14">
+      <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-ink">Отвори магазин</h1>
+      <p className="mt-1 text-[15px] text-muted">Попълни данните и започни да продаваш.</p>
 
       {promo && (
-        <div className="rounded-xl px-4 py-3 mb-8 text-sm"
-          style={{ background: 'rgba(122,90,30,0.1)', border: '1px solid rgba(122,90,30,0.3)', color: 'var(--accent)' }}>
-          Имаш <strong>{promo.days} дни безплатно</strong> на план <strong>{promo.planName}</strong> — без карта и без абонамент.
+        <p className="mt-6 rounded-xl border border-gold/30 bg-gold-soft px-4 py-3 text-sm text-ink">
+          Имаш <strong className="font-medium">{promo.days} дни безплатно</strong> на план <strong className="font-medium">{promo.planName}</strong> — без карта и без абонамент.
           След този период магазинът преминава на Free (обявите над лимита се скриват, не се трият).
-        </div>
+        </p>
       )}
 
-      {/* Steps */}
-      <div className="flex items-center mb-10">
-        {[
-          { n: 1, label: 'Избери план' },
-          { n: 2, label: 'Основна информация' },
-          { n: 3, label: 'Фирмени данни' },
-        ].map((s, i) => {
+      <ol className="my-8 flex items-center" aria-label="Стъпки">
+        {steps.map((st, i) => {
           const realStep = step + 1
-          const done = s.n < realStep
-          const active = s.n === realStep
+          const done = st.n < realStep
+          const active = st.n === realStep
           return (
-            <div key={s.n} className="flex items-center flex-1">
-              <div className="flex flex-col items-center flex-shrink-0">
-                <div
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold"
-                  style={{
-                    background: done ? 'var(--green)' : active ? 'var(--accent)' : 'var(--bg3)',
-                    color: done || active ? '#fff' : 'var(--muted)',
-                    border: `2px solid ${done ? 'var(--green)' : active ? 'var(--accent)' : 'var(--border)'}`,
-                  }}
-                >
-                  {done ? '✓' : s.n}
-                </div>
-                <span className="text-xs mt-1 whitespace-nowrap hidden sm:block"
-                  style={{ color: active ? 'var(--text)' : 'var(--muted)' }}>
-                  {s.n === 1 ? planLabel[promo?.planId ?? planId ?? ''] ?? 'План' : s.label}
-                </span>
-              </div>
-              {i < 2 && (
-                <div className="flex-1 h-0.5 mx-2 mb-4"
-                  style={{ background: done ? 'var(--green)' : 'var(--border)' }} />
-              )}
-            </div>
+            <li key={st.n} className="flex flex-1 items-center last:flex-none" aria-current={active ? 'step' : undefined}>
+              <span className="flex flex-col items-center">
+                <span className={`inline-flex size-8 items-center justify-center rounded-full border text-sm font-semibold ${done ? 'border-ink bg-ink text-white' : active ? 'border-ink bg-white text-ink' : 'border-line-strong text-muted'}`}>{done ? '✓' : st.n}</span>
+                <span className={`mt-1 hidden text-xs whitespace-nowrap sm:block ${active ? 'text-ink' : 'text-muted'}`}>{st.label}</span>
+              </span>
+              {i < 2 && <span aria-hidden="true" className={`mx-2 mb-4 h-px flex-1 ${done ? 'bg-ink' : 'bg-line'}`} />}
+            </li>
           )
         })}
-      </div>
+      </ol>
 
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} className="rounded-xl border border-line bg-white p-6 md:p-8">
         {step === 1 && (
-          <div className="rounded-2xl border p-6 space-y-4"
-            style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <h2 className="font-bold text-base mb-1">Основна информация</h2>
-
-            <div>
-              <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Име на магазина *</label>
-              <input className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
-                value={form.name} onChange={update('name')} placeholder="напр. PrintShop BG" required
-                onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.target.style.borderColor = 'var(--border)'}
-              />
+          <div className="space-y-4">
+            <h2 className="text-base font-semibold text-ink">Основна информация</h2>
+            <Field label="Име на магазина" required>{f => <Input {...f} value={form.name} onChange={update('name')} placeholder="напр. PrintShop BG" required />}</Field>
+            <Field label="Описание">{f => <Textarea {...f} rows={3} maxLength={450} value={form.description} onChange={update('description')} placeholder="Разкажи на купувачите какво предлагаш." />}</Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Град" required>{f => <Input {...f} value={form.city} onChange={update('city')} placeholder="София" required />}</Field>
+              <Field label="Телефон" required>{f => <Input {...f} type="tel" value={form.phone} onChange={update('phone')} placeholder="+359…" required />}</Field>
             </div>
-
-            <div>
-              <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Описание</label>
-              <textarea className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none resize-none" style={inputStyle}
-                value={form.description} onChange={update('description')} maxLength={450}
-                placeholder="Разкажи на купувачите какво продаваш..." rows={3}
-                onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.target.style.borderColor = 'var(--border)'}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Град *</label>
-                <input className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
-                  value={form.city} onChange={update('city')} placeholder="София" required
-                  onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-                  onBlur={e => e.target.style.borderColor = 'var(--border)'}
-                />
-              </div>
-              <div>
-                <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Телефон *</label>
-                <input className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
-                  value={form.phone} onChange={update('phone')} placeholder="+359..." type="tel" required
-                  onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-                  onBlur={e => e.target.style.borderColor = 'var(--border)'}
-                />
-              </div>
-            </div>
-
-            {error && <p className="text-xs" style={{ color: 'var(--danger)' }}>{error}</p>}
-
+            {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
             <div className="flex gap-3 pt-2">
-              <Link href="/plans" className="flex-1 py-2.5 text-center rounded-xl text-sm font-semibold"
-                style={{ border: '1px solid var(--border)', color: 'var(--muted)', textDecoration: 'none' }}>
-                ← Смени план
-              </Link>
-              <button type="button" onClick={() => {
+              <ButtonLink href="/plans" variant="secondary" size="lg" className="flex-1">Смени план</ButtonLink>
+              <Button type="button" size="lg" className="flex-[2]" onClick={() => {
                 if (!form.name.trim()) { setError('Въведи име на магазина.'); return }
                 if (!form.city.trim()) { setError('Въведи град.'); return }
                 if (!form.phone.trim()) { setError('Въведи телефон.'); return }
                 setError(''); setStep(2)
-              }}
-                className="flex-[2] py-2.5 rounded-xl text-sm font-bold"
-                style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none' }}>
-                Продължи →
-              </button>
+              }}>Продължи</Button>
             </div>
           </div>
         )}
 
         {step === 2 && (
-          <div className="rounded-2xl border p-6 space-y-4"
-            style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+          <div className="space-y-4">
             <div>
-              <h2 className="font-bold text-base">Фирмени данни</h2>
-              <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>
-                Попълни само ако издаваш фактури. Може да пропуснеш.
-              </p>
+              <h2 className="text-base font-semibold text-ink">Фирмени данни</h2>
+              <p className="mt-1 text-[13px] text-muted">Попълни само ако издаваш фактури. Може да пропуснеш.</p>
             </div>
-
-            <div>
-              <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Фирма</label>
-              <input className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
-                value={form.company_name} onChange={update('company_name')} placeholder="ЕООД / АД / ЕТ"
-                onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.target.style.borderColor = 'var(--border)'}
-              />
+            <Field label="Фирма">{f => <Input {...f} value={form.company_name} onChange={update('company_name')} placeholder="ЕООД / АД / ЕТ" />}</Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="ЕИК / Булстат">{f => <Input {...f} value={form.eik} onChange={update('eik')} placeholder="123456789" />}</Field>
+              <Field label="ДДС номер">{f => <Input {...f} value={form.vat_number} onChange={update('vat_number')} placeholder="BG123456789" />}</Field>
             </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { field: 'eik', label: 'ЕИК / Булстат', placeholder: '123456789' },
-                { field: 'vat_number', label: 'ДДС номер', placeholder: 'BG123456789' },
-              ].map(({ field, label, placeholder }) => (
-                <div key={field}>
-                  <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>{label}</label>
-                  <input className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
-                    value={form[field as keyof typeof form]} onChange={update(field)} placeholder={placeholder}
-                    onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-                    onBlur={e => e.target.style.borderColor = 'var(--border)'}
-                  />
-                </div>
-              ))}
-            </div>
-
-            {error && <p className="text-xs" style={{ color: 'var(--danger)' }}>{error}</p>}
-
+            {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
             <div className="flex gap-3 pt-2">
-              <button type="button" onClick={() => setStep(1)}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold"
-                style={{ border: '1px solid var(--border)', color: 'var(--muted)', background: 'transparent' }}>
-                ← Назад
-              </button>
-              <button type="submit" disabled={loading}
-                className="flex-[2] py-2.5 rounded-xl text-sm font-bold transition-opacity"
-                style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
-                {loading ? 'Създаване...' : 'Създай магазин'}
-              </button>
+              <Button type="button" variant="secondary" size="lg" className="flex-1" onClick={() => setStep(1)}>Назад</Button>
+              <Button type="submit" size="lg" className="flex-[2]" loading={loading}>{loading ? 'Създаване…' : 'Създай магазин'}</Button>
             </div>
           </div>
         )}
