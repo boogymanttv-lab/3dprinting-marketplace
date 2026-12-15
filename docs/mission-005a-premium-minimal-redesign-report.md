@@ -117,7 +117,7 @@
 ## 7. Git
 
 - Клон: `redesign/mission-005a-premium-minimal`, без upstream, за да не се push-не по грешка.
-- Commit: виж `git log -1` на клона (`feat: Premium Minimal design system, header, footer, mobile nav and home (005A)`).
+- Commit на редизайна: `0990ffb` (`feat: Premium Minimal design system, header, footer, mobile nav and home (005A)`), върху `5dc68e7`. Номерът на commit-а е записан в доклада с отделен docs commit след него.
 - Не е push-нато. Няма Vercel деплой и няма SQL.
 
 ## 8. Локален преглед
