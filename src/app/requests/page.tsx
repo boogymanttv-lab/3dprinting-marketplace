@@ -2,8 +2,11 @@ import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { formatPrice, formatRelativeTime, formatDate } from '@/lib/utils'
-import { REQUEST_STATUS_LABELS, REQUEST_STATUS_COLORS, type RequestStatus } from '@/types'
+import { REQUEST_STATUS_LABELS, type PrintRequest, type RequestStatus } from '@/types'
 import { Plus, Clock, MapPin } from 'lucide-react'
+import { Badge } from '@/components/ui/Badge'
+import { ButtonLink } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/States'
 import type { Metadata } from 'next'
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
@@ -45,7 +48,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
 
   let query = supabase
     .from('requests')
-    .select('*, category:categories(id, name, slug)')
+    .select(tab === 'mine' ? '*, category:categories(id, name, slug), offers:request_offers!request_offers_request_id_fkey(id)' : '*, category:categories(id, name, slug)')
     .order('created_at', { ascending: false })
     .limit(60)
 
@@ -59,143 +62,73 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const { data: requests, error } = await query
   if (error) throw error
 
+  type Row = PrintRequest & { category?: { name: string } | null; offers?: { id: string }[] }
+  const rows = (requests ?? []) as unknown as Row[]
+  const newHref = user ? '/requests/new' : '/login?redirectTo=/requests/new'
+  const budget = (r: Row) => r.budget_min && r.budget_max ? `${formatPrice(r.budget_min, r.currency)} – ${formatPrice(r.budget_max, r.currency)}`
+    : r.budget_min || r.budget_max ? formatPrice((r.budget_min ?? r.budget_max)!, r.currency) : null
+  const chip = (active: boolean) => `inline-flex h-9 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors ${active ? 'border-ink bg-ink text-white' : 'border-line-strong bg-white text-ink hover:border-ink'}`
+
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-black mb-1.5">Заяви поръчка</h1>
-          <p className="text-sm max-w-lg" style={{ color: 'var(--muted)' }}>
-            Не намираш готово? Кажи какво търсиш и продавачите ще ти предложат оферти.
-          </p>
-          <Link href="/category/uslugi" className="text-sm underline">Разгледай обявите за услуги за 3D печат</Link>
+    <div className="mx-auto max-w-5xl px-4 py-8 md:py-10">
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div className="max-w-xl">
+          <p className="eyebrow mb-3">Индивидуална изработка</p>
+          <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.02em] text-ink">Заявки за 3D печат</h1>
+          <p className="mt-2 text-[15px] text-muted">Не намираш готово изделие? Опиши какво ти трябва и производителите ще предложат цена и срок.</p>
+          <Link href="/category/uslugi" className="mt-2 inline-block text-sm font-medium text-ink underline underline-offset-4">Виж услугите за 3D печат</Link>
         </div>
-        <Link
-          href={user ? '/requests/new' : '/login?redirectTo=/requests/new'}
-          className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold flex-shrink-0"
-          style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}
-        >
-          <Plus size={16} /> Публикувай заявка
-        </Link>
-      </div>
+        <ButtonLink href={newHref} leading={<Plus size={16} aria-hidden="true" />}>Публикувай заявка</ButtonLink>
+      </header>
 
-      {/* Tabs */}
       {user && (
-        <div className="flex gap-1 border-b mb-5" style={{ borderColor: 'var(--border)' }}>
-          {[
-            { key: 'open', label: 'Отворени заявки' },
-            { key: 'mine', label: 'Моите заявки' },
-          ].map(t => (
-            <Link
-              key={t.key}
-              href={t.key === 'open' ? '/requests' : '/requests?tab=mine'}
-              className="px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors"
-              style={{
-                color: tab === t.key ? 'var(--accent)' : 'var(--muted)',
-                borderBottomColor: tab === t.key ? 'var(--accent)' : 'transparent',
-                textDecoration: 'none',
-              }}
-            >
-              {t.label}
-            </Link>
+        <nav aria-label="Изглед" className="mb-5 flex gap-1 border-b border-line">
+          {[{ key: 'open', label: 'Отворени заявки', href: '/requests' }, { key: 'mine', label: 'Моите заявки', href: '/requests?tab=mine' }].map(t => (
+            <Link key={t.key} href={t.href} aria-current={tab === t.key ? 'page' : undefined}
+              className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${tab === t.key ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{t.label}</Link>
           ))}
-        </div>
+        </nav>
       )}
 
-      {/* Category chips — only on open tab */}
       {tab === 'open' && categories && categories.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto pb-1 mb-6" style={{ scrollbarWidth: 'thin' }}>
-          <Link
-            href="/requests"
-            className="flex-shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold"
-            style={{
-              background: !params.category ? 'var(--accent)' : 'var(--card)',
-              color: !params.category ? '#fff' : 'var(--muted)',
-              border: `1px solid ${!params.category ? 'var(--accent)' : 'var(--border)'}`,
-              textDecoration: 'none',
-            }}
-          >
-            Всички
-          </Link>
-          {categories.map(c => (
-            <Link
-              key={c.id}
-              href={`/requests?category=${c.slug}`}
-              className="flex-shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold"
-              style={{
-                background: params.category === c.slug ? 'var(--accent)' : 'var(--card)',
-                color: params.category === c.slug ? '#fff' : 'var(--muted)',
-                border: `1px solid ${params.category === c.slug ? 'var(--accent)' : 'var(--border)'}`,
-                textDecoration: 'none',
-              }}
-            >
-              {c.name}
-            </Link>
-          ))}
-        </div>
+        <nav aria-label="Категории" className="-mx-1 mb-6 flex gap-2 overflow-x-auto px-1 pb-1">
+          <Link href="/requests" className={chip(!params.category)}>Всички</Link>
+          {categories.map(c => <Link key={c.id} href={`/requests?category=${c.slug}`} className={chip(params.category === c.slug)}>{c.name}</Link>)}
+        </nav>
       )}
 
-      {/* List */}
-      {requests && requests.length > 0 ? (
-        <div className="space-y-3">
-          {requests.map(r => {
-            const statusStyle = REQUEST_STATUS_COLORS[r.status as RequestStatus]
+      {rows.length > 0 ? (
+        <ul className="space-y-3">
+          {rows.map(r => {
+            const offers = r.offers?.length
             return (
-              <Link
-                key={r.id}
-                href={`/requests/${r.id}`}
-                className="block rounded-2xl border p-5 transition-all hover:-translate-y-0.5"
-                style={{ background: 'var(--card)', borderColor: 'var(--border)', textDecoration: 'none' }}
-              >
-                <div className="flex items-start justify-between gap-3 mb-2">
-                  <h3 className="font-bold text-base leading-snug">{r.title}</h3>
-                  <span
-                    className="text-xs font-bold px-2.5 py-1 rounded-full flex-shrink-0"
-                    style={{ background: statusStyle.bg, color: statusStyle.text }}
-                  >
-                    {REQUEST_STATUS_LABELS[r.status as RequestStatus]}
-                  </span>
-                </div>
-                <p className="text-sm line-clamp-2 mb-3" style={{ color: 'var(--muted)' }}>
-                  {r.description}
-                </p>
-                <div className="flex flex-wrap items-center gap-3 text-xs" style={{ color: 'var(--muted)' }}>
-                  {r.category && <span>{r.category.name}</span>}
-                  {(r.budget_min || r.budget_max) && (
-                    <span>
-                      {r.budget_min && r.budget_max
-                        ? `${formatPrice(r.budget_min, r.currency)} – ${formatPrice(r.budget_max, r.currency)}`
-                        : formatPrice(r.budget_min ?? r.budget_max, r.currency)}
-                    </span>
-                  )}
-                  {r.quantity && <span>{r.quantity} бр.</span>}
-                  {r.city && <span className="flex items-center gap-1"><MapPin size={12} /> {r.city}</span>}
-                  {r.deadline && <span className="flex items-center gap-1"><Clock size={12} /> до {formatDate(r.deadline)}</span>}
-                  <span className="ml-auto font-semibold" style={{ color: r.offer_count > 0 ? 'var(--accent)' : 'var(--muted)' }}>
-                    {r.offer_count} {r.offer_count === 1 ? 'оферта' : 'оферти'}
-                  </span>
-                  <span>{formatRelativeTime(r.created_at)}</span>
-                </div>
-              </Link>
+              <li key={r.id}>
+                <Link href={`/requests/${r.id}`} className="block rounded-xl border border-line bg-white p-5 transition-colors hover:border-line-strong">
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className="text-base font-medium leading-snug text-ink">{r.title}</h2>
+                    <Badge variant={r.status === 'open' ? 'success' : r.status === 'assigned' ? 'info' : 'muted'}>{REQUEST_STATUS_LABELS[r.status as RequestStatus]}</Badge>
+                  </div>
+                  <p className="mt-2 line-clamp-2 text-sm text-muted">{r.description}</p>
+                  <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
+                    {r.category && <span>{r.category.name}</span>}
+                    {budget(r) && <span className="tabular-nums">Бюджет {budget(r)}</span>}
+                    {r.quantity && <span>{r.quantity} бр.</span>}
+                    {r.city && <span className="inline-flex items-center gap-1"><MapPin size={12} aria-hidden="true" />{r.city}</span>}
+                    {r.deadline && <span className="inline-flex items-center gap-1"><Clock size={12} aria-hidden="true" />до {formatDate(r.deadline)}</span>}
+                    {offers !== undefined && <span className="font-medium text-ink">{offers} {offers === 1 ? 'оферта' : 'оферти'}</span>}
+                    <span className="sm:ml-auto">{formatRelativeTime(r.created_at)}</span>
+                  </p>
+                </Link>
+              </li>
             )
           })}
-        </div>
+        </ul>
       ) : (
-        <div className="rounded-2xl border p-16 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <p className="font-bold text-lg mb-1">
-            {tab === 'mine' ? 'Нямаш публикувани заявки' : 'Няма отворени заявки в момента'}
-          </p>
-          <p className="text-sm mb-5" style={{ color: 'var(--muted)' }}>
-            {tab === 'mine' ? 'Публикувай какво търсиш и продавачите ще ти предложат оферти.' : 'Бъди първият, който публикува заявка!'}
-          </p>
-          <Link
-            href={user ? '/requests/new' : '/login?redirectTo=/requests/new'}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}
-          >
-            <Plus size={16} /> Публикувай заявка
-          </Link>
-        </div>
+        <EmptyState
+          title={tab === 'mine' ? 'Още нямаш публикувани заявки' : 'Няма отворени заявки'}
+          description={tab === 'mine' ? 'Опиши какво търсиш и производителите ще ти изпратят оферти.' : 'Бъди първият, който публикува заявка.'}
+          action={<ButtonLink href={newHref}>Публикувай заявка</ButtonLink>}
+        />
       )}
     </div>
   )
