@@ -1,5 +1,8 @@
 {
   "regions": ["fra1"],
+  "git": {
+    "deploymentEnabled": { "main": false }
+  },
   "crons": [
     { "path": "/api/cron/expire-plans", "schedule": "0 6 * * *" }
   ]
