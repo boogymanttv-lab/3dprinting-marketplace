@@ -50,7 +50,7 @@
 | `customer_portal_write` | `billingPortal.sessions.create` (+ configurations retrieve) | **Write** | None |
 | `payment_intent_read` | retrieve PaymentIntent, expand `payment_intent` | **Read** | **Read** |
 | `charge_read` | retrieve Charge; refunds (само четене) | **Read** | **Read** |
-| `dispute_read` | retrieve Dispute | None | **Read** |
+| `dispute_read` | retrieve Dispute | **Read** *(коригирано в 004C.18: реален тест показа 403 без него в Account)* | **Read** |
 | `application_fee_read` *(Direct)* | retrieve Application Fee | **Read** | None |
 | `balance_read` | `balance.retrieve` | **Read** | **Read** |
 | `v2_account_read` | `v2.core.accounts.retrieve` | **Read** | None |
