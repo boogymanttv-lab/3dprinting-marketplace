@@ -1,6 +1,6 @@
 # Мисия 005B — Архитектура на платформата и навигация
 
-Клон: `redesign/mission-005a-premium-minimal` (продължение на 005A). Commit: виж раздел 9.
+Клон: `redesign/mission-005a-premium-minimal` (продължение на 005A). Commit: `587283c`.
 Всичко е проверено само срещу **Sandbox** Supabase. Няма Production SQL, Production записи, push, merge или deployment. Live платежните флагове не са пипани (остават false).
 
 ---
@@ -168,4 +168,4 @@
 
 ## 9. Git
 
-Клон `redesign/mission-005a-premium-minimal`, локален commit (без push) — хешът е в съобщението за предаване.
+Клон `redesign/mission-005a-premium-minimal`, локален commit `587283c` (без push).
