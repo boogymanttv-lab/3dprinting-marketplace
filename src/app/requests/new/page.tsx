@@ -7,6 +7,9 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { compressImage } from '@/lib/image-compress'
 import { Upload, X, ArrowLeft } from 'lucide-react'
+import { Field, Input, Select, Textarea } from '@/components/ui/Input'
+import { Button } from '@/components/ui/Button'
+import { FormSection } from '@/components/listings/FormSection'
 import Link from 'next/link'
 
 interface Category { id: string; name: string; slug: string; parent_id: string | null; icon: string | null }
@@ -114,164 +117,73 @@ export default function NewRequestPage() {
     router.push(`/requests/${request.id}?new=1`)
   }
 
-  const inputStyle = {
-    background: 'var(--bg2)',
-    border: '1px solid var(--border)',
-    color: 'var(--text)',
-  }
+  const subs = categories.filter(c => c.parent_id)
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
-      <div className="flex items-center gap-3 mb-8">
-        <Link href="/requests" className="p-2 rounded-lg hover:opacity-80 transition-opacity"
-          style={{ background: 'var(--bg3)', color: 'var(--text)' }}>
-          <ArrowLeft size={18} />
-        </Link>
-        <div>
-          <h1 className="text-2xl font-black">Публикувай заявка</h1>
-          <p className="text-sm" style={{ color: 'var(--muted)' }}>Кажи какво търсиш — продавачите ще ти предложат оферти</p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-5xl px-4 py-8 md:py-10">
+      <Link href="/requests" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"><ArrowLeft size={14} aria-hidden="true" /> Всички заявки</Link>
+      <h1 className="mt-3 text-[28px] font-semibold tracking-[-0.02em] text-ink">Публикувай заявка</h1>
+      <p className="mt-1 text-[15px] text-muted">Опиши какво ти трябва. Производителите ще ти изпратят оферти с цена и срок.</p>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="rounded-2xl border p-5 space-y-4" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <h2 className="font-bold">Какво търсиш</h2>
-
-          <div>
-            <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Заглавие *</label>
-            <input className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
-              value={form.title} onChange={update('title')} placeholder="напр. Държач за телефон с инициали"
-              onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-              onBlur={e => e.target.style.borderColor = 'var(--border)'}
-            />
-          </div>
-
-          <div>
-            <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Описание *</label>
-            <textarea className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none resize-none" style={inputStyle}
-              value={form.description} onChange={update('description')}
-              placeholder="Опиши подробно — размери, цвят, материал, за какво ще се ползва..." rows={5}
-              onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-              onBlur={e => e.target.style.borderColor = 'var(--border)'}
-            />
-          </div>
-
-          <div>
-            <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Референтна снимка (по избор)</label>
-            {preview ? (
-              <div className="relative w-28 aspect-square rounded-xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
-                <img src={preview} alt="" className="w-full h-full object-cover" />
-                <button type="button" onClick={() => { setImage(null); setPreview(null) }}
-                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center"
-                  style={{ background: 'rgba(0,0,0,0.7)' }}>
-                  <X size={12} color="#fff" />
+      <form onSubmit={handleSubmit} className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="space-y-8 rounded-xl border border-line bg-white p-6 md:p-8">
+          <FormSection title="Какво търсиш" description="Колкото по-точно, толкова по-точни оферти.">
+            <Field label="Заглавие" required>{f => <Input {...f} value={form.title} onChange={update('title')} placeholder="напр. Държач за телефон с инициали" />}</Field>
+            <Field label="Описание" required hint="Размери, цвят, материал, за какво ще се ползва.">{f => <Textarea {...f} rows={6} value={form.description} onChange={update('description')} />}</Field>
+            <div>
+              <p className="mb-2 text-sm font-medium text-ink">Референтна снимка <span className="font-normal text-muted">(по избор)</span></p>
+              {preview ? (
+                <div className="relative aspect-square w-28 overflow-hidden rounded-lg border border-line">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={preview} alt="Референтна снимка" className="size-full object-cover" />
+                  <button type="button" onClick={() => { setImage(null); setPreview(null) }} aria-label="Премахни снимката" className="absolute right-1.5 top-1.5 inline-flex size-6 items-center justify-center rounded-full bg-ink/80 text-white hover:bg-ink"><X size={12} aria-hidden="true" /></button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => fileInputRef.current?.click()} className="flex aspect-square w-28 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong bg-subtle text-muted transition-colors hover:border-ink hover:text-ink">
+                  <Upload size={20} aria-hidden="true" /><span className="text-xs">Добави</span>
                 </button>
-              </div>
-            ) : (
-              <button type="button" onClick={() => fileInputRef.current?.click()}
-                className="w-28 aspect-square rounded-xl flex flex-col items-center justify-center gap-2 transition-colors hover:opacity-80"
-                style={{ border: '2px dashed var(--border)', color: 'var(--muted)', background: 'var(--bg2)' }}>
-                <Upload size={20} />
-                <span className="text-xs">Добави</span>
-              </button>
-            )}
-            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={e => handleFile(e.target.files)} />
-          </div>
-        </div>
-
-        <div className="rounded-2xl border p-5 space-y-4" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <h2 className="font-bold">Категория и бюджет</h2>
-
-          <div>
-            <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Категория</label>
-            <select className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none appearance-none" style={inputStyle}
-              value={form.category_id} onChange={update('category_id')}>
-              <option value="">— Избери категория —</option>
-              {parentCats.map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-              {categories.filter(c => c.parent_id).length > 0 && (
-                <optgroup label="Подкатегории">
-                  {categories.filter(c => c.parent_id).map(c => (
-                    <option key={c.id} value={c.id}>↳ {c.name}</option>
-                  ))}
-                </optgroup>
               )}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Бюджет от (€)</label>
-              <input type="number" min="0" step="0.01"
-                className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
-                value={form.budget_min} onChange={update('budget_min')} placeholder="10"
-                onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.target.style.borderColor = 'var(--border)'}
-              />
+              <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={e => handleFile(e.target.files)} />
             </div>
-            <div>
-              <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Бюджет до (€)</label>
-              <input type="number" min="0" step="0.01"
-                className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
-                value={form.budget_max} onChange={update('budget_max')} placeholder="30"
-                onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.target.style.borderColor = 'var(--border)'}
-              />
-            </div>
-          </div>
+          </FormSection>
 
-          <div>
-            <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Количество (по избор)</label>
-            <input type="number" min="1" step="1"
-              className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
-              value={form.quantity} onChange={update('quantity')} placeholder="напр. 5 бр."
-              onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-              onBlur={e => e.target.style.borderColor = 'var(--border)'}
-            />
-            <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>Остави празно, ако не е важно за офертата.</p>
-          </div>
+          <FormSection title="Категория и бюджет">
+            <Field label="Категория">
+              {f => (
+                <Select {...f} value={form.category_id} onChange={update('category_id')}>
+                  <option value="">Избери категория</option>
+                  {parentCats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {subs.length > 0 && <optgroup label="Подкатегории">{subs.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>}
+                </Select>
+              )}
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Бюджет от (€)">{f => <Input {...f} type="number" min="0" step="0.01" value={form.budget_min} onChange={update('budget_min')} placeholder="10" />}</Field>
+              <Field label="Бюджет до (€)">{f => <Input {...f} type="number" min="0" step="0.01" value={form.budget_max} onChange={update('budget_max')} placeholder="30" />}</Field>
+            </div>
+            <Field label="Количество" hint="Остави празно, ако не е важно за офертата.">{f => <Input {...f} type="number" min="1" step="1" value={form.quantity} onChange={update('quantity')} placeholder="напр. 5" />}</Field>
+          </FormSection>
+
+          <FormSection title="Допълнително">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Град">{f => <Input {...f} value={form.city} onChange={update('city')} placeholder="София" />}</Field>
+              <Field label="Краен срок">{f => <Input {...f} type="date" value={form.deadline} onChange={update('deadline')} />}</Field>
+            </div>
+          </FormSection>
         </div>
 
-        <div className="rounded-2xl border p-5 space-y-4" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <h2 className="font-bold">Допълнително</h2>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Град (по избор)</label>
-              <input className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
-                value={form.city} onChange={update('city')} placeholder="София"
-                onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.target.style.borderColor = 'var(--border)'}
-              />
-            </div>
-            <div>
-              <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Срок (по избор)</label>
-              <input type="date" className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
-                value={form.deadline} onChange={update('deadline')}
-                onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-                onBlur={e => e.target.style.borderColor = 'var(--border)'}
-              />
-            </div>
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <div className="space-y-4 rounded-xl border border-line bg-white p-5">
+            <h2 className="text-base font-semibold text-ink">Как работи</h2>
+            <ol className="space-y-2 text-sm text-muted">
+              <li><span className="font-medium text-ink">1.</span> Публикуваш заявката.</li>
+              <li><span className="font-medium text-ink">2.</span> Производители изпращат оферти.</li>
+              <li><span className="font-medium text-ink">3.</span> Избираш оферта и поръчваш.</li>
+            </ol>
+            {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
+            <Button type="submit" variant="primary" size="lg" className="w-full" loading={loading}>{loading ? 'Публикуване…' : 'Публикувай заявката'}</Button>
           </div>
-        </div>
-
-        {error && (
-          <div className="rounded-xl px-4 py-3 text-sm"
-            style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
-            {error}
-          </div>
-        )}
-
-        <button type="submit" disabled={loading}
-          className="w-full py-4 rounded-xl font-bold text-base transition-opacity"
-          style={{
-            background: 'var(--accent)',
-            color: 'var(--on-accent)', border: 'none',
-            opacity: loading ? 0.7 : 1,
-          }}>
-          {loading ? 'Публикуване...' : 'Публикувай заявката'}
-        </button>
+        </aside>
       </form>
     </div>
   )
