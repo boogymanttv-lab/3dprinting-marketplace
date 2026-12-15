@@ -99,7 +99,7 @@ test('legacy settlement links paid credits to the proven app session and ignores
   assert.equal(seen[0][1].p_session,payment.id)
 })
 
-test('legacy topup and Portal remain callable without the new account when flags are off', async () => {
+test('new credit top-ups are blocked while Portal stays callable without the new account', async () => {
   const called = []
   const routeDependencies = {
     '@/lib/billing/legacy':legacy,
@@ -107,13 +107,16 @@ test('legacy topup and Portal remain callable without the new account when flags
       legacyPortal:async () => called.push('portal') },
     '@/lib/stripe':{ billingResponse: f => f(), authenticated: () => assert.fail('new Stripe adapter used') },
     '@/lib/billing/checkout':{}, '@/lib/billing/policy':policy, '@/lib/credits':{}, '@/lib/supabase/admin':{},
+    'next/server':{ NextResponse:{ json:(body,init) => ({ body, status:init?.status }) } },
   }
-  const legacyEnv = { ...env, STRIPE_MODE:'legacy' }
-  const topup = load('app/api/credits/topup/route',routeDependencies,legacyEnv)
-  const portal = load('app/api/stripe/portal/route',routeDependencies,legacyEnv)
-  await topup.POST(new Request(base,{ method:'POST', body:JSON.stringify({ packageId:'fixture' }) }))
+  for (const mode of ['legacy','test','live']) {
+    const topup = load('app/api/credits/topup/route',routeDependencies,{ ...env, STRIPE_MODE:mode })
+    const res = await topup.POST(new Request(base,{ method:'POST', body:JSON.stringify({ packageId:'fixture' }) }))
+    assert.equal(res.status,410)
+  }
+  const portal = load('app/api/stripe/portal/route',routeDependencies,{ ...env, STRIPE_MODE:'legacy' })
   await portal.POST()
-  assert.deepEqual(called,['fixture','portal'])
+  assert.deepEqual(called,['portal'])
 })
 
 test('with Live flags off legacy accounts keep their rail and an in-flight new subscription cannot fall back', async () => {
