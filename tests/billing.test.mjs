@@ -344,12 +344,12 @@ test('Live requires production, a single verified account, a runtime live key an
     NEXT_PUBLIC_SUPABASE_URL: 'https://gyzjiwuaczfjrkztwjzm.supabase.co',
     NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_fixture', SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_fixture',
     PRINTINGBG_STRIPE_LIVE_ACCOUNT: 'acct_new',
-    PRINTINGBG_STRIPE_LIVE_KEY: 'sk_live_' + randomUUID().replaceAll('-',''),
+    PRINTINGBG_STRIPE_LIVE_KEY: 'rk_live_' + randomUUID().replaceAll('-',''),
     PRINTINGBG_LIVE_PILOT_SHOPS: shop,
   }
   assert.equal(policy.liveSettings(env).platform, 'acct_new')
-  const restricted = 'rk_live_' + randomUUID().replaceAll('-','')
-  assert.equal(policy.liveSettings({ ...env, PRINTINGBG_STRIPE_LIVE_KEY: restricted }).key, restricted)
+  const restricted = env.PRINTINGBG_STRIPE_LIVE_KEY
+  assert.throws(() => policy.liveSettings({ ...env, PRINTINGBG_STRIPE_LIVE_KEY: 'sk_live_' + randomUUID().replaceAll('-','') }))
   assert.throws(() => policy.liveSettings({ ...env, PRINTINGBG_STRIPE_LIVE_KEY: restricted,
     PRINTINGBG_STRIPE_LIVE_READONLY_KEY: restricted }))
   assert.equal(policy.liveSettings({ ...env, PRINTINGBG_STRIPE_LIVE_KEY: restricted,

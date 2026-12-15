@@ -270,7 +270,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY           = <съществуващ>
 SUPABASE_SERVICE_ROLE_KEY               = <съществуващ>
 
 PRINTINGBG_STRIPE_LIVE_ACCOUNT          = acct_1UmJusA0wL1SSeuB
-PRINTINGBG_STRIPE_LIVE_KEY              = <sk_live_ — стандартен secret key с write достъп>
+PRINTINGBG_STRIPE_LIVE_KEY              = <rk_live_ — само ограничен ключ (004C.16/18: sk_live_ се отхвърля); разрешения: docs/mission-004c16-stripe-runtime-permissions.md>
 
 PRINTINGBG_LIVE_PRO_PRICE               = price_1UmL0IA0wL1SSeuBwwyAi5Hd
 PRINTINGBG_LIVE_BUSINESS_PRICE          = price_1UmL0IA0wL1SSeuBvtiV4DS4

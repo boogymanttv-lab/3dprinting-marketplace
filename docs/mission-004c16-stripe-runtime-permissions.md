@@ -106,7 +106,7 @@
 1. В **Stripe Sandbox** създай `rk_test_` ключ с точно разрешенията от секция 3 и пусни сценарии: onboarding (Accounts v2 + Account Link), абонамент Checkout, поръчка с Direct Charge и `price_data`/`product_data`, Customer Portal, thin event retrieve, `GET /v1/account` + `balance`. Провери в Request logs за откази. Така се затварят точки 1–3, 6 от секция 3. (Промяна в Stripe Dashboard — прави собственикът.)
 2. Създай Live `rk_live_` ключ със същите разрешения и го задай като `PRINTINGBG_STRIPE_LIVE_KEY` във Vercel. `PRINTINGBG_STRIPE_LIVE_READONLY_KEY` остава само в локалния файл.
 3. Преди включване на флаговете: пусни verify скрипта и един Production smoke (без реално плащане) след одобрение.
-4. Решение на собственика: да остане ли `sk_live_` допустим (сега да), или да се наложи само `rk_live_`.
+4. ~~Решение за `sk_live_`~~ **Решено от собственика: само `rk_live_`.** `liveSettings()` вече приема единствено `^rk_live_[a-zA-Z0-9]+$`; `sk_live_` се отхвърля (тест в `tests/billing.test.mjs`). Това отменя на няколко места по-горе и в 004C.15 твърденията, че `sk_live_` е допустим.
 5. Всички блокери от 004C.15 (Production SQL, destinations, Vercel deploy) остават непроменени.
 
 ## 7. Git

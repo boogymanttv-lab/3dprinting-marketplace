@@ -78,7 +78,7 @@ Dashboard (Sandbox 3DPrintingBG) → Developers → API keys → Create restrict
 1. Създай Sandbox `rk_test_` ключ (секция 4) и го запази локално.
 2. Пусни целеви скрипт **с този ключ** (чете го от файла, не го печата): `GET /v1/account` + `balance`; създаване на Account v2 + Account Link; Checkout абонамент; Direct Charge с inline `price_data`/`product_data`; Customer Portal сесия; `v2.core.events.retrieve`. Прегледай Request logs за откази и подай резултата за допълване на 004C.16.
 3. Ако всичко мине — същото разрешение за Live `rk_live_` (отделна Live стъпка след одобрение).
-4. Решение: да остане ли `sk_live_` допустим.
+4. Решено: само `rk_live_` (кодът вече отхвърля `sk_live_`).
 5. Блокерите от 004C.15 (Production SQL, destinations, Vercel deploy) са непроменени.
 
 ## 9. Git
