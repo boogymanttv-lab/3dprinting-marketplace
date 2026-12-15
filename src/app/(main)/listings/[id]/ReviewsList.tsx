@@ -1,56 +1,49 @@
+import { Star } from 'lucide-react'
 import type { Review } from '@/types'
 import { formatRelativeTime, getInitials } from '@/lib/utils'
 
-interface ReviewsListProps {
-  reviews: Review[]
+function Stars({ value, size = 14 }: { value: number; size?: number }) {
+  return (
+    <span className="inline-flex gap-0.5" aria-label={`${value} от 5`}>
+      {[1, 2, 3, 4, 5].map(n => (
+        <Star key={n} size={size} aria-hidden="true" className={n <= value ? 'fill-gold text-gold' : 'text-line-strong'} />
+      ))}
+    </span>
+  )
 }
 
-export function ReviewsList({ reviews }: ReviewsListProps) {
+/** Reviews for one listing. Renders nothing when there are none: the page shows no invented rating. */
+export function ReviewsList({ reviews }: { reviews: Review[] }) {
   if (reviews.length === 0) return null
-
-  const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+  const avg = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
 
   return (
-    <div className="rounded-2xl border p-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-      <div className="flex items-center justify-between mb-5">
-        <h2 className="text-sm font-bold" style={{ color: 'var(--muted)' }}>
-          РЕВЮТА ({reviews.length})
-        </h2>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xl font-black" style={{ color: 'var(--accent)' }}>
-            {avgRating.toFixed(1)}
-          </span>
-          <span className="text-gold">{'★'.repeat(Math.round(avgRating))}</span>
-        </div>
+    <section aria-labelledby="listing-reviews">
+      <div className="mb-5 flex items-end justify-between gap-4 border-b border-line pb-4">
+        <h2 id="listing-reviews" className="text-lg font-semibold text-ink">Отзиви за продукта</h2>
+        <p className="flex items-center gap-2 text-sm text-muted">
+          <span className="text-xl font-semibold text-ink tabular-nums">{avg.toFixed(1)}</span>
+          <Stars value={Math.round(avg)} />
+          <span>· {reviews.length}</span>
+        </p>
       </div>
-
-      <div className="space-y-4">
+      <ul className="divide-y divide-line">
         {reviews.map(review => (
-          <div key={review.id} className="pb-4 border-b last:border-0 last:pb-0"
-            style={{ borderColor: 'var(--border)' }}>
-            <div className="flex items-center gap-2.5 mb-2">
-              <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
-                style={{ background: 'var(--bg3)', color: 'var(--muted)' }}>
+          <li key={review.id} className="py-4 first:pt-0">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex size-9 items-center justify-center rounded-full bg-subtle text-xs font-semibold text-muted">
                 {review.reviewer?.full_name ? getInitials(review.reviewer.full_name) : '?'}
-              </div>
-              <div>
-                <p className="text-sm font-semibold">{review.reviewer?.full_name ?? 'Анонимен'}</p>
-              </div>
-              <span className="ml-auto text-xs" style={{ color: 'var(--muted)' }}>
-                {formatRelativeTime(review.created_at)}
               </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-ink">{review.reviewer?.full_name ?? 'Купувач'}</p>
+                <Stars value={review.rating} size={12} />
+              </div>
+              <time dateTime={review.created_at} className="text-xs text-muted">{formatRelativeTime(review.created_at)}</time>
             </div>
-            <div className="text-gold text-sm mb-1.5">
-              {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
-            </div>
-            {review.comment && (
-              <p className="text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
-                {review.comment}
-              </p>
-            )}
-          </div>
+            {review.comment && <p className="mt-2 pl-12 text-sm leading-relaxed text-muted">{review.comment}</p>}
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   )
 }

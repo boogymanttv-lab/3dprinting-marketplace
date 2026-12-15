@@ -5,7 +5,9 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Turnstile } from '@/components/Turnstile'
-import { LogoMark } from '@/components/LogoMark'
+import { AuthShell, AuthAlert } from '@/components/auth/AuthShell'
+import { Field, Input } from '@/components/ui/Input'
+import { Button } from '@/components/ui/Button'
 import { trackAnalytics } from '@/lib/analytics'
 
 export default function LoginPage() {
@@ -75,85 +77,33 @@ function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-16">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="mx-auto mb-4 w-14 h-14"><LogoMark size={56} /></div>
-          <h1 className="text-2xl font-black">Вход в 3DPrintingBG</h1>
-          <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>
-            Влез в акаунта си
-          </p>
+    <AuthShell
+      title="Вход"
+      description="Влез, за да следиш поръчките, заявките и магазина си."
+      footer={<>Нямаш акаунт? <Link href={`/register${redirectTo !== '/' ? `?redirectTo=${encodeURIComponent(redirectTo)}` : ''}`} className="font-medium text-ink underline-offset-4 hover:underline">Регистрирай се</Link></>}
+    >
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate={false}>
+        {error && <AuthAlert>{error}</AuthAlert>}
+
+        <Field label="Имейл">
+          {p => <Input {...p} type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" />}
+        </Field>
+
+        <div>
+          <Field label="Парола">
+            {p => <Input {...p} type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" />}
+          </Field>
+          <div className="mt-2 text-right">
+            <Link href="/forgot-password" className="text-[13px] font-medium text-muted hover:text-ink">Забравена парола?</Link>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="rounded-2xl border p-8 space-y-4"
-          style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+        <Turnstile onVerify={setCaptchaToken} onExpire={() => setCaptchaToken(null)} resetKey={captchaReset} />
 
-          {error && (
-            <div className="rounded-lg px-4 py-3 text-sm"
-              style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
-              {error}
-            </div>
-          )}
-
-          <div>
-            <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Имейл</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none transition-colors"
-              style={{ background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' }}
-              onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-              onBlur={e => e.target.style.borderColor = 'var(--border)'}
-              placeholder="you@example.com"
-            />
-          </div>
-
-          <div>
-            <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Парола</label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none transition-colors"
-              style={{ background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' }}
-              onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-              onBlur={e => e.target.style.borderColor = 'var(--border)'}
-              placeholder="••••••••"
-            />
-          </div>
-
-          <Turnstile onVerify={setCaptchaToken} onExpire={() => setCaptchaToken(null)} resetKey={captchaReset} />
-
-          <div className="text-right -mt-1">
-            <Link href="/forgot-password" className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
-              Забравена парола?
-            </Link>
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading || (captchaRequired && !captchaToken)}
-            className="w-full py-3 rounded-lg text-sm font-bold transition-opacity"
-            style={{
-              background: 'var(--accent)', color: 'var(--on-accent)',
-              opacity: (loading || (captchaRequired && !captchaToken)) ? 0.7 : 1,
-            }}
-          >
-            {loading ? 'Влизане...' : 'Влез'}
-          </button>
-
-          <p className="text-center text-sm" style={{ color: 'var(--muted)' }}>
-            Нямаш акаунт?{' '}
-            <Link href="/register" style={{ color: 'var(--accent)' }} className="font-semibold">
-              Регистрирай се
-            </Link>
-          </p>
-        </form>
-      </div>
-    </div>
+        <Button type="submit" variant="primary" size="lg" className="w-full" loading={loading} disabled={captchaRequired && !captchaToken}>
+          {loading ? 'Влизане…' : 'Влез'}
+        </Button>
+      </form>
+    </AuthShell>
   )
 }

@@ -29,9 +29,9 @@ export function ImageGallery({ images, title }: { images: string[]; title: strin
   }, [lightboxOpen, goPrev, goNext])
 
   return (
-    <div className="rounded-2xl overflow-hidden border" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+    <div className="overflow-hidden rounded-xl border border-line bg-white">
       <div
-        className="relative aspect-[4/3] bg-[var(--bg3)] flex items-center justify-center"
+        className="relative aspect-[4/3] bg-subtle flex items-center justify-center"
         style={{ cursor: images[active] ? 'zoom-in' : 'default' }}
         onClick={() => images[active] && setLightboxOpen(true)}
       >
@@ -46,7 +46,7 @@ export function ImageGallery({ images, title }: { images: string[]; title: strin
               key={i}
               onClick={() => setActive(i)}
               className="w-16 h-16 rounded-lg overflow-hidden border-2 flex-shrink-0 relative"
-              style={{ borderColor: i === active ? 'var(--accent)' : 'var(--border)', background: 'none', padding: 0, cursor: 'pointer' }}
+              style={{ borderColor: i === active ? '#0A0A0A' : 'transparent', background: 'none', padding: 0, cursor: 'pointer' }}
             >
               <Image src={img} alt={`${title} — снимка ${i + 1}`} fill sizes="64px" className="object-cover" />
             </button>
@@ -115,19 +115,13 @@ export function ShareButton({ url }: { url: string }) {
   const [copied, setCopied] = useState(false)
 
   return (
-    <div className="flex gap-2 mt-4">
-      <div className="flex-1 rounded-lg px-3 py-2 text-xs font-mono overflow-hidden text-ellipsis whitespace-nowrap"
-        style={{ background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--muted)' }}>
-        {url}
-      </div>
-      <button
-        onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000) }}
-        className="flex-shrink-0 flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors"
-        style={{ background: 'var(--bg3)', border: '1px solid var(--border)', color: copied ? 'var(--green)' : 'var(--text)' }}
-      >
-        <Share2 size={12} /> {copied ? 'Копирано!' : 'Копирай'}
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000) }}
+      className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted transition-colors hover:text-ink"
+    >
+      <Share2 size={14} aria-hidden="true" /> <span aria-live="polite">{copied ? 'Линкът е копиран' : 'Копирай линка'}</span>
+    </button>
   )
 }
 
@@ -135,17 +129,13 @@ export function ShareButton({ url }: { url: string }) {
 export function PhoneReveal({ phone }: { phone: string }) {
   const [revealed, setRevealed] = useState(false)
 
-  return (
-    <button
-      onClick={() => setRevealed(true)}
-      className="flex-1 py-2.5 rounded-lg text-sm font-semibold transition-colors"
-      style={{
-        background: 'var(--bg3)',
-        border: `1px solid ${revealed ? 'var(--green)' : 'var(--border)'}`,
-        color: revealed ? 'var(--green)' : 'var(--text)',
-      }}
-    >
-      {revealed ? `${phone}` : 'Покажи телефон'}
+  return revealed ? (
+    <a href={`tel:${phone.replace(/\s+/g, '')}`} className="inline-flex h-11 flex-1 items-center justify-center rounded-lg border border-line-strong bg-white px-4 text-sm font-medium text-ink tabular-nums hover:border-ink">
+      {phone}
+    </a>
+  ) : (
+    <button type="button" onClick={() => setRevealed(true)} className="inline-flex h-11 flex-1 items-center justify-center rounded-lg border border-line-strong bg-white px-4 text-sm font-medium text-ink hover:border-ink">
+      Покажи телефон
     </button>
   )
 }
