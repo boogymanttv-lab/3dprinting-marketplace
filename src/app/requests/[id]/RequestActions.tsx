@@ -5,6 +5,10 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { formatPrice, formatRelativeTime } from '@/lib/utils'
 import { trackAnalytics } from '@/lib/analytics'
+import Link from 'next/link'
+import { Field, Input, Textarea } from '@/components/ui/Input'
+import { Button } from '@/components/ui/Button'
+import { Badge } from '@/components/ui/Badge'
 
 // ── Seller: submit an offer ──────────────────────────
 interface OfferFormProps {
@@ -47,35 +51,19 @@ export function OfferForm({ requestId, shopId, currency }: OfferFormProps) {
     router.refresh()
   }
 
-  const inputStyle = { background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' }
-
   return (
-    <form onSubmit={handleSubmit} className="rounded-2xl border p-5 space-y-3" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-      <h3 className="font-bold text-sm">Предложи оферта</h3>
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="text-xs block mb-1.5" style={{ color: 'var(--muted)' }}>Цена (€) *</label>
-          <input type="number" min="0.01" step="0.01" value={price} onChange={e => setPrice(e.target.value)}
-            className="w-full rounded-lg px-3 py-2 text-sm outline-none" style={inputStyle} placeholder="25.00" />
-        </div>
-        <div>
-          <label className="text-xs block mb-1.5" style={{ color: 'var(--muted)' }}>Срок (дни)</label>
-          <input type="number" min="1" value={etaDays} onChange={e => setEtaDays(e.target.value)}
-            className="w-full rounded-lg px-3 py-2 text-sm outline-none" style={inputStyle} placeholder="3" />
-        </div>
-      </div>
+    <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-line bg-white p-5">
       <div>
-        <label className="text-xs block mb-1.5" style={{ color: 'var(--muted)' }}>Съобщение (по избор)</label>
-        <textarea value={message} onChange={e => setMessage(e.target.value)} rows={3}
-          className="w-full rounded-lg px-3 py-2 text-sm outline-none resize-none" style={inputStyle}
-          placeholder="Мога да го направя от PETG за здравина..." />
+        <h2 className="text-base font-semibold text-ink">Предложи оферта</h2>
+        <p className="mt-1 text-[13px] text-muted">Купувачът вижда цената, срока и съобщението ти.</p>
       </div>
-      {error && <p className="text-xs" style={{ color: 'var(--danger)' }}>{error}</p>}
-      <button type="submit" disabled={loading}
-        className="w-full py-2.5 rounded-xl text-sm font-bold"
-        style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
-        {loading ? 'Изпращане...' : 'Изпрати оферта'}
-      </button>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Цена (€)" required>{f => <Input {...f} type="number" min="0.01" step="0.01" value={price} onChange={e => setPrice(e.target.value)} placeholder="25.00" />}</Field>
+        <Field label="Срок (дни)">{f => <Input {...f} type="number" min="1" value={etaDays} onChange={e => setEtaDays(e.target.value)} placeholder="3" />}</Field>
+      </div>
+      <Field label="Съобщение">{f => <Textarea {...f} rows={3} value={message} onChange={e => setMessage(e.target.value)} placeholder="Напр. мога да го направя от PETG за по-голяма здравина." />}</Field>
+      {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
+      <Button type="submit" variant="primary" size="lg" className="w-full" loading={loading}>{loading ? 'Изпращане…' : 'Изпрати оферта'}</Button>
     </form>
   )
 }
@@ -118,62 +106,39 @@ export function OffersList({ offers, requestOpen }: OffersListProps) {
   }
 
   if (offers.length === 0) {
-    return (
-      <div className="rounded-2xl border p-8 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>Все още няма оферти. Продавачите ще виждат заявката ти и ще предложат цена.</p>
-      </div>
-    )
+    return <p className="rounded-xl border border-dashed border-line-strong bg-subtle p-6 text-center text-sm text-muted">Още няма оферти. Производителите виждат заявката и ще предложат цена и срок.</p>
   }
 
+  const cheapest = Math.min(...offers.map(o => o.price))
   return (
     <div className="space-y-3">
-      {error && (
-        <div className="rounded-xl px-4 py-3 text-sm"
-          style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
-          {error}
-        </div>
-      )}
-      {offers.map(offer => (
-        <div key={offer.id} className="rounded-2xl border p-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <div className="flex items-start justify-between gap-3 mb-2">
-            <div>
-              <p className="font-bold text-sm">{offer.shop?.name ?? 'Магазин'}</p>
-              {(offer.shop?.review_count ?? 0) > 0 && (
-                <p className="text-xs" style={{ color: 'var(--muted)' }}>{offer.shop?.rating.toFixed(1)} ({offer.shop?.review_count} ревюта)</p>
-              )}
+      {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
+      <ul className="space-y-3">
+        {offers.map(offer => (
+          <li key={offer.id} className="rounded-xl border border-line bg-white p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate font-medium text-ink">
+                  {offer.shop ? <Link href={`/stores/${offer.shop.slug}`} className="hover:underline">{offer.shop.name}</Link> : 'Магазин'}
+                </p>
+                {(offer.shop?.review_count ?? 0) > 0 && <p className="text-[13px] text-muted">{offer.shop?.rating.toFixed(1)} · {offer.shop?.review_count} отзива</p>}
+              </div>
+              <div className="text-right">
+                <p className="text-xl font-semibold text-ink tabular-nums">{formatPrice(offer.price, offer.currency)}</p>
+                {offers.length > 1 && offer.price === cheapest && <Badge variant="success">Най-ниска цена</Badge>}
+              </div>
             </div>
-            <p className="text-xl font-black flex-shrink-0" style={{ color: 'var(--accent)' }}>
-              {formatPrice(offer.price, offer.currency)}
-            </p>
-          </div>
-          {offer.eta_days && (
-            <p className="text-xs mb-2" style={{ color: 'var(--muted)' }}>Готово за ~{offer.eta_days} {offer.eta_days === 1 ? 'ден' : 'дни'}</p>
-          )}
-          {offer.message && (
-            <p className="text-sm mb-3 rounded-lg p-3" style={{ background: 'var(--bg2)', color: 'var(--text)' }}>
-              {offer.message}
-            </p>
-          )}
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs" style={{ color: 'var(--muted)' }}>{formatRelativeTime(offer.created_at)}</p>
-            {offer.status === 'accepted' ? (
-              <span className="text-xs font-bold px-3 py-1.5 rounded-full" style={{ background: 'rgba(34,197,94,0.15)', color: 'var(--success)' }}>
-                ✓ Приета
-              </span>
-            ) : offer.status === 'declined' ? (
-              <span className="text-xs font-semibold px-3 py-1.5 rounded-full" style={{ background: 'var(--bg3)', color: 'var(--muted)' }}>
-                Отхвърлена
-              </span>
-            ) : requestOpen ? (
-              <button onClick={() => handleAccept(offer.id)} disabled={loadingId === offer.id}
-                className="text-xs font-bold px-4 py-2 rounded-lg"
-                style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loadingId === offer.id ? 0.7 : 1 }}>
-                {loadingId === offer.id ? 'Приемане...' : '✓ Приеми офертата'}
-              </button>
-            ) : null}
-          </div>
-        </div>
-      ))}
+            {offer.eta_days && <p className="mt-2 text-[13px] text-muted">Срок: ~{offer.eta_days} {offer.eta_days === 1 ? 'ден' : 'дни'}</p>}
+            {offer.message && <p className="mt-3 rounded-lg bg-subtle p-3 text-sm text-ink">{offer.message}</p>}
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <time className="text-xs text-muted">{formatRelativeTime(offer.created_at)}</time>
+              {offer.status === 'accepted' ? <Badge variant="success">Приета</Badge>
+                : offer.status === 'declined' ? <Badge variant="muted">Отхвърлена</Badge>
+                : requestOpen ? <Button type="button" size="sm" onClick={() => handleAccept(offer.id)} loading={loadingId === offer.id}>{loadingId === offer.id ? 'Приемане…' : 'Приеми офертата'}</Button> : null}
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

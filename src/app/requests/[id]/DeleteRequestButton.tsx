@@ -33,13 +33,12 @@ export function DeleteRequestButton({ requestId }: { requestId: string }) {
       <button
         onClick={handleDelete}
         disabled={loading}
-        className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg transition-colors"
-        style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)', opacity: loading ? 0.6 : 1 }}
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-danger/25 px-3 text-sm font-medium text-danger transition-colors hover:bg-danger-soft disabled:opacity-60"
       >
         <Trash2 size={13} />
         {loading ? 'Изтриване...' : 'Изтрий заявката'}
       </button>
-      {error && <p className="text-xs mt-1.5" style={{ color: 'var(--danger)' }}>{error}</p>}
+      {error && <p role="alert" className="mt-1.5 text-[13px] text-danger">{error}</p>}
     </div>
   )
 }
