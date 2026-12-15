@@ -53,7 +53,7 @@
 | `dispute_read` | retrieve Dispute | **Read** *(коригирано в 004C.18: реален тест показа 403 без него в Account)* | **Read** |
 | `application_fee_read` *(Direct)* | retrieve Application Fee | **Read** | None |
 | `balance_read` | `balance.retrieve` | **Read** | **Read** |
-| `v2_account_read` | `v2.core.accounts.retrieve` | **Read** | None |
+| `v2_account_read` | `v2.core.accounts.retrieve` | **Read** | **Read** *(копира се автоматично в Dashboard; вж. 004C.18)* |
 | `v2_account_storer_write` *(според справката покрива и POST `/v2/core/accounts`, и POST `/v2/core/account_links`)* | create Account v2; Account Links v2 | **Write** | None |
 | `event_read` | `v2.core.events.retrieve` (thin events) | **Read** | None |
 
