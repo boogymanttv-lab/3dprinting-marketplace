@@ -7,34 +7,23 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { Save, LogOut, User, Store, Building2, Lock, Upload, X, CreditCard, ExternalLink, PauseCircle, Trash2, AlertTriangle, Landmark, CheckCircle2 } from 'lucide-react'
 import { compressImage } from '@/lib/image-compress'
+import { Field as UiField, Input, Textarea } from '@/components/ui/Input'
+import { buttonClass } from '@/components/ui/Button'
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
+import { cn } from '@/lib/utils'
 
 type Tab = 'profile' | 'shop' | 'company' | 'billing' | 'password'
 
-const inputStyle = {
-  background: 'var(--bg2)',
-  border: '1px solid var(--border)',
-  color: 'var(--text)',
-}
-
-// Дефинирани извън компонента — ако бяха вътре, React ги пресъздава при
-// всеки render (нов component type всеки път), което demount-ва <input>-а
-// при всяко натискане на клавиш и губи фокус (клавиатурата се затваря).
-function Field({ label, value, onChange, type = 'text', placeholder = '' }: {
+// Defined outside the component on purpose: inside it React would re-create the component type on every
+// render, unmount the <input> on each keystroke and lose focus.
+function Field({ label, value, onChange, type = 'text', placeholder = '', hint, readOnly = false }: {
   label: string; value: string; onChange: (v: string) => void;
-  type?: string; placeholder?: string
+  type?: string; placeholder?: string; hint?: string; readOnly?: boolean
 }) {
   return (
-    <div>
-      <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>{label}</label>
-      <input
-        type={type} value={value} placeholder={placeholder}
-        onChange={e => onChange(e.target.value)}
-        className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none transition-colors"
-        style={inputStyle}
-        onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-        onBlur={e => e.target.style.borderColor = 'var(--border)'}
-      />
-    </div>
+    <UiField label={label} hint={hint}>
+      {p => <Input {...p} type={type} value={value} placeholder={placeholder} readOnly={readOnly} onChange={e => onChange(e.target.value)} />}
+    </UiField>
   )
 }
 
@@ -42,17 +31,9 @@ function TextArea({ label, value, onChange, placeholder = '' }: {
   label: string; value: string; onChange: (v: string) => void; placeholder?: string
 }) {
   return (
-    <div>
-      <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>{label}</label>
-      <textarea
-        rows={3} value={value} placeholder={placeholder}
-        onChange={e => onChange(e.target.value)}
-        className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none resize-none transition-colors"
-        style={inputStyle}
-        onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-        onBlur={e => e.target.style.borderColor = 'var(--border)'}
-      />
-    </div>
+    <UiField label={label}>
+      {p => <Textarea {...p} rows={3} value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)} />}
+    </UiField>
   )
 }
 
@@ -360,42 +341,33 @@ export default function SettingsPage() {
   ]
 
   return (
-    <div className="max-w-2xl">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-8">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Настройки</h1>
-          <p className="text-sm" style={{ color: 'var(--muted)' }}>Управлявай профила и магазина си</p>
-        </div>
-      </div>
+    <div className="max-w-5xl">
+      <DashboardHeader title="Настройки" description="Профил, магазин, фирмени данни, абонамент и сигурност." />
 
-      {/* Tabs */}
-      <div className="flex gap-1 p-1 rounded-xl mb-6" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
-        {tabs.filter(t => t.show !== false).map(t => (
-          <button key={t.key} onClick={() => { setTab(t.key); setSaved(false); setError('') }}
-            className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold transition-all"
-            style={{
-              background: tab === t.key ? 'var(--card)' : 'transparent',
-              color: tab === t.key ? 'var(--text)' : 'var(--muted)',
-              border: tab === t.key ? '1px solid var(--border)' : '1px solid transparent',
-            }}>
-            {t.icon} <span className="hidden sm:inline">{t.label}</span>
-          </button>
-        ))}
-      </div>
+      <div className="grid gap-6 md:grid-cols-[200px_minmax(0,1fr)]">
+        <nav aria-label="Раздели на настройките" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
+          {tabs.filter(t => t.show !== false).map(t => (
+            <button key={t.key} type="button" aria-current={tab === t.key ? 'page' : undefined}
+              onClick={() => { setTab(t.key); setSaved(false); setError('') }}
+              className={cn('flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors',
+                tab === t.key ? 'bg-subtle text-ink' : 'text-muted hover:bg-subtle/60 hover:text-ink')}>
+              {t.icon} {t.label}
+            </button>
+          ))}
+        </nav>
 
-      <div className="rounded-2xl border p-6 space-y-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+        <div className="min-w-0">
+      <div className="space-y-5 rounded-xl border border-line bg-white p-6">
         {/* Profile */}
         {tab === 'profile' && (
           <>
-            <h2 className="font-bold flex items-center gap-2"><User size={16} /> Лични данни</h2>
-            <Field label="Имейл" value={profile.email} onChange={() => {}} placeholder="Не може да се смени тук" />
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-ink"><User size={16} /> Лични данни</h2>
+            <Field label="Имейл" value={profile.email} onChange={() => {}} readOnly hint="Имейлът не може да се смени оттук." />
             <Field label="Пълно име" value={profile.full_name} onChange={v => setProfile(p => ({ ...p, full_name: v }))} placeholder="Иван Иванов" />
             <Field label="Телефон" value={profile.phone} onChange={v => setProfile(p => ({ ...p, phone: v }))} placeholder="+359..." type="tel" />
             <Field label="Град" value={profile.city} onChange={v => setProfile(p => ({ ...p, city: v }))} placeholder="София" />
             <button onClick={saveProfile} disabled={loading}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-              style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
+              className={buttonClass('primary', 'md')}>
               <Save size={15} /> {loading ? 'Запазване...' : 'Запази промените'}
             </button>
           </>
@@ -404,11 +376,11 @@ export default function SettingsPage() {
         {/* Shop */}
         {tab === 'shop' && (
           <>
-            <h2 className="font-bold flex items-center gap-2"><Store size={16} /> Данни за магазина</h2>
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-ink"><Store size={16} /> Данни за магазина</h2>
 
             {/* Banner upload */}
             <div>
-              <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>
+              <label className="mb-1.5 block text-sm font-medium text-ink text-muted">
                 Банер <span style={{ fontSize: '11px' }}>(препоръчан размер: 1200 × 300 px)</span>
               </label>
               <div
@@ -455,7 +427,7 @@ export default function SettingsPage() {
 
             {/* Logo upload */}
             <div>
-              <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>
+              <label className="mb-1.5 block text-sm font-medium text-ink text-muted">
                 Лого <span style={{ fontSize: '11px' }}>(препоръчан размер: 200 × 200 px)</span>
               </label>
               <div className="flex items-center gap-4">
@@ -481,7 +453,7 @@ export default function SettingsPage() {
                     style={{ border: '1.5px solid var(--border)', color: 'var(--muted)', background: 'var(--bg3)', cursor: 'pointer' }}>
                     <Upload size={14} /> {logoUploading ? 'Качване...' : 'Качи лого'}
                   </button>
-                  <p className="text-xs" style={{ color: 'var(--muted)' }}>JPG, PNG или WebP — макс 2MB</p>
+                  <p className="text-xs text-muted">JPG, PNG или WebP — макс 2MB</p>
                 </div>
                 <input ref={logoInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
                   onChange={e => {
@@ -499,7 +471,7 @@ export default function SettingsPage() {
 
             {/* Shop URL — auto-generated, read-only */}
             <div>
-              <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>
+              <label className="mb-1.5 block text-sm font-medium text-ink text-muted">
                 Уебсайт на магазина
               </label>
               <div className="flex items-center gap-2">
@@ -533,14 +505,13 @@ export default function SettingsPage() {
                   {urlCopied ? '✓ Копирано!' : 'Копирай'}
                 </button>
               </div>
-              <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>
+              <p className="text-xs mt-1 text-muted">
                 Линкът се генерира автоматично и не може да се промени.
               </p>
             </div>
 
             <button onClick={saveShop} disabled={loading}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-              style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
+              className={buttonClass('primary', 'md')}>
               <Save size={15} /> {loading ? 'Запазване...' : 'Запази промените'}
             </button>
           </>
@@ -549,8 +520,8 @@ export default function SettingsPage() {
         {/* Company */}
         {tab === 'company' && (
           <>
-            <h2 className="font-bold flex items-center gap-2"><Building2 size={16} /> Фирмени данни</h2>
-            <p className="text-xs" style={{ color: 'var(--muted)' }}>
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-ink"><Building2 size={16} /> Фирмени данни</h2>
+            <p className="text-xs text-muted">
               Попълни ако издаваш фактури. Данните се показват на купувачите при поръчка.
             </p>
             <Field label="Фирма" value={company.company_name} onChange={v => setCompany(c => ({ ...c, company_name: v }))} placeholder="ЕООД / АД / ЕТ" />
@@ -561,15 +532,13 @@ export default function SettingsPage() {
             <Field label="Адрес на фирмата" value={company.company_address} onChange={v => setCompany(c => ({ ...c, company_address: v }))} placeholder="ул. Витоша 12, София" />
 
             {company.eik && (
-              <div className="rounded-xl p-3 text-xs"
-                style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', color: 'var(--success)' }}>
+              <div className="rounded-lg border border-success/20 bg-success-soft p-3 text-sm text-success">
                 Магазинът предлага фактури — ще се показва на всички обяви
               </div>
             )}
 
             <button onClick={saveCompany} disabled={loading}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-              style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
+              className={buttonClass('primary', 'md')}>
               <Save size={15} /> {loading ? 'Запазване...' : 'Запази промените'}
             </button>
           </>
@@ -578,26 +547,26 @@ export default function SettingsPage() {
         {/* Billing */}
         {tab === 'billing' && billing && (
           <>
-            <h2 className="font-bold flex items-center gap-2"><CreditCard size={16} /> Абонамент</h2>
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-ink"><CreditCard size={16} /> Абонамент</h2>
 
-            <div className="rounded-xl p-4" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
+            <div className="rounded-xl border border-line bg-subtle p-4">
               <div className="flex items-center justify-between mb-1">
-                <p className="text-lg font-black">{billing.planName}</p>
+                <p className="text-lg font-semibold text-ink">{billing.planName}</p>
                 {billing.priceMonthly > 0 && (
-                  <p className="text-sm font-bold" style={{ color: 'var(--accent)' }}>
+                  <p className="text-sm font-semibold text-ink tabular-nums">
                     {billing.priceMonthly.toFixed(2)} €{billing.interval === 'yearly' ? '/год.' : '/мес.'}
                   </p>
                 )}
               </div>
               {billing.priceMonthly === 0 ? (
-                <p className="text-xs" style={{ color: 'var(--muted)' }}>Безплатен план</p>
+                <p className="text-xs text-muted">Безплатен план</p>
               ) : (
                 <>
-                  <p className="text-xs" style={{ color: 'var(--muted)' }}>
+                  <p className="text-xs text-muted">
                     Период на плащане: {billing.interval === 'yearly' ? 'Годишно' : 'Месечно'}
                   </p>
                   {billing.expiresAt && (
-                    <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>
+                    <p className="text-xs mt-1 text-muted">
                       Следващо подновяване: {new Date(billing.expiresAt).toLocaleDateString('bg-BG')}
                     </p>
                   )}
@@ -607,14 +576,12 @@ export default function SettingsPage() {
 
             <div className="flex flex-wrap gap-3">
               <Link href="/plans"
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-                style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}>
+                className={buttonClass('primary', 'md')}>
                 Смени план
               </Link>
               {billing.hasStripeCustomer && (
                 <button onClick={openBillingPortal} disabled={portalLoading}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-                  style={{ border: '1.5px solid var(--border)', color: 'var(--text)', background: 'transparent', opacity: portalLoading ? 0.7 : 1 }}>
+                  className={buttonClass('secondary', 'md')}>
                   <ExternalLink size={15} /> {portalLoading ? 'Отваряне...' : 'Управление на плащания'}
                 </button>
               )}
@@ -622,38 +589,34 @@ export default function SettingsPage() {
 
             {/* Stripe Connect — плащания с карта от купувачи */}
             {connect && (
-              <div className="rounded-xl p-4 mt-2" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
+              <div className="mt-2 rounded-xl border border-line bg-subtle p-4">
                 <h3 className="font-bold flex items-center gap-2 mb-1.5"><Landmark size={15} /> Плащания с карта от купувачи</h3>
-                <p className="text-xs mb-3" style={{ color: 'var(--muted)' }}>
+                <p className="text-xs mb-3 text-muted">
                   Свържи се със Stripe, за да можеш да получаваш плащания с карта директно за поръчките си
                   (в допълнение на наложен платеж). Платформата удържа 10% комисионна на поръчка, а Stripe начислява
                   отделни платежни такси на твоя акаунт.
                 </p>
 
                 {connect.chargesEnabled && connect.payoutsEnabled ? (
-                  <div className="rounded-lg px-3 py-2.5 text-xs flex items-center gap-2 mb-3"
-                    style={{ background: 'rgba(34,197,94,0.1)', color: 'var(--success)', border: '1px solid rgba(34,197,94,0.2)' }}>
+                  <div className="mb-3 flex items-center gap-2 rounded-lg border border-success/20 bg-success-soft px-3 py-2.5 text-sm text-success">
                     <CheckCircle2 size={14} /> Свързан — купувачите вече могат да плащат с карта
                   </div>
                 ) : connect.hasAccount ? (
-                  <div className="rounded-lg px-3 py-2.5 text-xs mb-3"
-                    style={{ background: 'rgba(234,179,8,0.1)', color: 'var(--warning)', border: '1px solid rgba(234,179,8,0.2)' }}>
+                  <div className="mb-3 rounded-lg border border-warning/20 bg-warning-soft px-3 py-2.5 text-sm text-warning">
                     Регистрацията в Stripe е започната, но не е завършена — довърши стъпките по-долу.
                   </div>
                 ) : null}
 
-                {connectError && <p className="text-xs mb-3" style={{ color: 'var(--danger)' }}>{connectError}</p>}
+                {connectError && <p className="text-xs mb-3 text-danger">{connectError}</p>}
 
                 <div className="flex flex-wrap gap-3">
                   {!(connect.chargesEnabled && connect.payoutsEnabled) && <button onClick={startConnectOnboarding} disabled={connectLoading}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-                    style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: connectLoading ? 0.7 : 1 }}>
+                    className={buttonClass('primary', 'md')}>
                     {connectLoading ? 'Зареждане...' : connect.hasAccount ? 'Довърши регистрацията' : 'Свържи се със Stripe'}
                   </button>}
                   {connect.hasAccount && (
                     <button onClick={openConnectDashboard} disabled={connectLoading}
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-                      style={{ border: '1.5px solid var(--border)', color: 'var(--text)', background: 'transparent', opacity: connectLoading ? 0.7 : 1 }}>
+                      className={buttonClass('secondary', 'md')}>
                       <ExternalLink size={15} /> Stripe табло
                     </button>
                   )}
@@ -666,12 +629,11 @@ export default function SettingsPage() {
         {/* Password */}
         {tab === 'password' && (
           <>
-            <h2 className="font-bold flex items-center gap-2"><Lock size={16} /> Смяна на парола</h2>
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-ink"><Lock size={16} /> Смяна на парола</h2>
             <Field label="Нова парола" value={passwords.newPass} onChange={v => setPasswords(p => ({ ...p, newPass: v }))} type="password" placeholder="Мин. 8 символа" />
             <Field label="Потвърди новата парола" value={passwords.confirm} onChange={v => setPasswords(p => ({ ...p, confirm: v }))} type="password" placeholder="••••••••" />
             <button onClick={savePassword} disabled={loading}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-opacity"
-              style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
+              className={buttonClass('primary', 'md')}>
               <Save size={15} /> {loading ? 'Запазване...' : 'Смени паролата'}
             </button>
           </>
@@ -679,41 +641,36 @@ export default function SettingsPage() {
 
         {/* Feedback */}
         {error && (
-          <div className="rounded-xl px-4 py-3 text-sm"
-            style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
+          <div role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger">
             {error}
           </div>
         )}
         {saved && (
-          <div className="rounded-xl px-4 py-3 text-sm"
-            style={{ background: 'rgba(34,197,94,0.1)', color: 'var(--success)', border: '1px solid rgba(34,197,94,0.2)' }}>
-            Промените са запазени успешно!
+          <div role="status" className="rounded-lg border border-success/20 bg-success-soft px-4 py-3 text-sm text-success">
+            Промените са запазени.
           </div>
         )}
       </div>
 
       {/* Danger zone */}
-      <div className="rounded-2xl border mt-5 p-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-        <h3 className="text-sm font-bold mb-3" style={{ color: 'var(--muted)' }}>Акаунт</h3>
+      <div className="mt-5 rounded-xl border border-line bg-white p-5">
+        <h3 className="mb-3 text-sm font-semibold text-ink">Акаунт</h3>
         <div className="flex flex-wrap gap-3">
           <button
             onClick={handleSignOut}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold"
-            style={{ background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border)', cursor: 'pointer' }}
+            className={buttonClass('secondary', 'md')}
           >
             <LogOut size={15} /> Излез от акаунта
           </button>
           <button
             onClick={() => { setAccountModal('deactivate'); setAccountActionError('') }}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold"
-            style={{ background: 'rgba(234,179,8,0.1)', color: 'var(--warning)', border: '1px solid rgba(234,179,8,0.2)', cursor: 'pointer' }}
+            className={buttonClass('secondary', 'md')}
           >
             <PauseCircle size={15} /> Временно затвори акаунта
           </button>
           <button
             onClick={() => { setAccountModal('delete'); setAccountActionError(''); setDeleteConfirmText('') }}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold"
-            style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)', cursor: 'pointer' }}
+            className={buttonClass('danger', 'md')}
           >
             <Trash2 size={15} /> Изтрий акаунта завинаги
           </button>
@@ -722,28 +679,26 @@ export default function SettingsPage() {
 
       {/* Deactivate confirm modal */}
       {accountModal === 'deactivate' && (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.6)' }}>
-          <div className="w-full max-w-md rounded-2xl border p-6" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <div className="flex items-center gap-2 mb-3" style={{ color: 'var(--warning)' }}>
+        <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(10,10,10,0.55)' }} role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-xl border border-line bg-white p-6 shadow-raised">
+            <div className="mb-3 flex items-center gap-2 text-warning">
               <PauseCircle size={20} />
-              <h3 className="font-bold text-lg">Временно затваряне на акаунта</h3>
+              <h3 className="text-lg font-semibold">Временно затваряне на акаунта</h3>
             </div>
-            <p className="text-sm mb-4" style={{ color: 'var(--muted)' }}>
+            <p className="mb-4 text-sm text-muted">
               Профилът, магазинът и всички твои обяви ще изчезнат от сайта незабавно.
               Данните ти се запазват — просто влез отново по всяко време, за да върнеш всичко автоматично.
             </p>
             {accountActionError && (
-              <p className="text-xs mb-3" style={{ color: 'var(--danger)' }}>{accountActionError}</p>
+              <p role="alert" className="mb-3 text-sm text-danger">{accountActionError}</p>
             )}
             <div className="flex gap-3">
               <button onClick={() => setAccountModal(null)} disabled={accountActionLoading}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold"
-                style={{ border: '1px solid var(--border)', color: 'var(--muted)', background: 'transparent', cursor: 'pointer' }}>
+                className={buttonClass('secondary', 'md', 'flex-1')}>
                 Отказ
               </button>
               <button onClick={handleDeactivate} disabled={accountActionLoading}
-                className="flex-1 py-2.5 rounded-xl text-sm font-bold"
-                style={{ background: 'var(--warning)', color: '#000', border: 'none', cursor: 'pointer', opacity: accountActionLoading ? 0.7 : 1 }}>
+                className={buttonClass('primary', 'md', 'flex-1')}>
                 {accountActionLoading ? 'Затваряне...' : 'Затвори временно'}
               </button>
             </div>
@@ -753,38 +708,31 @@ export default function SettingsPage() {
 
       {/* Permanent delete confirm modal */}
       {accountModal === 'delete' && (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.6)' }}>
-          <div className="w-full max-w-md rounded-2xl border p-6" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <div className="flex items-center gap-2 mb-3" style={{ color: 'var(--danger)' }}>
+        <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(10,10,10,0.55)' }} role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-xl border border-line bg-white p-6 shadow-raised">
+            <div className="mb-3 flex items-center gap-2 text-danger">
               <AlertTriangle size={20} />
-              <h3 className="font-bold text-lg">Изтриване на акаунта завинаги</h3>
+              <h3 className="text-lg font-semibold">Изтриване на акаунта завинаги</h3>
             </div>
-            <p className="text-sm mb-4" style={{ color: 'var(--muted)' }}>
-              Това е <strong style={{ color: 'var(--danger)' }}>необратимо</strong>. Ще бъдат изтрити профилът,
+            <p className="mb-4 text-sm text-muted">
+              Това е <strong className="text-danger">необратимо</strong>. Ще бъдат изтрити профилът,
               магазинът, всички обяви, съобщения и запазени карти. Профил със Stripe връзки изисква отделна проверка преди изтриване.
             </p>
-            <label className="text-xs block mb-1.5" style={{ color: 'var(--muted)' }}>
-              Напиши <strong>ИЗТРИЙ</strong>, за да потвърдиш:
-            </label>
-            <input
-              value={deleteConfirmText}
-              onChange={e => setDeleteConfirmText(e.target.value)}
-              className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none mb-3"
-              style={{ background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' }}
-              placeholder="ИЗТРИЙ"
-            />
+            <div className="mb-3">
+              <UiField label={<>Напиши <strong>ИЗТРИЙ</strong>, за да потвърдиш</>}>
+                {f => <Input {...f} value={deleteConfirmText} onChange={e => setDeleteConfirmText(e.target.value)} placeholder="ИЗТРИЙ" />}
+              </UiField>
+            </div>
             {accountActionError && (
-              <p className="text-xs mb-3" style={{ color: 'var(--danger)' }}>{accountActionError}</p>
+              <p role="alert" className="mb-3 text-sm text-danger">{accountActionError}</p>
             )}
             <div className="flex gap-3">
               <button onClick={() => setAccountModal(null)} disabled={accountActionLoading}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold"
-                style={{ border: '1px solid var(--border)', color: 'var(--muted)', background: 'transparent', cursor: 'pointer' }}>
+                className={buttonClass('secondary', 'md', 'flex-1')}>
                 Отказ
               </button>
               <button onClick={handleDeleteForever} disabled={accountActionLoading}
-                className="flex-1 py-2.5 rounded-xl text-sm font-bold"
-                style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: 'pointer', opacity: accountActionLoading ? 0.7 : 1 }}>
+                className={buttonClass('danger', 'md', 'flex-1')}>
                 {accountActionLoading ? 'Изтриване...' : 'Изтрий завинаги'}
               </button>
             </div>
@@ -793,16 +741,18 @@ export default function SettingsPage() {
       )}
 
       {/* Legal */}
-      <div className="rounded-2xl border mt-5 p-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-        <h3 className="text-sm font-bold mb-3" style={{ color: 'var(--muted)' }}>Правна информация</h3>
+      <div className="mt-5 rounded-xl border border-line bg-white p-5">
+        <h3 className="mb-3 text-sm font-semibold text-ink">Правна информация</h3>
         <div className="flex flex-wrap gap-3 text-sm">
-          <Link href="/terms" style={{ color: 'var(--accent)' }} className="font-semibold">
+          <Link href="/terms" className="font-medium text-ink underline underline-offset-2">
             Общи условия
           </Link>
-          <span style={{ color: 'var(--border)' }}>·</span>
-          <Link href="/privacy" style={{ color: 'var(--accent)' }} className="font-semibold">
+          <span aria-hidden="true" className="text-line-strong">·</span>
+          <Link href="/privacy" className="font-medium text-ink underline underline-offset-2">
             Политика за поверителност
           </Link>
+        </div>
+      </div>
         </div>
       </div>
     </div>
