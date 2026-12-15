@@ -8,6 +8,15 @@ import { EmptyState } from '@/components/ui/States'
 
 export const dynamic = 'force-dynamic'
 
+function Stars({ value, size = 14 }: { value: number; size?: number }) {
+  return (
+    <span className="inline-flex gap-0.5" aria-label={`${value} от 5`}>
+      {[1, 2, 3, 4, 5].map(n => <Star key={n} size={size} aria-hidden="true" className={n <= value ? 'fill-gold text-gold' : 'text-line-strong'} />)}
+    </span>
+  )
+}
+
+
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<{ stars?: string }> }) {
   const { stars } = await searchParams
   const supabase = await createClient()
@@ -35,12 +44,6 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
   const filter = picked >= 1 && picked <= 5 ? picked : null
   const shown = filter ? all.filter(r => r.rating === filter) : all
   const avg = all.length ? all.reduce((n, r) => n + r.rating, 0) / all.length : 0
-  const Stars = ({ value, size = 14 }: { value: number; size?: number }) => (
-    <span className="inline-flex gap-0.5" aria-label={`${value} от 5`}>
-      {[1, 2, 3, 4, 5].map(n => <Star key={n} size={size} aria-hidden="true" className={n <= value ? 'fill-gold text-gold' : 'text-line-strong'} />)}
-    </span>
-  )
-
   return (
     <div className="max-w-4xl">
       <DashboardHeader title="Отзиви" description={`${shop.name} · отзиви от купувачи след завършени поръчки.`} />
