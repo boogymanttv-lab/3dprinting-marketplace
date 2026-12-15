@@ -10,22 +10,10 @@ import { ArrowLeft, Minus, Plus, Trash2, ShoppingCart } from 'lucide-react'
 import { offlineAttempt } from '@/lib/offline-attempt'
 import { createClient } from '@/lib/supabase/client'
 import { formatPrice } from '@/lib/utils'
+import { Button, ButtonLink } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/States'
+import { DeliveryFields, type Courier, type DeliveryType } from '@/components/checkout/DeliveryFields'
 import { cartStorageSnapshot, subscribeToCart, parseCart, updateCartQty, removeFromCart, type CartItem } from '@/lib/cart'
-
-type Courier = 'econt' | 'speedy' | 'pigeon'
-type DeliveryType = 'office' | 'address' | 'in_person'
-
-const COURIERS: { key: Courier; label: string }[] = [
-  { key: 'econt',  label: 'Еконт' },
-  { key: 'speedy', label: 'Speedy' },
-  { key: 'pigeon', label: 'Pigeon Express' },
-]
-
-const DELIVERY_OPTIONS: { key: DeliveryType; label: string }[] = [
-  { key: 'office',    label: 'До офис' },
-  { key: 'address',   label: 'До адрес' },
-  { key: 'in_person', label: 'Лично предаване' },
-]
 
 export default function CartPage() {
   const router = useRouter()
@@ -135,181 +123,97 @@ export default function CartPage() {
 
   }
 
-  const inputStyle = {
-    background: 'rgba(122,90,30,0.06)',
-    border: '1px solid #CFCEC9',
-    color: 'var(--text)',
-  }
-
   if (!loaded) return null
+  const count = items.reduce((n, i) => n + i.qty, 0)
+  const shopCount = Object.keys(shopGroups).length
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      <div className="flex items-center gap-3 mb-8">
-        <Link href="/" className="p-2 rounded-lg" style={{ background: 'var(--bg3)', color: 'var(--text)', textDecoration: 'none' }}>
-          <ArrowLeft size={18} />
+    <div className="mx-auto max-w-6xl px-4 py-8 md:py-10">
+      <div className="mb-8">
+        <Link href="/listings" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink">
+          <ArrowLeft size={14} aria-hidden="true" /> Продължи пазаруването
         </Link>
-        <div>
-          <h1 className="text-2xl font-black">Количка</h1>
-          <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>
-            {items.reduce((s, i) => s + i.qty, 0)} артикула
-          </p>
-        </div>
+        <h1 className="mt-3 text-[28px] font-semibold tracking-[-0.02em] text-ink">Количка</h1>
+        {items.length > 0 && <p className="mt-1 text-sm text-muted">{count} {count === 1 ? 'артикул' : 'артикула'} от {shopCount} {shopCount === 1 ? 'магазин' : 'магазина'}</p>}
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-2xl border p-16 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <p className="font-bold text-lg mb-1">Количката е празна</p>
-          <p className="text-sm mb-6" style={{ color: 'var(--muted)' }}>Разгледай обявите и добави продукти</p>
-          <Link href="/" className="inline-flex px-6 py-3 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: 'var(--on-accent)', textDecoration: 'none' }}>
-            Разгледай обяви
-          </Link>
-        </div>
+        <EmptyState
+          icon={<ShoppingCart size={22} aria-hidden="true" />}
+          title="Количката е празна"
+          description="Добави изделия от каталога. Поръчките се обработват отделно за всеки магазин."
+          action={<ButtonLink href="/listings">Разгледай каталога</ButtonLink>}
+        />
       ) : (
-        <>
-          {/* Items grouped by shop */}
-          <div className="space-y-5 mb-6">
-            {Object.entries(shopGroups).map(([shopId, group]) => (
-              <div key={shopId} className="rounded-2xl border overflow-hidden" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-                <div className="px-4 py-2.5 text-xs font-bold" style={{ background: 'var(--bg2)', color: 'var(--muted)' }}>
-                  {group.shopName}
-                </div>
-                <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
-                  {group.items.map(item => (
-                    <div key={item.listingId} className="flex items-center gap-3 p-4">
-                      <div className="w-14 h-14 rounded-lg overflow-hidden flex-shrink-0 relative" style={{ background: 'var(--bg3)' }}>
-                        {item.image ? (
-                          <Image src={item.image} alt={item.title} fill className="object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-xl"></div>
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold truncate">{item.title}</p>
-                        <p className="text-xs" style={{ color: 'var(--muted)' }}>{formatPrice(item.price, item.currency)} / бр.</p>
-                      </div>
-                      <div className="flex items-center rounded-lg overflow-hidden flex-shrink-0" style={{ border: '1px solid var(--border)' }}>
-                        <button onClick={() => changeQty(item.listingId, item.qty - 1)}
-                          className="w-7 h-7 flex items-center justify-center"
-                          style={{ background: 'var(--bg3)', color: 'var(--text)', border: 'none' }}>
-                          <Minus size={12} />
-                        </button>
-                        <span className="w-8 text-center text-xs font-bold">{item.qty}</span>
-                        <button onClick={() => changeQty(item.listingId, Math.min(item.maxQty, item.qty + 1))}
-                          className="w-7 h-7 flex items-center justify-center"
-                          style={{ background: 'var(--bg3)', color: 'var(--text)', border: 'none' }}>
-                          <Plus size={12} />
-                        </button>
-                      </div>
-                      <p className="text-sm font-black flex-shrink-0 w-16 text-right" style={{ color: 'var(--accent)' }}>
-                        {formatPrice(item.price * item.qty, item.currency)}
-                      </p>
-                      <button onClick={() => remove(item.listingId)} className="flex-shrink-0 p-1.5 rounded-lg"
-                        style={{ background: 'transparent', border: 'none', color: 'var(--danger)', cursor: 'pointer' }}>
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Shared delivery info */}
-          <div className="rounded-2xl border p-4 space-y-3 mb-4" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
-            <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Начин на доставка</p>
-            <div className="flex gap-2">
-              {DELIVERY_OPTIONS.map(opt => (
-                <button key={opt.key} type="button" onClick={() => { setDeliveryType(opt.key); setAddress('') }}
-                  className="flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all"
-                  style={{
-                    background: deliveryType === opt.key ? 'var(--accent)' : 'transparent',
-                    border: `1.5px solid ${deliveryType === opt.key ? 'var(--accent)' : 'rgba(10,10,10,0.14)'}`,
-                    color: deliveryType === opt.key ? 'var(--on-accent)' : 'var(--text)',
-                  }}>
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            {needsCourier && (
-              <>
-                <div>
-                  <p className="text-xs mb-2" style={{ color: 'var(--muted)' }}>Куриерска фирма</p>
-                  <div className="flex gap-2">
-                    {COURIERS.map(c => (
-                      <button key={c.key} type="button" onClick={() => setCourier(c.key)}
-                        className="flex-1 flex flex-col items-center gap-1 py-2.5 rounded-xl text-xs font-semibold transition-all"
-                        style={{
-                          background: courier === c.key ? 'var(--accent)' : 'transparent',
-                          border: `1.5px solid ${courier === c.key ? 'var(--accent)' : 'rgba(10,10,10,0.14)'}`,
-                          color: courier === c.key ? 'var(--on-accent)' : 'var(--text)',
-                        }}>
-                        {c.label}
-                      </button>
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="space-y-8">
+            <section aria-labelledby="cart-items" className="space-y-4">
+              <h2 id="cart-items" className="text-lg font-semibold text-ink">1. Артикули</h2>
+              {Object.entries(shopGroups).map(([shopId, group]) => (
+                <div key={shopId} className="overflow-hidden rounded-xl border border-line bg-white">
+                  <p className="border-b border-line bg-subtle px-4 py-2.5 text-[13px] font-medium text-ink">{group.shopName}</p>
+                  <ul className="divide-y divide-line">
+                    {group.items.map(item => (
+                      <li key={item.listingId} className="flex items-center gap-3 p-4">
+                        <span className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-subtle">
+                          {item.image && <Image src={item.image} alt={item.title} fill sizes="64px" className="object-cover" />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <Link href={`/listings/${item.listingId}`} className="block truncate text-sm font-medium text-ink hover:underline">{item.title}</Link>
+                          <p className="mt-0.5 text-[13px] text-muted tabular-nums">{formatPrice(item.price, item.currency)} / бр.</p>
+                          <div className="mt-2 inline-flex h-8 items-center overflow-hidden rounded-md border border-line-strong">
+                            <button type="button" aria-label="Намали количеството" onClick={() => changeQty(item.listingId, item.qty - 1)} className="flex h-full w-8 items-center justify-center text-ink hover:bg-subtle"><Minus size={13} aria-hidden="true" /></button>
+                            <span className="w-8 text-center text-sm tabular-nums" aria-live="polite">{item.qty}</span>
+                            <button type="button" aria-label="Увеличи количеството" disabled={item.qty >= item.maxQty} onClick={() => changeQty(item.listingId, Math.min(item.maxQty, item.qty + 1))} className="flex h-full w-8 items-center justify-center text-ink hover:bg-subtle disabled:text-muted/50"><Plus size={13} aria-hidden="true" /></button>
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end gap-2">
+                          <p className="text-sm font-semibold text-ink tabular-nums">{formatPrice(item.price * item.qty, item.currency)}</p>
+                          <button type="button" onClick={() => remove(item.listingId)} aria-label={`Премахни ${item.title}`} className="rounded-md p-1.5 text-muted hover:bg-danger-soft hover:text-danger"><Trash2 size={15} aria-hidden="true" /></button>
+                        </div>
+                      </li>
                     ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+
+            <section aria-labelledby="cart-delivery" className="space-y-4">
+              <h2 id="cart-delivery" className="text-lg font-semibold text-ink">2. Доставка и контакт</h2>
+              <div className="rounded-xl border border-line bg-white p-5">
+                <DeliveryFields
+                  deliveryType={deliveryType} onDeliveryType={t => { setDeliveryType(t); setAddress('') }}
+                  courier={courier} onCourier={setCourier} address={address} onAddress={setAddress} phone={phone} onPhone={setPhone}
+                  inPersonNote="Ще се договорите с всеки продавач поотделно за място и час на предаване чрез съобщения."
+                />
+              </div>
+            </section>
+          </div>
+
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <div className="rounded-xl border border-line bg-white p-6">
+              <h2 className="text-lg font-semibold text-ink">Обобщение</h2>
+              <dl className="mt-4 space-y-2 text-sm">
+                {Object.values(shopGroups).map(g => (
+                  <div key={g.shopName} className="flex justify-between gap-3">
+                    <dt className="truncate text-muted">{g.shopName}</dt>
+                    <dd className="tabular-nums text-ink">{formatPrice(g.items.reduce((sum, i) => sum + i.price * i.qty, 0), g.items[0].currency)}</dd>
                   </div>
+                ))}
+                <div className="flex justify-between border-t border-line pt-3 text-base font-semibold text-ink">
+                  <dt>Общо</dt><dd className="tabular-nums">{formatPrice(grandTotal)}</dd>
                 </div>
-                <div>
-                  <label className="text-xs font-semibold block mb-1.5" style={{ color: 'var(--text)' }}>
-                    {deliveryType === 'office' ? 'Офис за доставка *' : 'Адрес за доставка *'}
-                  </label>
-                  <input
-                    type="text"
-                    value={address}
-                    onChange={e => setAddress(e.target.value)}
-                    placeholder={deliveryType === 'office'
-                      ? `Офис на ${COURIERS.find(c => c.key === courier)?.label} — напр. „Ленин 5, София"`
-                      : 'ул. Витоша 12, ет. 3, София 1000'}
-                    className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none"
-                    style={inputStyle}
-                  />
-                </div>
-              </>
-            )}
-
-            {deliveryType === 'in_person' && (
-              <p className="text-xs rounded-lg px-3 py-2" style={{ background: 'var(--bg3)', color: 'var(--muted)' }}>
-                Ще се договорите с всеки продавач поотделно за място и час на предаване чрез съобщения.
+              </dl>
+              <p className="mt-4 rounded-lg bg-subtle px-3.5 py-3 text-[13px] leading-relaxed text-muted">
+                Плащане с наложен платеж{deliveryType === 'in_person' ? ' или лично' : ''}. Всеки продавач обработва своята част от поръчката отделно.
               </p>
-            )}
-
-            <div>
-              <label className="text-xs font-semibold block mb-1.5" style={{ color: 'var(--text)' }}>Телефон за връзка *</label>
-              <input
-                type="tel"
-                value={phone}
-                onChange={e => setPhone(e.target.value)}
-                placeholder="напр. 0888 123 456"
-                className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none"
-                style={inputStyle}
-              />
+              {error && <p role="alert" className="mt-4 rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
+              <Button type="button" variant="primary" size="lg" className="mt-5 w-full" onClick={handleCheckout} loading={loading}>
+                {loading ? 'Обработка…' : `Поръчай · ${formatPrice(grandTotal)}`}
+              </Button>
             </div>
-
-            <p className="text-xs" style={{ color: 'var(--muted)' }}>
-              Плащане с наложен платеж{deliveryType === 'in_person' ? ' / лично' : ''}. Всеки продавач ще обработи своята част от поръчката поотделно.
-            </p>
-          </div>
-
-          {error && (
-            <p className="text-xs mb-4 rounded-lg px-3 py-2" style={{ background: 'rgba(239,68,68,0.08)', color: 'var(--danger)' }}>
-              {error}
-            </p>
-          )}
-
-          <div className="flex items-center justify-between mb-4">
-            <span className="text-sm font-semibold" style={{ color: 'var(--muted)' }}>Общо</span>
-            <span className="text-xl font-black" style={{ color: 'var(--accent)' }}>{formatPrice(grandTotal)}</span>
-          </div>
-
-          <button onClick={handleCheckout} disabled={loading}
-            className="w-full py-3.5 rounded-xl text-sm font-bold transition-opacity flex items-center justify-center gap-2"
-            style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.7 : 1 }}>
-            <ShoppingCart size={16} />
-            {loading ? 'Обработка...' : `Поръчай — ${formatPrice(grandTotal)}`}
-          </button>
-        </>
+          </aside>
+        </div>
       )}
     </div>
   )
