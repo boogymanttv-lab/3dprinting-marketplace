@@ -24,7 +24,8 @@ const stripe = new Stripe(key, { maxNetworkRetries: 1 })
 type Row = { id: string; name: string; permission: string; kind: 'read' | 'write' | 'negative'; result: 'PASS' | 'FAIL' | 'SKIP'; detail: string }
 const rows: Row[] = []
 const clean = (s: unknown) => String(s ?? '').replaceAll(key, '***').replace(/rk_(test|live)_[A-Za-z0-9*]+/g, 'rk_***').slice(0, 300)
-const reason = (e: any) => `${e?.statusCode ?? ''} ${e?.code ?? e?.type ?? ''}: ${clean(e?.message)}`.trim()
+type StripeErr = { statusCode?: number; code?: string; type?: string; message?: string }
+const reason = (e: StripeErr) => `${e?.statusCode ?? ''} ${e?.code ?? e?.type ?? ''}: ${clean(e?.message)}`.trim()
 
 async function guard() {
   const account = await stripe.accounts.retrieveCurrent()
@@ -38,7 +39,8 @@ async function run<T>(id: string, name: string, permission: string, kind: Row['k
     const out = await fn()
     rows.push({ id, name, permission, kind, result: kind === 'negative' ? 'FAIL' : 'PASS', detail: kind === 'negative' ? 'Unexpectedly allowed: ' + out.detail : out.detail })
     return out.value
-  } catch (e: any) {
+  } catch (err) {
+    const e = err as StripeErr
     if (String(e?.message).startsWith('GUARD')) { console.error(e.message); writeOut(); process.exit(3) }
     rows.push({ id, name, permission, kind, result: kind === 'negative' ? 'PASS' : 'FAIL', detail: (kind === 'negative' ? 'Denied as expected: ' : '') + reason(e) })
     return undefined

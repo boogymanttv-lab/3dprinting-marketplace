@@ -25,8 +25,8 @@ const nextConfig: NextConfig = {
 
 export default async function configureNext() {
   if (process.env.STRIPE_MODE === 'live') {
+    // Single-account release (004C.14): the old Stripe account is not configured in live mode.
     liveSettings(process.env)
-    legacySettings(process.env)
   } else if (process.env.STRIPE_MODE === 'legacy') {
     legacySettings(process.env)
   } else if (!await verifyHostedSandbox(process.env)) {
