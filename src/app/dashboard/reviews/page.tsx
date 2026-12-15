@@ -1,11 +1,15 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { formatRelativeTime } from '@/lib/utils'
+import Link from 'next/link'
 import { Star } from 'lucide-react'
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
+import { EmptyState } from '@/components/ui/States'
 
 export const dynamic = 'force-dynamic'
 
-export default async function ReviewsPage() {
+export default async function ReviewsPage({ searchParams }: { searchParams: Promise<{ stars?: string }> }) {
+  const { stars } = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?redirectTo=/dashboard/reviews')
@@ -24,104 +28,69 @@ export default async function ReviewsPage() {
     .eq('shop_id', shop.id)
     .order('created_at', { ascending: false })
 
-  // Rating distribution
+  const all = reviews ?? []
   const dist: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }
-  reviews?.forEach(r => { dist[r.rating] = (dist[r.rating] ?? 0) + 1 })
+  all.forEach(r => { dist[r.rating] = (dist[r.rating] ?? 0) + 1 })
+  const picked = Number(stars)
+  const filter = picked >= 1 && picked <= 5 ? picked : null
+  const shown = filter ? all.filter(r => r.rating === filter) : all
+  const avg = all.length ? all.reduce((n, r) => n + r.rating, 0) / all.length : 0
+  const Stars = ({ value, size = 14 }: { value: number; size?: number }) => (
+    <span className="inline-flex gap-0.5" aria-label={`${value} от 5`}>
+      {[1, 2, 3, 4, 5].map(n => <Star key={n} size={size} aria-hidden="true" className={n <= value ? 'fill-gold text-gold' : 'text-line-strong'} />)}
+    </span>
+  )
 
   return (
     <div className="max-w-4xl">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-8">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Отзиви</h1>
-          <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>{shop.name}</p>
-        </div>
-      </div>
+      <DashboardHeader title="Отзиви" description={`${shop.name} · отзиви от купувачи след завършени поръчки.`} />
 
-      {/* Stats card */}
-      {(reviews?.length ?? 0) > 0 && (
-        <div className="rounded-2xl border p-6 mb-6 grid grid-cols-1 sm:grid-cols-2 gap-6"
-          style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          {/* Average */}
-          <div className="flex items-center gap-5">
-            <div>
-              <p className="text-6xl font-black" style={{ color: 'var(--accent)' }}>
-                {shop.rating > 0 ? shop.rating.toFixed(1) : '—'}
-              </p>
-              <div className="flex gap-0.5 my-1">
-                {[1,2,3,4,5].map(s => (
-                  <Star key={s} size={16}
-                    className={s <= Math.round(shop.rating) ? 'fill-gold text-gold' : 'text-line-strong'} />
-                ))}
-              </div>
-              <p className="text-sm" style={{ color: 'var(--muted)' }}>{shop.review_count} ревюта</p>
-            </div>
-          </div>
-
-          {/* Distribution */}
-          <div className="space-y-2">
-            {[5,4,3,2,1].map(star => {
-              const count = dist[star] ?? 0
-              const pct = shop.review_count > 0 ? (count / shop.review_count) * 100 : 0
-              return (
-                <div key={star} className="flex items-center gap-2.5 text-xs">
-                  <span className="w-3 text-right font-semibold" style={{ color: 'var(--muted)' }}>{star}</span>
-                  <Star size={11} className="fill-gold text-gold flex-shrink-0" />
-                  <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--bg3)' }}>
-                    <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--accent)', transition: 'width 0.6s' }} />
-                  </div>
-                  <span className="w-4" style={{ color: 'var(--muted)' }}>{count}</span>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Reviews list */}
-      {reviews && reviews.length > 0 ? (
-        <div className="space-y-4">
-          {reviews.map(review => (
-            <div key={review.id} className="rounded-2xl border p-5"
-              style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-              <div className="flex items-start justify-between gap-4 mb-3">
-                <div className="flex items-center gap-3">
-                  {/* Avatar */}
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-black flex-shrink-0"
-                    style={{ background: 'var(--bg3)', color: 'var(--text)' }}>
-                    {(review.reviewer?.full_name ?? 'А').slice(0, 1).toUpperCase()}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-sm">{review.reviewer?.full_name ?? 'Анонимен'}</p>
-                    <p className="text-xs" style={{ color: 'var(--muted)' }}>{formatRelativeTime(review.created_at)}</p>
-                  </div>
-                </div>
-
-                {/* Stars */}
-                <div className="flex gap-0.5 flex-shrink-0">
-                  {[1,2,3,4,5].map(s => (
-                    <Star key={s} size={14}
-                      className={s <= review.rating ? 'fill-gold text-gold' : 'text-line-strong'} />
-                  ))}
-                </div>
-              </div>
-
-              {review.comment && (
-                <p className="text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
-                  &bdquo;{review.comment}&ldquo;
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
+      {all.length === 0 ? (
+        <EmptyState icon={<Star size={22} aria-hidden="true" />} title="Още няма отзиви" description="Купувачите могат да оставят отзив, след като поръчката им е завършена." />
       ) : (
-        <div className="rounded-2xl border p-16 text-center"
-          style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-          <p className="font-bold text-lg mb-1">Нямаш ревюта още</p>
-          <p className="text-sm" style={{ color: 'var(--muted)' }}>
-            Ревютата се появяват след завършени поръчки
-          </p>
-        </div>
+        <>
+          <div className="mb-6 grid gap-6 rounded-xl border border-line bg-white p-6 sm:grid-cols-[200px_1fr]">
+            <div>
+              <p className="text-[44px] leading-none font-semibold text-ink tabular-nums">{avg.toFixed(1)}</p>
+              <div className="my-2"><Stars value={Math.round(avg)} size={16} /></div>
+              <p className="text-sm text-muted">{all.length} {all.length === 1 ? 'отзив' : 'отзива'}</p>
+            </div>
+            <ul className="space-y-2" aria-label="Разпределение на оценките">
+              {[5, 4, 3, 2, 1].map(star => {
+                const count = dist[star] ?? 0
+                return (
+                  <li key={star}>
+                    <Link href={filter === star ? '/dashboard/reviews' : `/dashboard/reviews?stars=${star}`} aria-pressed={filter === star}
+                      className={`flex items-center gap-3 rounded-md px-2 py-1 text-sm hover:bg-subtle ${filter === star ? 'bg-subtle' : ''}`}>
+                      <span className="w-12 text-muted">{star} {star === 1 ? 'звезда' : 'звезди'}</span>
+                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-subtle"><span className="block h-full rounded-full bg-gold" style={{ width: `${(count / all.length) * 100}%` }} /></span>
+                      <span className="w-6 text-right text-muted tabular-nums">{count}</span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+
+          {filter && <p className="mb-3 text-sm text-muted">Филтър: {filter} {filter === 1 ? 'звезда' : 'звезди'} · <Link href="/dashboard/reviews" className="font-medium text-ink underline underline-offset-2">покажи всички</Link></p>}
+          <ul className="space-y-3">
+            {shown.map(review => (
+              <li key={review.id} className="rounded-xl border border-line bg-white p-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex size-10 items-center justify-center rounded-full bg-subtle text-sm font-semibold text-muted">{(review.reviewer?.full_name ?? 'К').slice(0, 1).toUpperCase()}</span>
+                    <div>
+                      <p className="text-sm font-medium text-ink">{review.reviewer?.full_name ?? 'Купувач'}</p>
+                      <time dateTime={review.created_at} className="text-xs text-muted">{formatRelativeTime(review.created_at)}</time>
+                    </div>
+                  </div>
+                  <Stars value={review.rating} />
+                </div>
+                {review.comment && <p className="mt-3 text-sm leading-relaxed text-muted">{review.comment}</p>}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   )

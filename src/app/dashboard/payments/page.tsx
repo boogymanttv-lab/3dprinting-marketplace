@@ -55,12 +55,12 @@ export default async function PaymentsPage() {
         </section>
       )}
 
-        {finance ? <section className="rounded-xl border p-4 mb-5" style={{ background:'var(--card)', borderColor:'var(--border)' }}>
-          <h2 className="font-bold mb-1">Stripe разчет</h2>
-          <p className="text-xs mb-3" style={{ color:'var(--muted)' }}>
+        {finance ? <section aria-labelledby="stripe-settlement" className="mb-5 rounded-xl border border-line bg-white p-5">
+          <h2 id="stripe-settlement" className="mb-1 font-semibold text-ink">Stripe разчет</h2>
+          <p className="mb-4 text-[13px] text-muted">
             Последни {finance.shown} от {finance.count} потвърдени картови продажби. Офлайн плащанията са извън разчета.
           </p>
-          <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-4 text-sm sm:grid-cols-3">
             {([
               ['Комисиона', finance.details?.platform],
               ['Stripe такси', finance.details?.processing],
@@ -72,12 +72,12 @@ export default async function PaymentsPage() {
               ['Възстановено на клиенти', finance.details?.refunded],
               ['В Stripe баланс в изчакване (EUR)', finance.pending],
             ] as const).map(([label, amount]) => <div key={label}>
-              <dt style={{ color:'var(--muted)' }}>{label}</dt>
-              <dd className="font-bold">{typeof amount === 'number' ? formatPrice(amount / 100) : '—'}</dd>
+              <dt className="text-muted">{label}</dt>
+              <dd className="font-semibold text-ink tabular-nums">{typeof amount === 'number' ? formatPrice(amount / 100) : '—'}</dd>
             </div>)}
           </dl>
           {(finance.disputed > 0 || (finance.details?.refunded ?? 0) > 0) &&
-            <p className="text-xs mt-3" style={{ color:'var(--muted)' }}>Окончателното нето изисква сверяване на балансовите корекции.</p>}
+            <p className="mt-4 text-[13px] text-muted">Окончателното нето изисква сверяване на балансовите корекции.</p>}
         </section> : (
           <p className="rounded-xl border border-dashed border-line-strong bg-subtle p-6 text-sm text-muted">
             Още няма потвърдени картови плащания. Наложеният платеж и личното плащане се уреждат директно с купувача.
