@@ -63,10 +63,12 @@ export async function Footer() {
 
           <div className="lg:col-span-2">
             <Column title="Платформа">
-              <li><Link href="/requests" className={linkClass}>Изработка по поръчка</Link></li>
-              <li><Link href="/#catalog" className={linkClass}>Готови изделия</Link></li>
-              <li><Link href="/stores" className={linkClass}>Производители</Link></li>
-              <li><Link href="/#kak-raboti" className={linkClass}>Как работи</Link></li>
+              <li><Link href="/custom" className={linkClass}>Изработка по поръчка</Link></li>
+              <li><Link href="/requests" className={linkClass}>Отворени заявки</Link></li>
+              <li><Link href="/listings" className={linkClass}>Каталог</Link></li>
+              <li><Link href="/stores?type=makers" className={linkClass}>Производители</Link></li>
+              <li><Link href="/stores" className={linkClass}>Магазини</Link></li>
+              <li><Link href="/how-it-works" className={linkClass}>Как работи</Link></li>
               <li><Link href="/blog" className={linkClass}>Блог</Link></li>
             </Column>
           </div>
@@ -93,6 +95,7 @@ export async function Footer() {
 
           <div className="lg:col-span-2">
             <Column title="Помощ">
+              <li><Link href="/help" className={linkClass}>Помощен център</Link></li>
               <li><Link href="/plans" className={linkClass}>За производители</Link></li>
               <li><Link href="/faq" className={linkClass}>Въпроси</Link></li>
               <li><Link href="/safety" className={linkClass}>Безопасност</Link></li>

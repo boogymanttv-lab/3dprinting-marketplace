@@ -3,7 +3,7 @@ import { ButtonLink } from '@/components/ui/Button'
 import { Container, Section, SectionHeader } from '@/components/ui/Layout'
 
 // Mirrors the real flow: /requests/new → private offers → accept → order (COD or in person) → review.
-const STEPS = [
+export const REQUEST_STEPS = [
   {
     icon: FileText,
     title: 'Опиши идеята',
@@ -21,9 +21,10 @@ const STEPS = [
   },
 ]
 
-export function HowItWorks() {
+/** On the home page `compact` drops the closing call to action and links to the full /how-it-works page. */
+export function HowItWorks({ compact = false }: { compact?: boolean }) {
   return (
-    <Section tone="subtle" id="kak-raboti" aria-labelledby="how-title" className="border-b border-line">
+    <Section tone={compact ? 'white' : 'subtle'} id="kak-raboti" aria-labelledby="how-title" className={compact ? undefined : 'border-b border-line'}>
       <Container>
         <SectionHeader
           id="how-title"
@@ -31,14 +32,14 @@ export function HowItWorks() {
           title="Изработка по поръчка в три стъпки"
           description="Без нужда от собствен принтер или 3D модел. Достатъчно е да опишеш какво искаш."
           action={
-            <ButtonLink href="/requests" variant="secondary" trailing={<ArrowRight size={16} aria-hidden="true" />}>
-              Виж заявките
+            <ButtonLink href={compact ? '/how-it-works' : '/requests'} variant="secondary" trailing={<ArrowRight size={16} aria-hidden="true" />}>
+              {compact ? 'Как работи платформата' : 'Виж заявките'}
             </ButtonLink>
           }
         />
 
         <ol className="grid gap-4 md:grid-cols-3 md:gap-6">
-          {STEPS.map((step, index) => (
+          {REQUEST_STEPS.map((step, index) => (
             <li key={step.title} className="relative flex flex-col rounded-xl border border-line bg-white p-6 shadow-card sm:p-7">
               <div className="mb-8 flex items-center justify-between">
                 <span className="inline-flex size-11 items-center justify-center rounded-lg bg-sand text-ink">
@@ -54,7 +55,7 @@ export function HowItWorks() {
           ))}
         </ol>
 
-        <div className="mt-10 flex flex-col items-start gap-4 rounded-xl border border-line bg-white p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+        {!compact && <div className="mt-10 flex flex-col items-start gap-4 rounded-xl border border-line bg-white p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
           <div>
             <p className="text-base font-semibold text-ink">Имаш идея за изделие?</p>
             <p className="mt-1 text-sm text-muted">Публикуването на заявка е безплатно и не те задължава да приемеш оферта.</p>
@@ -62,7 +63,7 @@ export function HowItWorks() {
           <ButtonLink href="/requests/new" variant="accent" trailing={<ArrowRight size={16} aria-hidden="true" />}>
             Заяви изработка
           </ButtonLink>
-        </div>
+        </div>}
       </Container>
     </Section>
   )

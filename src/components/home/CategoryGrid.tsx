@@ -1,8 +1,9 @@
 import Link from 'next/link'
 import {
-  ArrowUpRight, Box, Cog, Disc3, Droplet, LayoutGrid, PencilRuler, Printer, Shapes, Wrench, type LucideIcon,
+  ArrowRight, ArrowUpRight, Box, Cog, Disc3, Droplet, LayoutGrid, PencilRuler, Printer, Shapes, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { Container, Section, SectionHeader } from '@/components/ui/Layout'
+import { ButtonLink } from '@/components/ui/Button'
 import type { Category } from '@/types'
 
 // Icons by slug for the categories that exist today; anything new falls back to a neutral grid icon.
@@ -20,9 +21,11 @@ const ICONS: Record<string, LucideIcon> = {
 interface Props {
   parents: Category[]
   subcategories: Category[]
+  /** Show only the first N categories (home page). */
+  limit?: number
 }
 
-export function CategoryGrid({ parents, subcategories }: Props) {
+export function CategoryGrid({ parents, subcategories, limit }: Props) {
   if (parents.length === 0) return null
 
   return (
@@ -33,10 +36,15 @@ export function CategoryGrid({ parents, subcategories }: Props) {
           eyebrow="Категории"
           title="Всичко за 3D печата на едно място"
           description="Готови изделия, принтери, материали и части от производители и магазини в България."
+          action={
+            <ButtonLink href="/listings" variant="secondary" trailing={<ArrowRight size={16} aria-hidden="true" />}>
+              Целият каталог
+            </ButtonLink>
+          }
         />
 
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
-          {parents.map(category => {
+          {parents.slice(0, limit ?? parents.length).map(category => {
             const Icon = ICONS[category.slug] ?? LayoutGrid
             const subs = subcategories.filter(child => child.parent_id === category.id).slice(0, 3)
             return (

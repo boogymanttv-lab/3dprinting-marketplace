@@ -34,7 +34,7 @@ function CategoryBarInner({ categories, subCategories, activeCategory, activeSub
     <nav aria-label="Категории" className="w-full">
       <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" style={{ scrollbarWidth: 'none' }}>
         <li>
-          <Link href={q ? `/?q=${q}` : '/'} className={`${chip} ${chipState(!activeCategory)}`}
+          <Link href={q ? `/listings?q=${encodeURIComponent(q)}` : '/listings'} className={`${chip} ${chipState(!activeCategory)}`}
             aria-current={!activeCategory ? 'page' : undefined}>
             Всички
           </Link>

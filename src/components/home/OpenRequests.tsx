@@ -25,11 +25,11 @@ function budget(request: OpenRequest) {
 }
 
 /** Live demand from /requests. Rendered only when at least one request is open. */
-export function OpenRequests({ requests }: { requests: OpenRequest[] }) {
+export function OpenRequests({ requests, tone = 'white' }: { requests: OpenRequest[]; tone?: 'white' | 'subtle' }) {
   if (requests.length === 0) return null
 
   return (
-    <Section aria-labelledby="requests-title">
+    <Section tone={tone} aria-labelledby="requests-title" className={tone === 'subtle' ? 'border-y border-line' : undefined}>
       <Container>
         <SectionHeader
           id="requests-title"

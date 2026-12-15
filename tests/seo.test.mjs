@@ -13,6 +13,7 @@ function loadTypeScript(file, modules = {}) {
 }
 
 const { catalogPage, catalogHref, categoryScope, isPublicId, metaDescription } = loadTypeScript('seo')
+const { parseCatalogParams, catalogUrl, isFilteredCatalog, legacyHomeCatalogTarget } = loadTypeScript('catalog')
 const { cityLocation, findCityByName } = loadTypeScript('cities')
 const { getSubcategoryCopy, hasSubcategoryEditorial } = loadTypeScript('category-copy')
 const { isBlogSchemaUnavailable } = loadTypeScript('blog', { react: { cache: fn => fn } })
@@ -25,6 +26,25 @@ test('pagination accepts clean positive integers and preserves encoded filters',
   }
   assert.equal(catalogHref('/', {}, 1), '/')
   assert.equal(catalogHref('/', { q: 'a & b', sub: 'fdm' }, 2), '/?q=a+%26+b&sub=fdm&page=2')
+})
+
+test('catalog parameters accept only real filters and legacy home URLs map to /listings', () => {
+  assert.deepEqual({ ...parseCatalogParams({}) }, {})
+  assert.deepEqual({ ...parseCatalogParams({ min: '', max: '', q: ' pla ' }) }, { q: 'pla' })
+  assert.deepEqual({ ...parseCatalogParams({ min: '20', max: '5,5' }) }, { min: 5.5, max: 20 })
+  for (const invalid of [{ material: 'gold' }, { sort: 'cheap' }, { condition: 'mint' }, { min: '-1' }, { max: '1e3' }, { city: 'Со фия' }, { q: ['a', 'b'] }]) {
+    assert.equal(parseCatalogParams(invalid), null, JSON.stringify(invalid))
+  }
+  assert.equal(isFilteredCatalog({}), false)
+  assert.equal(isFilteredCatalog({ sort: 'newest' }), true)
+  assert.equal(catalogUrl({}, 1), '/listings')
+  assert.equal(catalogUrl({ sort: 'price-asc', q: 'a & b', material: 'pla' }, 2), '/listings?q=a+%26+b&material=pla&sort=price-asc&page=2')
+  assert.equal(legacyHomeCatalogTarget({}), null)
+  assert.equal(legacyHomeCatalogTarget({ deactivated: '1' }), null)
+  assert.equal(legacyHomeCatalogTarget({ page: '2' }), '/listings?page=2')
+  assert.equal(legacyHomeCatalogTarget({ page: '1' }), '/listings')
+  assert.equal(legacyHomeCatalogTarget({ q: 'pla', category: 'filament' }), '/listings?q=pla&category=filament')
+  assert.equal(legacyHomeCatalogTarget({ tab: 'stores' }), '/stores')
 })
 
 test('category scope rejects unrelated and repeated subcategory values', () => {
@@ -66,7 +86,7 @@ const canonicalOrigin = process.env.SEO_CANONICAL_ORIGIN ?? 'https://www.3dprint
 const bot = { 'user-agent': 'Googlebot' }
 const invalidId = '00000000-0000-4000-8000-000000000000'
 const probe = 'seo-regression-nonexistent-552'
-const priority = ['/', '/stores', '/category/uslugi', '/requests', ...['shumen', 'ruse', 'plovdiv', 'sofia', 'varna'].map(city => `/grad/${city}`)]
+const priority = ['/', '/listings', '/custom', '/how-it-works', '/help', '/stores', '/category/uslugi', '/requests', ...['shumen', 'ruse', 'plovdiv', 'sofia', 'varna'].map(city => `/grad/${city}`)]
 
 async function get(path, headers = {}) {
   const res = await fetch(new URL(path, origin), { redirect: 'manual', headers, signal: AbortSignal.timeout(20000) })
@@ -85,7 +105,8 @@ test('missing public records and invalid catalog variants return actual 404s', {
     `/listings/${invalidId}`, `/listings/${probe}`, `/requests/${invalidId}`, `/grad/${probe}`,
     `/category/${probe}`, `/stores/${probe}`, `/blog/${probe}`, `/${probe}`,
     `/category/uslugi?sub=${probe}`, '/category/uslugi?sub=3d-dizain&sub=skanirane',
-    '/?page=2x', '/?page=999999', '/?page=1&page=2', '/?category=uslugi&sub=pla',
+    '/listings?page=2x', '/listings?page=999999', '/listings?page=1&page=2', '/listings?sub=' + probe,
+    '/listings?material=gold', '/listings?sort=cheap', '/stores?type=unknown',
   ]
   for (const path of paths) {
     const { status, html } = await get(path)
@@ -93,6 +114,12 @@ test('missing public records and invalid catalog variants return actual 404s', {
     assert.match(robots(html), /\bnoindex\b/, path)
     assert.doesNotMatch(robots(html), /\bindex\b/, path)
   }
+})
+
+test('a subcategory left over from another category is dropped by redirect, not indexed', { skip: !origin }, async () => {
+  const { status, headers } = await get('/listings?category=uslugi&sub=pla')
+  assert.ok([307, 308, 404].includes(status))
+  if (status !== 404) assert.equal(new URL(headers.get('location'), origin).search, '?category=uslugi')
 })
 
 test('priority pages have server-rendered main headings and their canonical URLs', { skip: !origin }, async () => {
@@ -120,20 +147,32 @@ test('public listings link back to their city even without a local shop', { skip
   }
 })
 
+test('the catalog moved to /listings: old home catalog URLs redirect permanently', { skip: !origin }, async () => {
+  const cases = [['/?page=2', '/listings?page=2'], ['/?q=filament', '/listings?q=filament'], ['/?category=uslugi', '/listings?category=uslugi'], ['/?tab=stores', '/stores']]
+  for (const [from, to] of cases) {
+    const { status, headers } = await get(from)
+    assert.equal(status, 308, from)
+    assert.equal(new URL(headers.get('location'), origin).pathname + new URL(headers.get('location'), origin).search, to, from)
+  }
+})
+
 test('catalog page two has its own canonical, distinct items and crawlable pagination', { skip: !origin }, async () => {
-  const [first, second, alias] = await Promise.all(['/', '/?page=2', '/?page=1'].map(path => get(path, bot)))
+  const [first, second, alias] = await Promise.all(['/listings', '/listings?page=2', '/listings?page=1'].map(path => get(path, bot)))
+  assert.equal(canonical(alias.html), canonicalOrigin + '/listings')
+  if (!/href="\/listings\?page=2"/.test(first.html)) {
+    assert.equal(second.status, 404) // a single page of results: page 2 does not exist
+    return
+  }
   assert.equal(second.status, 200)
-  assert.equal(canonical(second.html), canonicalOrigin + '/?page=2')
-  assert.equal(canonical(alias.html), canonicalOrigin + '/')
-  assert.match(first.html, /href="\/\?page=2"/)
-  assert.match(second.html, /href="\/"[^>]*>← Назад/)
+  assert.equal(canonical(second.html), canonicalOrigin + '/listings?page=2')
+  assert.match(second.html, /href="\/listings"[^>]*>← Назад/)
   const secondIds = listingIds(second.html)
   assert.ok(secondIds.size)
   assert.ok([...secondIds].every(id => !listingIds(first.html).has(id)))
 })
 
 test('utility routes use noindex or a server redirect and remain crawlable as intended', { skip: !origin }, async () => {
-  for (const path of ['/cart', '/?q=filament', '/stores?q=print', '/stores?city=%D0%92%D0%B0%D1%80%D0%BD%D0%B0', '/requests?tab=mine']) {
+  for (const path of ['/cart', '/listings?q=filament', '/listings?material=pla', '/stores?type=makers', '/stores?q=print', '/stores?city=%D0%92%D0%B0%D1%80%D0%BD%D0%B0', '/requests?tab=mine']) {
     const result = await get(path, bot)
     assert.equal(result.status, 200, path)
     assert.match(robots(result.html), /\bnoindex\b/, path)

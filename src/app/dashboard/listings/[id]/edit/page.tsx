@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { Upload, X, Plus, ArrowLeft } from 'lucide-react'
+import { Upload, X, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { MATERIAL_LABELS, type MaterialType } from '@/types'
 import { compressImage } from '@/lib/image-compress'
@@ -206,21 +206,17 @@ export default function EditListingPage() {
 
   if (fetchLoading) {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-16 text-center">
+      <div className="max-w-2xl text-center py-8">
         <p style={{ color: 'var(--muted)' }}>Зарежда...</p>
       </div>
     )
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
+    <div className="max-w-2xl">
       <div className="flex items-center gap-3 mb-8">
-        <Link href="/dashboard/listings" className="p-2 rounded-lg hover:opacity-80 transition-opacity"
-          style={{ background: 'var(--bg3)', color: 'var(--text)', textDecoration: 'none' }}>
-          <ArrowLeft size={18} />
-        </Link>
         <div>
-          <h1 className="text-2xl font-black">Редактирай обява</h1>
+          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Редактирай обява</h1>
           <p className="text-sm" style={{ color: 'var(--muted)' }}>Промени информацията за продукта</p>
         </div>
       </div>

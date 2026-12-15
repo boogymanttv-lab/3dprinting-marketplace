@@ -39,7 +39,7 @@ export default async function AdminPromoPage() {
   return (
     <div>
       <div className="mb-5">
-        <h2 className="text-lg font-bold">Промо линкове</h2>
+        <h1 className="text-2xl font-semibold text-ink">Промо линкове</h1>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>
           Линк за регистрация, който дава безплатен период на избран план — без абонамент и без карта.
         </p>

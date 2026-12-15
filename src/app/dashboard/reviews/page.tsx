@@ -1,8 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
 import { formatRelativeTime } from '@/lib/utils'
-import { ArrowLeft, Star } from 'lucide-react'
+import { Star } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,14 +29,11 @@ export default async function ReviewsPage() {
   reviews?.forEach(r => { dist[r.rating] = (dist[r.rating] ?? 0) + 1 })
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className="max-w-4xl">
       {/* Header */}
       <div className="flex items-center gap-3 mb-8">
-        <Link href="/dashboard" className="p-2 rounded-lg" style={{ background: 'var(--bg3)', color: 'var(--text)', textDecoration: 'none' }}>
-          <ArrowLeft size={18} />
-        </Link>
         <div>
-          <h1 className="text-2xl font-black">Ревюта</h1>
+          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Отзиви</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>{shop.name}</p>
         </div>
       </div>
@@ -112,7 +108,7 @@ export default async function ReviewsPage() {
 
               {review.comment && (
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
-                  "{review.comment}"
+                  &bdquo;{review.comment}&ldquo;
                 </p>
               )}
             </div>

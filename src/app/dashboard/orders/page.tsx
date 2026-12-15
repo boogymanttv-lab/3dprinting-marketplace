@@ -8,7 +8,6 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { formatPrice, formatRelativeTime, formatDate } from '@/lib/utils'
 import { ORDER_STATUS_COLORS, ORDER_STATUS_LABELS, type OrderStatus } from '@/types'
-import { ArrowLeft } from 'lucide-react'
 import { OrderActions } from './OrderActions'
 
 export const dynamic = 'force-dynamic'
@@ -58,16 +57,13 @@ export default async function OrdersPage({ searchParams }: Props) {
   allOrders?.forEach(o => { counts[o.status] = (counts[o.status] ?? 0) + 1 })
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8">
+    <div className="max-w-5xl">
       <OrderRefresh />
       <OrderNotifications db={supabase} userId={user.id} audience="seller" />
       {/* Header */}
       <div className="flex items-center gap-3 mb-8">
-        <Link href="/dashboard" className="p-2 rounded-lg" style={{ background: 'var(--bg3)', color: 'var(--text)', textDecoration: 'none' }}>
-          <ArrowLeft size={18} />
-        </Link>
         <div>
-          <h1 className="text-2xl font-black">Получени поръчки</h1>
+          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Поръчки</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>{shop.name}</p>
         </div>
       </div>

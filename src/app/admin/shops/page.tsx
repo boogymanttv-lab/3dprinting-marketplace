@@ -41,7 +41,7 @@ export default async function AdminShopsPage() {
   return (
     <div>
       <div className="mb-5">
-        <h2 className="text-lg font-bold">Магазини</h2>
+        <h1 className="text-2xl font-semibold text-ink">Магазини</h1>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>{rows.length} общо</p>
       </div>
 

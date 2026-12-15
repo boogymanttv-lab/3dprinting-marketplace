@@ -39,7 +39,7 @@ export default async function AdminUsersPage() {
   return (
     <div>
       <div className="mb-5">
-        <h2 className="text-lg font-bold">Потребители</h2>
+        <h1 className="text-2xl font-semibold text-ink">Потребители</h1>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>{rows.length} регистрирани акаунта</p>
       </div>
       <UsersTable users={rows} viewerRole={role} viewerId={user.id} />

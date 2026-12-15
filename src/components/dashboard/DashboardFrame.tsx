@@ -1,0 +1,150 @@
+'use client'
+
+import Link from 'next/link'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowUpRight, ChevronRight } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { ROLE_LABELS } from '@/types'
+import {
+  AREA_HOME, AREA_LABELS, areaForPath, areasFor, breadcrumbsFor, isActive, navFor,
+  type DashboardArea, type DashboardContext, type NavItem,
+} from './navigation'
+
+const AREA_COOKIE = 'dash_area'
+
+function NavLink({ item, active, compact }: { item: NavItem; active: boolean; compact?: boolean }) {
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'group flex items-center gap-3 rounded-lg text-[14px] font-medium transition-colors',
+        compact ? 'h-9 shrink-0 border px-3 whitespace-nowrap' : 'h-10 px-3',
+        active
+          ? compact ? 'border-ink bg-ink text-white' : 'bg-sand text-ink'
+          : compact ? 'border-line-strong bg-white text-ink' : 'text-muted hover:bg-subtle hover:text-ink',
+      )}
+    >
+      {!compact && <item.icon size={17} strokeWidth={1.75} aria-hidden="true" className={active ? 'text-gold' : undefined} />}
+      <span className={cn(!compact && 'flex-1 truncate')}>{item.label}</span>
+      {item.badge ? (
+        <span className={cn('inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold',
+          active && compact ? 'bg-white text-ink' : 'bg-gold text-white')}>
+          {item.badge}<span className="sr-only"> непрочетени</span>
+        </span>
+      ) : null}
+      {item.external && !compact && <ArrowUpRight size={14} aria-hidden="true" className="text-muted" />}
+    </Link>
+  )
+}
+
+function Frame({ context, initialArea, children }: { context: DashboardContext; initialArea: DashboardArea; children: ReactNode }) {
+  const pathname = usePathname()
+  const search = useSearchParams().toString()
+  const areas = areasFor(context)
+  const pathArea = areaForPath(pathname)
+  // Shared pages (messages, settings) keep the menu the visitor came from.
+  const [lastArea, setLastArea] = useState<DashboardArea>(areas.includes(initialArea) ? initialArea : 'buyer')
+  const area = pathArea && areas.includes(pathArea) ? pathArea : lastArea
+  if (pathArea && areas.includes(pathArea) && pathArea !== lastArea) setLastArea(pathArea)
+
+  // Keep the current item visible in the horizontal mobile menu.
+  const mobileMenu = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    const list = mobileMenu.current
+    const current = list?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (list && current) list.scrollLeft = current.offsetLeft - (list.clientWidth - current.offsetWidth) / 2
+  }, [pathname, search])
+
+  useEffect(() => {
+    document.cookie = `${AREA_COOKIE}=${area}; path=/; max-age=2592000; samesite=lax`
+  }, [area])
+
+  const groups = navFor(area, context)
+  const crumbs = breadcrumbsFor(pathname, search, area, groups)
+  const flat = groups.flatMap(group => group.items)
+
+  const switcher = areas.length > 1 && (
+    <div role="tablist" aria-label="Раздел" className="flex rounded-lg border border-line bg-subtle p-1">
+      {areas.map(option => (
+        <Link key={option} href={AREA_HOME[option]} role="tab" aria-selected={option === area}
+          className={cn('flex h-8 flex-1 items-center justify-center rounded-md px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors',
+            option === area ? 'bg-white text-ink shadow-xs' : 'text-muted hover:text-ink')}>
+          {AREA_LABELS[option]}
+        </Link>
+      ))}
+    </div>
+  )
+
+  return (
+    <div className="mx-auto w-full max-w-[1440px] lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
+      <aside className="hidden border-r border-line lg:block" aria-label="Меню на профила">
+        <div className="sticky top-[var(--header-h)] flex max-h-[calc(100dvh-var(--header-h))] flex-col gap-6 overflow-y-auto px-5 py-7">
+          <div>
+            <p className="truncate text-[15px] font-semibold text-ink">{area === 'maker' && context.shop ? context.shop.name : context.name}</p>
+            <p className="mt-0.5 truncate text-[13px] text-muted">
+              {area === 'admin' ? ROLE_LABELS[context.role]
+                : area === 'maker' && context.shop ? `План ${context.shop.plan ?? 'Free'}` : context.email}
+            </p>
+          </div>
+          {switcher}
+          <nav aria-label={AREA_LABELS[area]} className="flex flex-col gap-5">
+            {groups.map((group, index) => (
+              <div key={group.label ?? index}>
+                {group.label && <p className="mb-1.5 px-3 font-mono text-[11px] tracking-wide text-muted uppercase">{group.label}</p>}
+                <ul className="flex flex-col gap-0.5">
+                  {group.items.map(item => <li key={item.href}><NavLink item={item} active={isActive(item, pathname, search)} /></li>)}
+                </ul>
+              </div>
+            ))}
+          </nav>
+          {area === 'buyer' && !context.shop && (
+            <Link href="/plans" className="rounded-xl border border-line bg-subtle p-4 text-sm transition-colors hover:border-line-strong">
+              <span className="block font-semibold text-ink">Имаш 3D принтер?</span>
+              <span className="mt-1 block text-muted">Отвори магазин и приемай поръчки.</span>
+            </Link>
+          )}
+        </div>
+      </aside>
+
+      <div className="min-w-0">
+        {/* Phones and tablets: section switcher + scrollable menu */}
+        <div className="border-b border-line bg-white lg:hidden">
+          <div className="space-y-3 px-4 pt-4 pb-3 sm:px-6">
+            {switcher}
+            <nav aria-label={AREA_LABELS[area]}>
+              <ul ref={mobileMenu} className="relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6" style={{ scrollbarWidth: 'none' }}>
+                {flat.map(item => <li key={item.href}><NavLink item={item} active={isActive(item, pathname, search)} compact /></li>)}
+              </ul>
+            </nav>
+          </div>
+        </div>
+
+        <div className="px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+          <nav aria-label="Навигация" className="mb-5 text-[13px] text-muted">
+            <ol className="flex flex-wrap items-center gap-1">
+              {crumbs.map((crumb, index) => (
+                <li key={crumb.label + index} className="flex items-center gap-1">
+                  {index > 0 && <ChevronRight size={13} aria-hidden="true" />}
+                  {crumb.href ? <Link href={crumb.href} className="hover:text-ink">{crumb.label}</Link>
+                    : <span aria-current="page" className="text-ink">{crumb.label}</span>}
+                </li>
+              ))}
+            </ol>
+          </nav>
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function DashboardFrame(props: { context: DashboardContext; initialArea: DashboardArea; children: ReactNode }) {
+  // useSearchParams needs a Suspense boundary; the fallback still shows the page itself.
+  return (
+    <Suspense fallback={<div className="px-4 py-6 sm:px-6 lg:px-10 lg:py-8">{props.children}</div>}>
+      <Frame {...props} />
+    </Suspense>
+  )
+}

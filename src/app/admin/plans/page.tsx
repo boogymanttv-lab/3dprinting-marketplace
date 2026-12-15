@@ -35,7 +35,7 @@ export default async function AdminPlansPage() {
   return (
     <div>
       <div className="mb-5">
-        <h2 className="text-lg font-bold">Планове</h2>
+        <h1 className="text-2xl font-semibold text-ink">Планове</h1>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>
           Цени, лимит на обяви и описание на плановете. Промяната на цена създава нова цена в Stripe:
           новите абонати плащат новата, а текущите остават на старата.

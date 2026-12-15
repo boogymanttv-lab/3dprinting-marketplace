@@ -8,6 +8,27 @@ import type { Metadata } from 'next'
 import { StoreFilters } from '@/components/stores/StoreFilters'
 import { VerifiedSellerBadge } from '@/components/shops/VerifiedSellerBadge'
 import { SearchImpression } from '@/components/analytics/CatalogAnalytics'
+import { unstable_cache } from 'next/cache'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { cn } from '@/lib/utils'
+
+// "Производители": shops that take custom work — they list a service in the "Услуги" category
+// tree or have sent at least one offer on a buyer's request. Derived from real records only.
+const getMakerShopIds = unstable_cache(async () => {
+  const admin = createAdminClient()
+  const { data: categories, error } = await admin.from('categories').select('id, slug, parent_id')
+  if (error) throw new Error('Unable to load categories', { cause: error })
+  const root = (categories ?? []).find(category => category.slug === 'uslugi')
+  const serviceIds = root ? (categories ?? []).filter(c => c.id === root.id || c.parent_id === root.id).map(c => c.id) : []
+  const [services, offers] = await Promise.all([
+    serviceIds.length
+      ? admin.from('listings').select('shop_id').eq('is_active', true).eq('is_request_order', false).in('category_id', serviceIds).limit(5000)
+      : Promise.resolve({ data: [] as { shop_id: string }[], error: null }),
+    admin.from('request_offers').select('shop_id').limit(5000),
+  ])
+  if (services.error || offers.error) throw new Error('Unable to load maker activity', { cause: services.error ?? offers.error })
+  return [...new Set([...(services.data ?? []), ...(offers.data ?? [])].map(row => row.shop_id))]
+}, ['maker-shop-ids'], { revalidate: 300 })
 
 export const revalidate = 60
 
@@ -17,17 +38,20 @@ const metadata: Metadata = {
   alternates: { canonical: '/stores' },
 }
 
-interface SearchParams { q?: string; city?: string; sort?: string; invoice?: string }
+interface SearchParams { q?: string; city?: string; sort?: string; invoice?: string; type?: string }
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
   const params = await searchParams
-  const filtered = params.q || params.city || params.sort || params.invoice
+  const filtered = params.q || params.city || params.sort || params.invoice || params.type
   return filtered ? { ...metadata, robots: { index: false, follow: true } } : metadata
 }
 
 export default async function StoresPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams
-  if ([params.q, params.city, params.sort, params.invoice].some(value => value !== undefined && typeof value !== 'string')) notFound()
+  if ([params.q, params.city, params.sort, params.invoice, params.type].some(value => value !== undefined && typeof value !== 'string')) notFound()
+  if (params.type !== undefined && params.type !== 'makers') notFound()
+  const makers = params.type === 'makers'
+  const makerIds = makers ? await getMakerShopIds() : null
   const supabase = await createClient()
 
   let query = supabase
@@ -43,6 +67,8 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
     const search = params.q.replace(/[\\%_]/g, character => `\\${character}`)
     query = query.ilike('name', `%${search}%`)
   }
+
+  if (makerIds) query = query.in('id', makerIds.length ? makerIds : ['00000000-0000-0000-0000-000000000000'])
 
   if (params.invoice === '1') {
     query = query.not('eik', 'is', null)
@@ -93,15 +119,27 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
       {typeof params.q === 'string' && params.q.trim() && <SearchImpression area="stores" count={shops?.length ?? 0} />}
       {/* Header */}
       <div className="mb-8">
-        <h1 className="text-3xl font-black mb-2">Онлайн магазини</h1>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>
-          {shops?.length ?? 0} магазина в платформата
+        <h1 className="text-3xl font-semibold text-ink mb-2">{makers ? 'Производители' : 'Онлайн магазини'}</h1>
+        <p className="text-sm max-w-2xl" style={{ color: 'var(--muted)' }}>
+          {makers
+            ? `${shops?.length ?? 0} ${shops?.length === 1 ? 'магазин изпълнява' : 'магазина изпълняват'} поръчки по заявка: предлагат услуги за 3D печат или вече са изпратили оферта по заявка.`
+            : `${shops?.length ?? 0} магазина в платформата`}
         </p>
+        <div role="tablist" aria-label="Вид магазини" className="mt-5 inline-flex rounded-lg border border-line bg-subtle p-1">
+          {[{ href: '/stores', label: 'Всички магазини', active: !makers }, { href: '/stores?type=makers', label: 'Изпълняват поръчки', active: makers }].map(tab => (
+            <Link key={tab.href} href={tab.href} role="tab" aria-selected={tab.active}
+              className={cn('inline-flex h-9 items-center rounded-md px-4 text-sm font-medium transition-colors',
+                tab.active ? 'bg-white text-ink shadow-xs' : 'text-muted hover:text-ink')}>
+              {tab.label}
+            </Link>
+          ))}
+        </div>
       </div>
 
       {/* Search + Filters */}
       <div className="flex flex-col sm:flex-row gap-3 mb-8">
         <form action="/stores" method="GET" className="flex flex-1 gap-3">
+          {makers && <input type="hidden" name="type" value="makers" />}
           <div
             className="flex flex-1 rounded-xl overflow-hidden"
             style={{ background: 'var(--bg2)', border: '1.5px solid var(--border)' }}

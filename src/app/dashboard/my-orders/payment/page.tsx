@@ -30,7 +30,7 @@ export default async function PaymentResult({ searchParams }: { searchParams: Pr
   const title = success ? 'Плащането е успешно' : waiting ? 'Очакваме потвърждение' : 'Няма потвърдена поръчка'
 
   return (
-    <main className="max-w-2xl mx-auto px-4 py-12">
+    <div className="max-w-2xl">
       <section className="rounded-2xl border p-6 sm:p-8" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
         <h1 className="text-2xl font-black mb-4">{title}</h1>
         {success && order ? (
@@ -53,6 +53,6 @@ export default async function PaymentResult({ searchParams }: { searchParams: Pr
           <Link className="text-sm font-bold" href="/">Продължи да пазаруваш</Link>
         </div>
       </section>
-    </main>
+    </div>
   )
 }

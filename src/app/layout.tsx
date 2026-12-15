@@ -87,7 +87,7 @@ const websiteJsonLd = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="bg" className={`${onest.variable} ${plexMono.variable}`}>
+    <html lang="bg" data-scroll-behavior="smooth" className={`${onest.variable} ${plexMono.variable}`}>
       <body className="pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0" suppressHydrationWarning>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />

@@ -51,7 +51,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
     <div>
       <OrderRefresh />
       <div className="mb-5">
-        <h2 className="text-lg font-bold">Поръчки</h2>
+        <h1 className="text-2xl font-semibold text-ink">Поръчки</h1>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>Всички поръчки в платформата</p>
       </div>
 

@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowLeft, Save, LogOut, User, Store, Building2, Lock, Upload, X, CreditCard, ExternalLink, PauseCircle, Trash2, AlertTriangle, Landmark, CheckCircle2 } from 'lucide-react'
+import { Save, LogOut, User, Store, Building2, Lock, Upload, X, CreditCard, ExternalLink, PauseCircle, Trash2, AlertTriangle, Landmark, CheckCircle2 } from 'lucide-react'
 import { compressImage } from '@/lib/image-compress'
 
 type Tab = 'profile' | 'shop' | 'company' | 'billing' | 'password'
@@ -360,15 +360,11 @@ export default function SettingsPage() {
   ]
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
+    <div className="max-w-2xl">
       {/* Header */}
       <div className="flex items-center gap-3 mb-8">
-        <Link href="/dashboard" className="p-2 rounded-lg hover:opacity-80"
-          style={{ background: 'var(--bg3)', color: 'var(--text)' }}>
-          <ArrowLeft size={18} />
-        </Link>
         <div>
-          <h1 className="text-2xl font-black">Настройки</h1>
+          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Настройки</h1>
           <p className="text-sm" style={{ color: 'var(--muted)' }}>Управлявай профила и магазина си</p>
         </div>
       </div>

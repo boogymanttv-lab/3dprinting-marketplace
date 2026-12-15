@@ -16,12 +16,20 @@ import {
   Plus, LogOut, LayoutDashboard, Settings, ChevronDown, Package, Heart, Shield, Gem, ClipboardList, ArrowRight,
 } from 'lucide-react'
 
-// Primary navigation. "Изработка по поръчка" leads: custom manufacturing is the main path.
+// Primary navigation. Custom manufacturing leads; open requests and "how it works" join on wide screens.
 const PRIMARY_LINKS = [
-  { href: '/requests', label: 'Изработка по поръчка', match: (p: string) => p.startsWith('/requests') },
-  { href: '/#catalog', label: 'Готови изделия', match: (p: string) => p.startsWith('/listings') || p.startsWith('/category') },
-  { href: '/stores', label: 'Производители', match: (p: string) => p.startsWith('/stores') || p.startsWith('/grad') },
-  { href: '/#kak-raboti', label: 'Как работи', match: () => false, wide: true },
+  { href: '/custom', label: 'Изработка по поръчка', match: (p: string) => p === '/custom' || p === '/requests/new' },
+  { href: '/listings', label: 'Каталог', match: (p: string) => p.startsWith('/listings') || p.startsWith('/category') || p.startsWith('/grad') },
+  { href: '/requests', label: 'Отворени заявки', match: (p: string) => p.startsWith('/requests') && p !== '/requests/new', wide: true },
+  { href: '/stores?type=makers', label: 'Производители', match: (p: string) => p.startsWith('/stores') },
+  { href: '/how-it-works', label: 'Как работи', match: (p: string) => p === '/how-it-works', wide: true },
+]
+
+// Shown only in the mobile menu, after the primary links.
+const MORE_LINKS = [
+  { href: '/stores', label: 'Всички магазини' },
+  { href: '/help', label: 'Помощен център' },
+  { href: '/plans', label: 'За производители' },
 ]
 
 export function Navbar() {
@@ -124,13 +132,14 @@ export function Navbar() {
   const requestHref = '/requests/new'
 
   const accountLinks = user ? [
-    ...(hasShop ? [{ href: '/dashboard', label: 'Моят магазин', icon: LayoutDashboard }] : []),
+    { href: '/account', label: 'Моят профил', icon: UserIcon },
+    { href: '/dashboard/my-orders', label: 'Моите поръчки', icon: Package },
+    { href: '/account/requests', label: 'Моите заявки', icon: ClipboardList },
+    { href: '/favorites', label: 'Любими', icon: Heart },
+    ...(hasShop ? [{ href: '/dashboard', label: 'Табло на магазина', icon: LayoutDashboard }] : []),
     ...(hasShop ? [{ href: '/dashboard/credits', label: 'Кредити', icon: Gem, meta: (credits ?? 0).toLocaleString('bg-BG') }] : []),
     ...(!hasShop ? [{ href: '/plans', label: 'Отвори магазин', icon: Store }] : []),
     ...(isAdmin ? [{ href: '/admin', label: 'Админ панел', icon: Shield }] : []),
-    { href: '/requests?tab=mine', label: 'Моите заявки', icon: ClipboardList },
-    { href: '/dashboard/my-orders', label: 'Моите поръчки', icon: Package },
-    { href: '/favorites', label: 'Любими', icon: Heart },
     { href: '/dashboard/settings', label: 'Настройки', icon: Settings },
   ] : []
 
@@ -148,12 +157,12 @@ export function Navbar() {
               {PRIMARY_LINKS.map(link => {
                 const active = link.match(pathname)
                 return (
-                  <li key={link.href} className={cn(link.wide && 'hidden xl:block')}>
+                  <li key={link.href} className={cn(link.wide && (user ? 'hidden 2xl:block' : 'hidden xl:block'))}>
                     <Link
                       href={link.href}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'relative inline-flex h-10 items-center rounded-md px-3 text-[14px] font-medium transition-colors',
+                        'relative inline-flex h-10 items-center rounded-md px-3 text-[14px] font-medium whitespace-nowrap transition-colors',
                         active ? 'text-ink' : 'text-muted hover:text-ink',
                         active && 'after:absolute after:inset-x-3 after:-bottom-[13px] after:h-0.5 after:bg-gold',
                       )}
@@ -294,13 +303,16 @@ export function Navbar() {
                 </Link>
               </li>
             ))}
-            <li>
-              <Link href="/plans" onClick={() => setMenuOpen(false)}
-                className="flex items-center justify-between border-b border-line py-3.5 text-base font-medium text-ink">
-                За производители
-                <ArrowRight size={16} className="text-muted" aria-hidden="true" />
-              </Link>
-            </li>
+            {MORE_LINKS.map(link => (
+              <li key={link.href}>
+                <Link href={link.href} onClick={() => setMenuOpen(false)}
+                  aria-current={pathname === link.href ? 'page' : undefined}
+                  className="flex items-center justify-between border-b border-line py-3.5 text-[15px] text-muted">
+                  {link.label}
+                  <ArrowRight size={16} className="text-muted" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
           </ul>
 
           {user ? (
@@ -345,10 +357,10 @@ export function Navbar() {
         <ul className="mx-auto grid h-16 max-w-md grid-cols-5 items-stretch">
           {[
             { href: '/', icon: Home, label: 'Начало', active: pathname === '/' },
-            { href: '/#catalog', icon: LayoutGrid, label: 'Каталог', active: pathname.startsWith('/category') || pathname.startsWith('/listings') },
+            { href: '/listings', icon: LayoutGrid, label: 'Каталог', active: pathname.startsWith('/category') || pathname.startsWith('/listings') },
             { href: requestHref, icon: PencilRuler, label: 'Поръчай', active: pathname.startsWith('/requests'), primary: true },
             { href: '/messages', icon: MessageCircle, label: 'Съобщения', active: pathname.startsWith('/messages') },
-            { href: user ? '/dashboard/settings' : '/login', icon: UserIcon, label: 'Профил', active: pathname.startsWith('/dashboard') || pathname === '/login' },
+            { href: user ? '/account' : '/login', icon: UserIcon, label: 'Профил', active: pathname.startsWith('/account') || pathname.startsWith('/dashboard') || pathname.startsWith('/admin') || pathname === '/login' },
           ].map(item => (
             <li key={item.label} className="flex">
               <Link

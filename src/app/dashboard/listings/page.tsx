@@ -36,7 +36,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
   const activeCount = listings?.filter(l => l.is_active).length ?? 0
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8">
+    <div className="max-w-5xl">
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <div>
@@ -45,7 +45,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
             <span>/</span>
             <span>Мои обяви</span>
           </div>
-          <h1 className="text-2xl font-black">Мои обяви</h1>
+          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Продукти и обяви</h1>
           {maxListings && (
             <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>
               {activeCount} / {maxListings} активни обяви

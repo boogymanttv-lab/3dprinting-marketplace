@@ -8,7 +8,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { formatPrice, formatRelativeTime, formatDate } from '@/lib/utils'
 import { ORDER_STATUS_LABELS, type OrderStatus } from '@/types'
-import { ArrowLeft, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -226,15 +226,12 @@ export default async function MyOrdersPage({ searchParams }: Props) {
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
+    <div className="max-w-3xl">
       <OrderRefresh />
       {/* Header */}
       <div className="flex items-center gap-3 mb-8">
-        <Link href="/" className="p-2 rounded-lg" style={{ background: 'var(--bg3)', color: 'var(--text)', textDecoration: 'none' }}>
-          <ArrowLeft size={18} />
-        </Link>
         <div>
-          <h1 className="text-2xl font-black">Моите поръчки</h1>
+          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Моите поръчки</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>
             {orders?.length ?? 0} поръчки общо
           </p>

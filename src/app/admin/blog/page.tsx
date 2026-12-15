@@ -16,7 +16,7 @@ export default async function AdminBlogPage() {
   return (
     <div>
       <div className="mb-5">
-        <h2 className="text-lg font-bold">Блог</h2>
+        <h1 className="text-2xl font-semibold text-ink">Блог</h1>
         <p className="text-sm" style={{ color: 'var(--muted)' }}>
           Статии за SEO. Публикуват се на /blog и влизат автоматично в sitemap.
         </p>

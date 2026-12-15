@@ -36,7 +36,7 @@ export default async function ReviewPage({ params }: Props) {
   if (existing) redirect('/dashboard/my-orders')
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-8">
+    <div className="max-w-lg">
       {/* Header */}
       <div className="flex items-center gap-3 mb-8">
         <Link href="/dashboard/my-orders"
@@ -45,7 +45,7 @@ export default async function ReviewPage({ params }: Props) {
           <ArrowLeft size={18} />
         </Link>
         <div>
-          <h1 className="text-2xl font-black">Остави ревю</h1>
+          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Остави ревю</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>
             Помогни на другите купувачи
           </p>

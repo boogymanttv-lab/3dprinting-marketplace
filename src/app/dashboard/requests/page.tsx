@@ -2,7 +2,6 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { formatPrice, formatRelativeTime } from '@/lib/utils'
-import { ArrowLeft } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,7 +38,7 @@ export default async function DashboardRequestsPage({ searchParams }: Props) {
   // Оферти, изпратени от този магазин
   const { data: myOffers } = await supabase
     .from('request_offers')
-    .select('*, request:requests(id, title, status)')
+    .select('*, request:requests!request_offers_request_id_fkey(id, title, status)')
     .eq('shop_id', shop.id)
     .order('created_at', { ascending: false })
 
@@ -56,13 +55,10 @@ export default async function DashboardRequestsPage({ searchParams }: Props) {
   const availableRequests = (openRequests ?? []).filter(r => !offeredRequestIds.has(r.id))
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className="max-w-4xl">
       <div className="flex items-center gap-3 mb-8">
-        <Link href="/dashboard" className="p-2 rounded-lg" style={{ background: 'var(--bg3)', color: 'var(--text)', textDecoration: 'none' }}>
-          <ArrowLeft size={18} />
-        </Link>
         <div>
-          <h1 className="text-2xl font-black">Заявки</h1>
+          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Заявки и оферти</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>{shop.name}</p>
         </div>
       </div>

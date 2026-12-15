@@ -83,7 +83,7 @@ export function SearchBar({ defaultValue = '', autoFocus, onNavigate, size = 'md
   function navigate(item: typeof allItems[0]) {
     setOpen(false)
     onNavigate?.()
-    if (item.type === 'category') router.push(`/?category=${item.slug}`)
+    if (item.type === 'category') router.push(`/listings?category=${item.slug}`)
     else {
       trackCatalogSelection('search_suggestions', item.id, results?.listings.findIndex(listing => listing.id === item.id))
       router.push(`/listings/${item.id}`)
@@ -94,7 +94,7 @@ export function SearchBar({ defaultValue = '', autoFocus, onNavigate, size = 'md
     setOpen(false)
     if (!query.trim()) return
     onNavigate?.()
-    router.push(`/?q=${encodeURIComponent(query.trim())}#catalog`)
+    router.push(`/listings?q=${encodeURIComponent(query.trim())}`)
   }
 
   const tall = size === 'lg'

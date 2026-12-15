@@ -5,15 +5,20 @@ import { AdminListingsTable, type AdminListingRow } from '@/components/admin/Adm
 
 export const dynamic = 'force-dynamic'
 
-export default async function AdminListingsPage() {
+export default async function AdminListingsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const { status } = await searchParams
+  const flaggedOnly = status === 'flagged'
   const { user, role } = await getCurrentUserAndRole()
   if (!user) redirect('/login?redirectTo=/admin/listings')
   if (!hasMinRole(role, 'moderator')) redirect('/admin')
 
   const admin = createAdminClient()
-  const { data: listings } = await admin
+  let query = admin
     .from('listings')
     .select('id, title, price, currency, is_active, moderation_status, moderation_note, created_at, shop:shops(name, slug), category:categories(name)')
+  // "Модерация": listings a moderator returned to the seller for changes.
+  if (flaggedOnly) query = query.eq('moderation_status', 'flagged')
+  const { data: listings } = await query
     .order('created_at', { ascending: false })
     .limit(200)
 
@@ -38,8 +43,12 @@ export default async function AdminListingsPage() {
   return (
     <div>
       <div className="mb-5">
-        <h2 className="text-lg font-bold">Обяви</h2>
-        <p className="text-sm" style={{ color: 'var(--muted)' }}>{rows.length} последни обяви в платформата</p>
+        <h1 className="text-2xl font-semibold text-ink">{flaggedOnly ? 'Модерация' : 'Обяви'}</h1>
+        <p className="text-sm" style={{ color: 'var(--muted)' }}>
+          {flaggedOnly
+            ? `${rows.length} ${rows.length === 1 ? 'обява е върната' : 'обяви са върнати'} на продавача за редакция`
+            : `${rows.length} последни обяви в платформата`}
+        </p>
       </div>
       <AdminListingsTable listings={rows} viewerRole={role} />
     </div>

@@ -32,11 +32,13 @@ export default async function AdminDashboardPage() {
     { label: 'Непотвърдени имейли', value: unverifiedUsers, icon: <UserX size={18} />, color: 'var(--danger)', href: '/admin/users' },
     { label: 'Общо обяви', value: listingsCount ?? 0, icon: <Package size={18} />, color: 'var(--accent)', href: '/admin/listings' },
     { label: 'Активни магазини', value: `${activeShopsCount ?? 0} / ${totalShopsCount ?? 0}`, icon: <Store size={18} />, color: 'var(--muted)', href: '/admin/shops' },
-    { label: 'Обяви за преглед', value: flaggedCount ?? 0, icon: <Flag size={18} />, color: 'var(--warning)', href: '/admin/listings' },
+    { label: 'Обяви за преглед', value: flaggedCount ?? 0, icon: <Flag size={18} />, color: 'var(--warning)', href: '/admin/listings?status=flagged' },
     { label: 'Общо поръчки', value: ordersCount ?? 0, icon: <ShoppingBag size={18} />, color: '#5B4BB7', href: '/admin/orders' },
   ]
 
   return (
+    <div>
+    <h1 className="mb-6 text-2xl font-semibold text-ink">Администрация</h1>
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
       {stats.map(s => (
         <Link
@@ -52,6 +54,7 @@ export default async function AdminDashboardPage() {
           <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>{s.label}</p>
         </Link>
       ))}
+    </div>
     </div>
   )
 }

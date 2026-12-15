@@ -5,8 +5,7 @@ import { trackAnalytics } from '@/lib/analytics'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { X, Plus, ArrowLeft } from 'lucide-react'
-import Link from 'next/link'
+import { X, Plus } from 'lucide-react'
 import { MATERIAL_LABELS, type MaterialType } from '@/types'
 import { compressImage } from '@/lib/image-compress'
 
@@ -178,14 +177,10 @@ export default function NewListingPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
+    <div className="max-w-2xl">
       <div className="flex items-center gap-3 mb-8">
-        <Link href="/dashboard" className="p-2 rounded-lg hover:opacity-80 transition-opacity"
-          style={{ background: 'var(--bg3)', color: 'var(--text)' }}>
-          <ArrowLeft size={18} />
-        </Link>
         <div>
-          <h1 className="text-2xl font-black">Нова обява</h1>
+          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Нова обява</h1>
           <p className="text-sm" style={{ color: 'var(--muted)' }}>Попълни информацията за продукта</p>
         </div>
       </div>

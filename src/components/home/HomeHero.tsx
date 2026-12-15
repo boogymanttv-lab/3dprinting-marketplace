@@ -25,7 +25,7 @@ export function HomeHero() {
             <ButtonLink href="/requests/new" variant="accent" size="lg" trailing={<ArrowRight size={17} aria-hidden="true" />}>
               Заяви изработка
             </ButtonLink>
-            <ButtonLink href="#catalog" variant="secondary" size="lg">
+            <ButtonLink href="/listings" variant="secondary" size="lg">
               Разгледай готови изделия
             </ButtonLink>
           </div>

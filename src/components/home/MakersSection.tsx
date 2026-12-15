@@ -23,13 +23,14 @@ interface Props {
   shopCount: number
   cityCount: number
   cities: CityEntry[]
+  tone?: 'white' | 'subtle'
 }
 
 function plural(n: number, one: string, many: string) {
   return n === 1 ? one : many
 }
 
-export function MakersSection({ makers, shopCount, cityCount, cities }: Props) {
+export function MakersSection({ makers, shopCount, cityCount, cities, tone = 'subtle' }: Props) {
   if (makers.length === 0) return null
 
   const reach = cityCount > 0
@@ -37,7 +38,7 @@ export function MakersSection({ makers, shopCount, cityCount, cities }: Props) {
     : `${shopCount} ${plural(shopCount, 'активен магазин', 'активни магазина')}.`
 
   return (
-    <Section tone="subtle" aria-labelledby="makers-title" className="border-y border-line">
+    <Section tone={tone} aria-labelledby="makers-title" className={tone === 'subtle' ? 'border-y border-line' : 'border-t border-line'}>
       <Container>
         <SectionHeader
           id="makers-title"
@@ -45,7 +46,7 @@ export function MakersSection({ makers, shopCount, cityCount, cities }: Props) {
           title="Работилници и магазини с 3D принтери"
           description={`Разгледай профилите, изделията и отзивите им. ${reach}`}
           action={
-            <ButtonLink href="/stores" variant="secondary" trailing={<ArrowRight size={16} aria-hidden="true" />}>
+            <ButtonLink href="/stores?type=makers" variant="secondary" trailing={<ArrowRight size={16} aria-hidden="true" />}>
               Всички производители
             </ButtonLink>
           }
