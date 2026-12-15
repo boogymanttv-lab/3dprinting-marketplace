@@ -32,13 +32,13 @@ test('Production additions on a populated synthetic PostgreSQL baseline', {
   const existing = await one(`select (select jsonb_agg(to_jsonb(p) order by p.id) from plans p) as plans,
     (select count(*) from profiles) as profiles, (select count(*) from orders) as orders,
     (select array_agg(id order by id) from listings where is_active) as listings`)
-  const files004c = ['01-live-billing','02-stock-and-notifications','03-email-and-finance','04-legacy-card-continuity'].map(part =>
+  const files004c = ['01-live-billing','02-stock-and-notifications','03-email-and-finance'].map(part =>
     readFileSync(file('production/004c-' + part + '.sql'),'utf8'))
   await assert.rejects(db.exec(files004c[0]), /Expected verified Production/)
   await db.exec(`rollback; set printingbg.supabase_project_ref='gyzjiwuaczfjrkztwjzm';
-    set printingbg.live_account='acct_fixture'; set printingbg.legacy_account='acct_fixture';`)
+    set printingbg.live_account='acct_1UhCsLPRwYpkvvAO';`)
   await assert.rejects(db.exec(files004c[0]), /Expected verified Production/)
-  await db.exec("rollback; set printingbg.legacy_account='acct_legacy';")
+  await db.exec("rollback; set printingbg.live_account='acct_fixture';")
   for (const sql of files004c) await db.exec(sql)
 
   assert.deepEqual(await one(`select (select jsonb_agg(to_jsonb(p) order by p.id) from plans p) as plans,
@@ -85,12 +85,7 @@ test('Production additions on a populated synthetic PostgreSQL baseline', {
   assert.equal((await one('select is_active from listings where id=$1',[listing])).is_active,true)
   const order = { shop_id:shop,buyer_id:buyer,listing_id:listing,listing_title:'Widget',listing_price:25,
     quantity:1,total_amount:25,payment_method:'cod',needs_invoice:false }
-  const legacyOrder = { ...order, platform_fee:2.5,seller_amount:22.5 }
-  const receive = (intent) => one('select apply_legacy_card_order($1,$2) as id',[intent,legacyOrder])
-  assert.ok((await receive('pi_backlog')).id)
-  assert.equal((await receive('pi_backlog')).id,null)
-  assert.equal((await receive('pi_legacy')).id,null)
-  assert.equal((await receive('pi_fixture')).id,null)
+  assert.equal((await one("select count(*)::int as n from pg_proc where proname='apply_legacy_card_order'")).n,0)
   assert.equal((await one('select quantity from listings where id=$1',[listing])).quantity,1)
   assert.equal((await one('select count(*)::int as n from order_notifications')).n,2)
   const item = { listing_id:listing,listing_title:'Widget',listing_price:25,quantity:1 }

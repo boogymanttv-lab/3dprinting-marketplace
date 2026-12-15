@@ -336,26 +336,33 @@ test('paid email renders escaped content and exact order links, then retries saf
   assert.deepEqual(outcomes,['retry','test_sent','test_sent','test_sent'])
 })
 
-test('Live requires production, a separate verified legacy account and opt-in per seller', () => {
+test('Live requires production, a single verified account, a runtime live key and opt-in per seller', () => {
   const shop = randomUUID()
   const env = {
     STRIPE_MODE: 'live', VERCEL_ENV: 'production',
     NEXT_PUBLIC_APP_URL: 'https://www.3dprintingbg.com',
     NEXT_PUBLIC_SUPABASE_URL: 'https://gyzjiwuaczfjrkztwjzm.supabase.co',
     NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_fixture', SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_fixture',
-    PRINTINGBG_STRIPE_LIVE_ACCOUNT: 'acct_new', PRINTINGBG_LEGACY_STRIPE_ACCOUNT: 'acct_legacy',
+    PRINTINGBG_STRIPE_LIVE_ACCOUNT: 'acct_new',
     PRINTINGBG_STRIPE_LIVE_KEY: 'sk_live_' + randomUUID().replaceAll('-',''),
     PRINTINGBG_LIVE_PILOT_SHOPS: shop,
   }
   assert.equal(policy.liveSettings(env).platform, 'acct_new')
+  const restricted = 'rk_live_' + randomUUID().replaceAll('-','')
+  assert.equal(policy.liveSettings({ ...env, PRINTINGBG_STRIPE_LIVE_KEY: restricted }).key, restricted)
+  assert.throws(() => policy.liveSettings({ ...env, PRINTINGBG_STRIPE_LIVE_KEY: restricted,
+    PRINTINGBG_STRIPE_LIVE_READONLY_KEY: restricted }))
+  assert.equal(policy.liveSettings({ ...env, PRINTINGBG_STRIPE_LIVE_KEY: restricted,
+    PRINTINGBG_STRIPE_LIVE_READONLY_KEY: 'rk_live_' + randomUUID().replaceAll('-','') }).key, restricted)
   for (const patch of [
     { VERCEL_ENV: 'preview' },
     { NEXT_PUBLIC_APP_URL: 'http://localhost:3000' },
     { NEXT_PUBLIC_SUPABASE_URL: 'https://hyhystfcjefqafteuhlo.supabase.co' },
-    { PRINTINGBG_LEGACY_STRIPE_ACCOUNT: 'acct_new' },
-    { PRINTINGBG_LEGACY_STRIPE_ACCOUNT: undefined },
+    { PRINTINGBG_STRIPE_LIVE_ACCOUNT: 'acct_1UhCsLPRwYpkvvAO' },
     { PRINTINGBG_STRIPE_SANDBOX_ACCOUNT: 'acct_new' },
     { PRINTINGBG_STRIPE_LIVE_KEY: 'sk_test_fixture' },
+    { PRINTINGBG_STRIPE_LIVE_KEY: 'rk_test_fixture' },
+    { PRINTINGBG_STRIPE_LIVE_KEY: undefined },
   ]) assert.throws(() => policy.liveSettings({ ...env, ...patch }))
   assert.equal(policy.livePilotAllows(env, 'CARD', shop), false)
   const enabled = { ...env, PRINTINGBG_ENABLE_LIVE_CARD: 'true' }

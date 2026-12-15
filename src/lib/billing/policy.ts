@@ -68,7 +68,8 @@ export function liveSettings(env: NodeJS.ProcessEnv) {
   check(env.STRIPE_MODE === 'live' && env.VERCEL_ENV === 'production' &&
     allowedKeys && env.NEXT_PUBLIC_APP_URL === productionBase &&
     env.NEXT_PUBLIC_SUPABASE_URL === 'https://' + productionRef + '.supabase.co' &&
-    key && /^sk_live_[a-zA-Z0-9]+$/.test(key) && platform && /^acct_[a-zA-Z0-9]+$/.test(platform) &&
+    key && /^(sk|rk)_live_[a-zA-Z0-9]+$/.test(key) && key !== env.PRINTINGBG_STRIPE_LIVE_READONLY_KEY &&
+    platform && /^acct_[a-zA-Z0-9]+$/.test(platform) &&
     platform !== env.PRINTINGBG_STRIPE_SANDBOX_ACCOUNT &&
     platform !== 'acct_1UhCsLPRwYpkvvAO',
     503, 'Необходима е потвърдена Live конфигурация.')

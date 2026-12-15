@@ -65,16 +65,17 @@ test('legacy tolerates disabled pilot but rejects Sandbox keys, same accounts an
   }
 })
 
-test('old URL dispatches legacy delivery with every pilot flag off; Sandbox remains on its original handler', () => {
-  for (const mode of ['legacy','live','sandbox']) {
+test('old URL is decommissioned in live, delivers legacy only in legacy mode and leaves Sandbox on its handler', () => {
+  const expected = { legacy:'legacy', live:'gone', sandbox:'sandbox' }
+  for (const mode of Object.keys(expected)) {
     const requests = []
     const route = load('app/api/stripe/webhook/route', {
-      '@/lib/billing/legacy':{ productionBilling:() => mode !== 'sandbox' },
-      '@/lib/billing/legacy-webhook':{ legacyWebhook:() => requests.push('legacy') },
+      '@/lib/billing/legacy-webhook':{ legacyWebhook:() => requests.push('legacy'),
+        legacySignatureOnly:() => requests.push('gone') },
       '@/lib/billing/webhook':{ webhook:() => requests.push('sandbox') },
-    })
+    }, { ...env, STRIPE_MODE:mode })
     route.POST(new Request(base))
-    assert.deepEqual(requests,[mode === 'sandbox' ? 'sandbox' : 'legacy'])
+    assert.deepEqual(requests,[expected[mode]])
   }
 })
 
