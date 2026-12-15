@@ -1,11 +1,12 @@
-import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import Image from 'next/image'
-import { MapPin, Star, Package, ShoppingBag, Search } from 'lucide-react'
+import { MapPin, Star, Search } from 'lucide-react'
 import type { Metadata } from 'next'
-import { StoreFilters } from '@/components/stores/StoreFilters'
+import { Badge } from '@/components/ui/Badge'
+import { buttonClass, ButtonLink } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/States'
 import { VerifiedSellerBadge } from '@/components/shops/VerifiedSellerBadge'
 import { SearchImpression } from '@/components/analytics/CatalogAnalytics'
 import { unstable_cache } from 'next/cache'
@@ -114,173 +115,93 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
 
   const cities = [...new Set(allShops?.map(s => s.city).filter(Boolean))].sort()
 
+  const hasFilter = !!(params.q || params.city || params.sort || params.invoice)
+  const control = 'h-11 rounded-lg border border-line-strong bg-white px-3.5 text-[15px] text-ink focus:border-ink focus:outline-none focus:ring-4 focus:ring-gold/15'
+
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 md:py-10">
       {typeof params.q === 'string' && params.q.trim() && <SearchImpression area="stores" count={shops?.length ?? 0} />}
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-semibold text-ink mb-2">{makers ? 'Производители' : 'Онлайн магазини'}</h1>
-        <p className="text-sm max-w-2xl" style={{ color: 'var(--muted)' }}>
+
+      <header className="mb-8">
+        <p className="eyebrow mb-3">Продавачи</p>
+        <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.02em] text-ink">{makers ? 'Производители' : 'Магазини'}</h1>
+        <p className="mt-2 max-w-2xl text-[15px] text-muted">
           {makers
-            ? `${shops?.length ?? 0} ${shops?.length === 1 ? 'магазин изпълнява' : 'магазина изпълняват'} поръчки по заявка: предлагат услуги за 3D печат или вече са изпратили оферта по заявка.`
-            : `${shops?.length ?? 0} магазина в платформата`}
+            ? 'Магазини, които изпълняват поръчки по заявка: предлагат услуги за 3D печат или вече са изпратили оферта.'
+            : 'Магазини за 3D изделия, принтери и материали от цялата страна.'}
         </p>
-        <div role="tablist" aria-label="Вид магазини" className="mt-5 inline-flex rounded-lg border border-line bg-subtle p-1">
+        <nav aria-label="Вид магазини" className="mt-5 inline-flex rounded-lg border border-line bg-subtle p-1">
           {[{ href: '/stores', label: 'Всички магазини', active: !makers }, { href: '/stores?type=makers', label: 'Изпълняват поръчки', active: makers }].map(tab => (
-            <Link key={tab.href} href={tab.href} role="tab" aria-selected={tab.active}
-              className={cn('inline-flex h-9 items-center rounded-md px-4 text-sm font-medium transition-colors',
-                tab.active ? 'bg-white text-ink shadow-xs' : 'text-muted hover:text-ink')}>
+            <Link key={tab.href} href={tab.href} aria-current={tab.active ? 'page' : undefined}
+              className={cn('inline-flex h-9 items-center rounded-md px-4 text-sm font-medium transition-colors', tab.active ? 'bg-white text-ink shadow-raised' : 'text-muted hover:text-ink')}>
               {tab.label}
             </Link>
           ))}
+        </nav>
+      </header>
+
+      <form action="/stores" method="GET" role="search" aria-label="Филтри за магазини" className="mb-6 grid gap-3 rounded-xl border border-line bg-subtle p-3 md:grid-cols-[minmax(0,1fr)_200px_200px_auto_auto] md:items-center">
+        {makers && <input type="hidden" name="type" value="makers" />}
+        <div className="relative">
+          <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+          <input name="q" type="search" defaultValue={params.q} aria-label="Търси магазин" placeholder="Търси магазин по име" className={`${control} w-full pl-10`} />
         </div>
-      </div>
+        <select name="city" defaultValue={params.city ?? ''} aria-label="Град" className={control}>
+          <option value="">Всички градове</option>
+          {cities.map(city => <option key={city} value={city!}>{city}</option>)}
+        </select>
+        <select name="sort" defaultValue={params.sort ?? ''} aria-label="Подредба" className={control}>
+          <option value="">Най-високо оценени</option>
+          <option value="listings">Най-много обяви</option>
+          <option value="sales">Най-много продажби</option>
+        </select>
+        <label className="flex h-11 items-center gap-2 px-1 text-sm text-ink">
+          <input type="checkbox" name="invoice" value="1" defaultChecked={params.invoice === '1'} className="size-4 accent-[#0A0A0A]" /> С фактура
+        </label>
+        <button type="submit" className={buttonClass('primary', 'md')}>Приложи</button>
+      </form>
 
-      {/* Search + Filters */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-8">
-        <form action="/stores" method="GET" className="flex flex-1 gap-3">
-          {makers && <input type="hidden" name="type" value="makers" />}
-          <div
-            className="flex flex-1 rounded-xl overflow-hidden"
-            style={{ background: 'var(--bg2)', border: '1.5px solid var(--border)' }}
-          >
-            <span className="flex items-center pl-4" style={{ color: 'var(--muted)' }}>
-              <Search size={16} />
-            </span>
-            <input
-              name="q"
-              defaultValue={params.q}
-              className="flex-1 bg-transparent px-3 py-3 text-sm outline-none"
-              style={{ color: 'var(--text)' }}
-              placeholder="Търси магазин..."
-            />
-          </div>
+      <p className="mb-4 text-sm text-muted" aria-live="polite">
+        {shops?.length ?? 0} {shops?.length === 1 ? 'магазин' : 'магазина'}
+        {hasFilter && <> · <Link href={makers ? '/stores?type=makers' : '/stores'} className="font-medium text-ink underline underline-offset-2">изчисти филтрите</Link></>}
+      </p>
 
-          {cities.length > 0 && (
-            <select
-              name="city"
-              defaultValue={params.city ?? ''}
-              className="rounded-xl px-4 py-3 text-sm outline-none appearance-none"
-              style={{ background: 'var(--bg2)', border: '1.5px solid var(--border)', color: 'var(--text)', minWidth: '140px' }}
-            >
-              <option value="">Всички градове</option>
-              {cities.map(city => (
-                <option key={city} value={city!}>{city}</option>
-              ))}
-            </select>
-          )}
-
-          <button
-            type="submit"
-            className="px-5 py-3 rounded-xl text-sm font-bold"
-            style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none' }}
-          >
-            Търси
-          </button>
-        </form>
-      </div>
-
-      <Suspense fallback={null}>
-        <StoreFilters />
-      </Suspense>
-
-      {/* Grid */}
       {shops && shops.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {shops.map(shop => (
-            <Link key={shop.id} href={`/stores/${shop.slug}`} className="h-full">
-              <div
-                className="rounded-2xl border p-5 h-full flex flex-col transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-                style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
-              >
-                {/* Avatar */}
-                <div
-                  className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-4 overflow-hidden relative flex-shrink-0"
-                  style={{ background: shop.logo_url ? 'var(--bg3)' : 'var(--bg3)' }}
-                >
-                  {shop.logo_url
-                    ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="56px" className="object-cover" />
-                    : null
-                  }
-                </div>
-
-                {/* Name + Plan */}
-                <div className="flex items-start justify-between gap-2 mb-1">
-                  <h3 className="font-bold text-base leading-tight">{shop.name}</h3>
-                  {shop.plan?.id !== 'free' && (
-                    <span
-                      className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0"
-                      style={{ background: 'rgba(122,90,30,0.15)', color: 'var(--accent)' }}
-                    >
-                      {shop.plan?.name}
-                    </span>
-                  )}
-                </div>
-
-                {shop.stripe_connect_charges_enabled && (
-                  <div className="mb-1">
-                    <VerifiedSellerBadge />
+            <li key={shop.id}>
+              <Link href={`/stores/${shop.slug}`} className="flex h-full flex-col rounded-xl border border-line bg-white p-5 transition-colors hover:border-line-strong">
+                <div className="flex items-start gap-3">
+                  <span className="relative inline-flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-subtle text-base font-semibold text-muted">
+                    {shop.logo_url ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="48px" className="object-cover" /> : shop.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="truncate font-medium text-ink">{shop.name}</h2>
+                    <p className="mt-0.5 flex items-center gap-1 text-[13px] text-muted">
+                      {shop.city && <><MapPin size={12} aria-hidden="true" />{shop.city}</>}
+                    </p>
                   </div>
-                )}
-
-                {/* Description */}
-                {shop.description && (
-                  <p className="text-xs leading-relaxed mb-3 line-clamp-2" style={{ color: 'var(--muted)' }}>
-                    {shop.description}
+                </div>
+                {(shop.stripe_connect_charges_enabled || (shop.plan?.id && shop.plan.id !== 'free')) && (
+                  <p className="mt-3 flex flex-wrap items-center gap-2">
+                    {shop.stripe_connect_charges_enabled && <VerifiedSellerBadge />}
+                    {shop.plan?.id && shop.plan.id !== 'free' && <Badge variant="gold">{shop.plan.name}</Badge>}
                   </p>
                 )}
-
-                {/* Meta */}
-                <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-3">
-                  {shop.rating > 0 && (
-                    <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--muted)' }}>
-                      <Star size={11} className="fill-gold text-gold" />
-                      {shop.rating.toFixed(1)}
-                      <span style={{ color: 'var(--border)' }}>·</span>
-                      {shop.review_count} ревюта
-                    </span>
-                  )}
-                  {shop.city && (
-                    <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--muted)' }}>
-                      <MapPin size={11} /> {shop.city}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-auto pt-3 border-t" style={{ borderColor: 'var(--border)' }}>
-                  <div className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--muted)' }}>
-                    <Package size={12} />
-                    <span><strong style={{ color: 'var(--text)' }}>{listingCounts.get(shop.id) ?? 0}</strong> обяви</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--muted)' }}>
-                    <ShoppingBag size={12} />
-                    <span><strong style={{ color: 'var(--text)' }}>{shop.total_sales}</strong> продажби</span>
-                  </div>
-                  {shop.eik && (
-                    <span className="text-xs" style={{ color: 'var(--green)' }}>Фактури</span>
-                  )}
-                </div>
-              </div>
-            </Link>
+                {shop.description && <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-muted">{shop.description}</p>}
+                <dl className="mt-auto flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-[13px] text-muted" style={{ marginTop: 'auto' }}>
+                  {shop.rating > 0 && <div className="flex items-center gap-1"><Star size={12} aria-hidden="true" className="fill-gold text-gold" /><dt className="sr-only">Оценка</dt><dd className="tabular-nums">{shop.rating.toFixed(1)} ({shop.review_count})</dd></div>}
+                  <div><dt className="sr-only">Обяви</dt><dd><span className="font-medium text-ink tabular-nums">{listingCounts.get(shop.id) ?? 0}</span> обяви</dd></div>
+                  {shop.total_sales > 0 && <div><dt className="sr-only">Продажби</dt><dd><span className="font-medium text-ink tabular-nums">{shop.total_sales}</span> продажби</dd></div>}
+                  {shop.eik && <div><dd>Издава фактури</dd></div>}
+                </dl>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
-        <div
-          className="rounded-2xl border p-20 text-center"
-          style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
-        >
-          <p className="font-bold text-lg mb-1">Няма намерени магазини</p>
-          <p className="text-sm" style={{ color: 'var(--muted)' }}>
-            Опитай с различно търсене или{' '}
-            <Link href="/stores" style={{ color: 'var(--accent)' }}>виж всички</Link>
-          </p>
-        </div>
+        <EmptyState title="Няма намерени магазини" description="Опитай с друго търсене или махни част от филтрите." action={<ButtonLink href={makers ? '/stores?type=makers' : '/stores'} variant="secondary">Покажи всички</ButtonLink>} />
       )}
-
-      <style>{`
-        a { text-decoration: none; }
-        .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-      `}</style>
     </div>
   )
 }
