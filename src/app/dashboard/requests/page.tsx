@@ -2,19 +2,17 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { formatPrice, formatRelativeTime } from '@/lib/utils'
+import { DashboardHeader, StatCard } from '@/components/dashboard/PageHeader'
+import { Badge } from '@/components/ui/Badge'
+import { ButtonLink } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/States'
 
 export const dynamic = 'force-dynamic'
 
-const OFFER_STATUS_LABELS: Record<string, string> = {
-  pending: 'Изчаква отговор',
-  accepted: 'Приета ✓',
-  declined: 'Отхвърлена',
-}
-
-const OFFER_STATUS_COLORS: Record<string, { bg: string; text: string }> = {
-  pending: { bg: 'rgba(234,179,8,0.15)', text: 'var(--warning)' },
-  accepted: { bg: 'rgba(34,197,94,0.15)', text: 'var(--success)' },
-  declined: { bg: 'rgba(148,163,184,0.15)', text: 'var(--muted)' },
+const OFFER_STATUS: Record<string, { label: string; variant: 'warning' | 'success' | 'muted' }> = {
+  pending: { label: 'Чака отговор', variant: 'warning' },
+  accepted: { label: 'Приета', variant: 'success' },
+  declined: { label: 'Отхвърлена', variant: 'muted' },
 }
 
 interface Props { searchParams: Promise<{ tab?: string }> }
@@ -54,107 +52,83 @@ export default async function DashboardRequestsPage({ searchParams }: Props) {
 
   const availableRequests = (openRequests ?? []).filter(r => !offeredRequestIds.has(r.id))
 
+  const budget = (r: { budget_min: number | null; budget_max: number | null; currency: string }) =>
+    r.budget_min && r.budget_max ? `${formatPrice(r.budget_min, r.currency)} – ${formatPrice(r.budget_max, r.currency)}`
+      : r.budget_min || r.budget_max ? formatPrice((r.budget_min ?? r.budget_max)!, r.currency) : null
+  const pendingCount = (myOffers ?? []).filter(o => o.status === 'pending').length
+  const acceptedCount = (myOffers ?? []).filter(o => o.status === 'accepted').length
+
+  const tabs = [
+    { key: 'open', label: 'Отворени заявки', count: availableRequests.length, href: '/dashboard/requests' },
+    { key: 'mine', label: 'Моите оферти', count: myOffers?.length ?? 0, href: '/dashboard/requests?tab=mine' },
+  ]
+
   return (
-    <div className="max-w-4xl">
-      <div className="flex items-center gap-3 mb-8">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink md:text-[28px]">Заявки и оферти</h1>
-          <p className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>{shop.name}</p>
-        </div>
+    <div className="max-w-5xl">
+      <DashboardHeader title="Заявки и оферти" description={`${shop.name} · предлагай цена на заявки от купувачи.`} />
+
+      <div className="mb-6 grid grid-cols-3 gap-3">
+        <StatCard label="Отворени за теб" value={availableRequests.length} />
+        <StatCard label="Чакат отговор" value={pendingCount} />
+        <StatCard label="Приети оферти" value={acceptedCount} />
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-1 border-b mb-6" style={{ borderColor: 'var(--border)' }}>
-        {[
-          { key: 'open', label: `Отворени заявки (${availableRequests.length})` },
-          { key: 'mine', label: `Моите оферти (${myOffers?.length ?? 0})` },
-        ].map(t => (
-          <Link
-            key={t.key}
-            href={t.key === 'open' ? '/dashboard/requests' : '/dashboard/requests?tab=mine'}
-            className="px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors"
-            style={{
-              color: tab === t.key ? 'var(--accent)' : 'var(--muted)',
-              borderBottomColor: tab === t.key ? 'var(--accent)' : 'transparent',
-              textDecoration: 'none',
-            }}
-          >
-            {t.label}
+      <nav aria-label="Изглед" className="mb-5 flex gap-1 border-b border-line">
+        {tabs.map(t => (
+          <Link key={t.key} href={t.href} aria-current={tab === t.key ? 'page' : undefined}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${tab === t.key ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
+            {t.label} <span className="ml-1 text-xs text-muted tabular-nums">{t.count}</span>
           </Link>
         ))}
-      </div>
+      </nav>
 
       {tab === 'open' ? (
         availableRequests.length > 0 ? (
-          <div className="space-y-3">
+          <ul className="space-y-3">
             {availableRequests.map(r => (
-              <Link
-                key={r.id}
-                href={`/requests/${r.id}`}
-                className="block rounded-2xl border p-5 transition-all hover:-translate-y-0.5"
-                style={{ background: 'var(--card)', borderColor: 'var(--border)', textDecoration: 'none' }}
-              >
-                <div className="flex items-start justify-between gap-3 mb-1.5">
-                  <h3 className="font-bold text-sm">{r.title}</h3>
-                  <span className="text-xs font-bold px-4 py-1.5 rounded-lg flex-shrink-0" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
-                    Оферирай →
-                  </span>
-                </div>
-                <p className="text-xs line-clamp-2 mb-2" style={{ color: 'var(--muted)' }}>{r.description}</p>
-                <div className="flex flex-wrap items-center gap-3 text-xs" style={{ color: 'var(--muted)' }}>
-                  {r.category && <span>{r.category.name}</span>}
-                  {(r.budget_min || r.budget_max) && (
-                    <span>
-                      {r.budget_min && r.budget_max
-                        ? `${formatPrice(r.budget_min, r.currency)} – ${formatPrice(r.budget_max, r.currency)}`
-                        : formatPrice(r.budget_min ?? r.budget_max, r.currency)}
-                    </span>
-                  )}
-                  {r.quantity && <span>{r.quantity} бр.</span>}
-                  <span className="ml-auto">{r.offer_count} {r.offer_count === 1 ? 'оферта' : 'оферти'} · {formatRelativeTime(r.created_at)}</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-2xl border p-16 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <p className="font-bold text-lg mb-1">Няма нови отворени заявки</p>
-            <p className="text-sm" style={{ color: 'var(--muted)' }}>Провери отново по-късно — купувачите публикуват заявки постоянно.</p>
-          </div>
-        )
-      ) : (
-        (myOffers && myOffers.length > 0) ? (
-          <div className="space-y-3">
-            {myOffers.map(o => {
-              const statusStyle = OFFER_STATUS_COLORS[o.status]
-              return (
-                <Link
-                  key={o.id}
-                  href={`/requests/${o.request_id}`}
-                  className="block rounded-2xl border p-5 transition-all hover:-translate-y-0.5"
-                  style={{ background: 'var(--card)', borderColor: 'var(--border)', textDecoration: 'none' }}
-                >
-                  <div className="flex items-start justify-between gap-3 mb-1.5">
-                    <h3 className="font-bold text-sm">{o.request?.title ?? 'Заявка'}</h3>
-                    <span className="text-xs font-bold px-2.5 py-1 rounded-full flex-shrink-0" style={{ background: statusStyle.bg, color: statusStyle.text }}>
-                      {OFFER_STATUS_LABELS[o.status]}
-                    </span>
+              <li key={r.id}>
+                <Link href={`/requests/${r.id}`} className="block rounded-xl border border-line bg-white p-5 transition-colors hover:border-line-strong">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="font-medium text-ink">{r.title}</h3>
+                    <span className="shrink-0 text-sm font-medium text-ink">Оферирай →</span>
                   </div>
-                  <div className="flex items-center gap-3 text-xs" style={{ color: 'var(--muted)' }}>
-                    <span className="font-bold text-base" style={{ color: 'var(--accent)' }}>{formatPrice(o.price, o.currency)}</span>
+                  <p className="mt-1 line-clamp-2 text-sm text-muted">{r.description}</p>
+                  <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
+                    {r.category && <span>{r.category.name}</span>}
+                    {budget(r) && <span className="tabular-nums">Бюджет {budget(r)}</span>}
+                    {r.quantity && <span>{r.quantity} бр.</span>}
+                    <span className="sm:ml-auto">{formatRelativeTime(r.created_at)}</span>
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState title="Няма нови отворени заявки" description="Заявките, на които още не си отговорил, ще се появят тук." action={<ButtonLink href="/requests" variant="secondary">Всички заявки</ButtonLink>} />
+        )
+      ) : (myOffers && myOffers.length > 0) ? (
+        <ul className="space-y-3">
+          {myOffers.map(o => {
+            const st = OFFER_STATUS[o.status] ?? OFFER_STATUS.pending
+            return (
+              <li key={o.id}>
+                <Link href={`/requests/${o.request_id}`} className="block rounded-xl border border-line bg-white p-5 transition-colors hover:border-line-strong">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="font-medium text-ink">{o.request?.title ?? 'Заявка'}</h3>
+                    <Badge variant={st.variant}>{st.label}</Badge>
+                  </div>
+                  <p className="mt-3 flex items-center gap-4 text-[13px] text-muted">
+                    <span className="text-base font-semibold text-ink tabular-nums">{formatPrice(o.price, o.currency)}</span>
                     {o.eta_days && <span>~{o.eta_days} дни</span>}
                     <span className="ml-auto">{formatRelativeTime(o.created_at)}</span>
-                  </div>
+                  </p>
                 </Link>
-              )
-            })}
-          </div>
-        ) : (
-          <div className="rounded-2xl border p-16 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <p className="font-bold text-lg mb-1">Все още нямаш изпратени оферти</p>
-            <p className="text-sm" style={{ color: 'var(--muted)' }}>Разгледай отворените заявки и предложи цена на купувачите.</p>
-          </div>
-        )
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <EmptyState title="Още нямаш изпратени оферти" description="Отвори заявка, която ти подхожда, и предложи цена и срок." action={<ButtonLink href="/dashboard/requests">Виж отворените заявки</ButtonLink>} />
       )}
     </div>
   )
