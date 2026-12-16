@@ -21,7 +21,6 @@ export default function EditListingPage() {
 
   const [categories, setCategories] = useState<Category[]>([])
   const [parentCats, setParentCats] = useState<Category[]>([])
-  const [subCats, setSubCats] = useState<Category[]>([])
   const [selectedParent, setSelectedParent] = useState('')
 
   // Existing URLs from DB + new File objects for new uploads
@@ -107,12 +106,7 @@ export default function EditListingPage() {
     loadListing()
   }, [id])
 
-  // Update subcats when parent changes
-  useEffect(() => {
-    if (selectedParent) {
-      setSubCats(categories.filter(c => c.parent_id === selectedParent))
-    }
-  }, [selectedParent, categories])
+  const subCats = selectedParent ? categories.filter(c => c.parent_id === selectedParent) : []
 
   const update = (field: string) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>

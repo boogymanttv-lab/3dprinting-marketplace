@@ -48,23 +48,6 @@ function MessagesContent() {
   const [onlyUnread, setOnlyUnread] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) { router.push('/login?redirectTo=/messages'); return }
-      setUser(data.user)
-
-      // Get shop if seller
-      const { data: shop } = await supabase
-        .from('shops')
-        .select('id')
-        .eq('owner_id', data.user.id)
-        .maybeSingle()
-      if (shop) setShopId(shop.id)
-
-      loadConversations(data.user.id, shop?.id)
-    })
-  }, [])
-
   async function loadConversations(uid: string, sid?: string) {
     let q = supabase
       .from('conversations')
@@ -102,6 +85,37 @@ function MessagesContent() {
     }
   }
 
+
+  useEffect(() => {
+    supabase.auth.getUser().then(async ({ data }) => {
+      if (!data.user) { router.push('/login?redirectTo=/messages'); return }
+      setUser(data.user)
+
+      // Get shop if seller
+      const { data: shop } = await supabase
+        .from('shops')
+        .select('id')
+        .eq('owner_id', data.user.id)
+        .maybeSingle()
+      if (shop) setShopId(shop.id)
+
+      loadConversations(data.user.id, shop?.id)
+    })
+  }, [])
+
+  function loadMessages(convId: string) {
+    supabase
+      .from('messages')
+      .select('*, sender:profiles(full_name)')
+      .eq('conversation_id', convId)
+      .order('created_at')
+      .then(({ data }) => {
+        setMessages(data ?? [])
+        setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
+      })
+  }
+
+
   useEffect(() => {
     if (!activeConv) return
     loadMessages(activeConv.id)
@@ -122,16 +136,6 @@ function MessagesContent() {
 
     return () => { supabase.removeChannel(channel) }
   }, [activeConv?.id])
-
-  async function loadMessages(convId: string) {
-    const { data } = await supabase
-      .from('messages')
-      .select('*, sender:profiles(full_name)')
-      .eq('conversation_id', convId)
-      .order('created_at')
-    setMessages(data ?? [])
-    setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
-  }
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault()

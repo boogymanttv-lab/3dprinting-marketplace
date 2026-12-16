@@ -2,7 +2,7 @@
 
 import { trackAnalytics } from '@/lib/analytics'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -20,11 +20,8 @@ export default function RegisterPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [captchaReset, setCaptchaReset] = useState(0)
-  const [hasPromo, setHasPromo] = useState(false)
-
-  useEffect(() => {
-    setHasPromo(!!new URLSearchParams(window.location.search).get('promo'))
-  }, [])
+  // Browser-only value: false on the server and during hydration, then read from the address bar.
+  const hasPromo = useSyncExternalStore(() => () => {}, () => !!new URLSearchParams(window.location.search).get('promo'), () => false)
 
   const captchaRequired = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 

@@ -1,23 +1,21 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { ShoppingCart } from 'lucide-react'
 import { getCartCount, CART_EVENT } from '@/lib/cart'
 
-export function CartButton() {
-  const [count, setCount] = useState(0)
+function subscribe(onChange: () => void) {
+  window.addEventListener(CART_EVENT, onChange)
+  window.addEventListener('storage', onChange)
+  return () => {
+    window.removeEventListener(CART_EVENT, onChange)
+    window.removeEventListener('storage', onChange)
+  }
+}
 
-  useEffect(() => {
-    setCount(getCartCount())
-    const update = () => setCount(getCartCount())
-    window.addEventListener(CART_EVENT, update)
-    window.addEventListener('storage', update)
-    return () => {
-      window.removeEventListener(CART_EVENT, update)
-      window.removeEventListener('storage', update)
-    }
-  }, [])
+export function CartButton() {
+  const count = useSyncExternalStore(subscribe, getCartCount, () => 0)
 
   return (
     <Link

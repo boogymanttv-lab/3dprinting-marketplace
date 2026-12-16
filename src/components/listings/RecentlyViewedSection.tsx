@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { getRecentlyViewed, type RecentlyViewedItem } from '@/lib/recently-viewed'
@@ -8,17 +8,19 @@ import { formatPrice } from '@/lib/utils'
 import { CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import { trackCatalogSelection } from '@/lib/analytics'
 
+function subscribe(onChange: () => void) {
+  window.addEventListener('storage', onChange)
+  return () => window.removeEventListener('storage', onChange)
+}
+
 interface Props {
   excludeId?: string
 }
 
 export function RecentlyViewedSection({ excludeId }: Props) {
-  const [items, setItems] = useState<RecentlyViewedItem[]>([])
-
-  useEffect(() => {
-    const all = getRecentlyViewed().filter(i => i.id !== excludeId)
-    setItems(all)
-  }, [excludeId])
+  // The stored JSON string is a stable snapshot; it is empty on the server and during hydration.
+  const raw = useSyncExternalStore(subscribe, () => { try { return localStorage.getItem('recently-viewed-listings') ?? '' } catch { return '' } }, () => '')
+  const items = useMemo<RecentlyViewedItem[]>(() => (raw ? getRecentlyViewed() : []).filter(i => i.id !== excludeId), [raw, excludeId])
 
   if (items.length === 0) return null
 
