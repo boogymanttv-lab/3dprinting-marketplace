@@ -1,6 +1,6 @@
 # Mission 005I — Monetization Launch (единен отчет)
 
-**ТЕКУЩ СТАТУС (2026-12-16): 005I-A, 005I-B и 005I-C са завършени; Gate 1 и Gate 2 са ИЗПЪЛНЕНИ (миграция `005i-01` е в Production; тъмен deployment `dpl_2yjqiJoguqhGzTzoViM7bT7sQzGH`, непромоутнат). Няма promotion, push, имейл или плащане. Следва одобрение за Gate 3 — вж. секция „C16“ най-долу.** Разделите 1–14 и B1–B12 са историческа записка към момента на съответната фаза; където противоречат на секцията 005I-C, важи 005I-C.
+**ТЕКУЩ СТАТУС (2026-12-16): 005I-A, 005I-B и 005I-C са завършени; Gate 1, Gate 2 и Gate 3 стъпка 1 са ИЗПЪЛНЕНИ: миграция `005i-01` е в Production, а `dpl_2yjqiJoguqhGzTzoViM7bT7sQzGH` е промоутнат към `www` с изключени флагове; кроновете са регистрирани и тичат по график (404, както се очаква). Няма push, имейл или плащане. Следва решение за включване на `BILLING_LIFECYCLE`/`FINANCIAL_HEALTH` — вж. секция „C17“ най-долу.** Разделите 1–14 и B1–B12 са историческа записка към момента на съответната фаза; където противоречат на секцията 005I-C, важи 005I-C.
 Легенда: **PASS** (потвърдено), **FAIL**, **BLOCKED**, **NOT TESTED**. Всеки ред е отбелязан като **ФАКТ** (проверен в тази фаза), **ПРЕДЛОЖЕНИЕ** или **ПРЕДПОЛОЖЕНИЕ** (непроверено).
 
 ## 1. Executive summary (историческо, към 005I-A)
@@ -502,3 +502,25 @@ Rollback: Instant Rollback към `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T` + `005i-rol
 2. След това, като отделни стъпки с твоето потвърждение: `PRINTINGBG_BILLING_LIFECYCLE=true` и `PRINTINGBG_FINANCIAL_HEALTH=true` (променя Vercel env и изисква нов deployment/промоция, защото env се чете при старт на новия deployment) → проверка в Vercel Logs, че `notify`/`reconcile`/`limits` тичат на 15 мин с празни опашки без Stripe/Resend заявки, и че `financial-health` върне `healthy`.
 3. `PLAN_NOTIFICATIONS`, `PAID_EMAIL`, `PLAN_TRANSITION` и плащанията остават изключени.
 **Rollback на промоцията:** `vercel promote dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T` (Instant Rollback); при проблем с автоматизацията — премахване на двата флага (липсващ флаг = 404) и/или `005i-rollback.sql`.
+
+
+## C17. Gate 3, стъпка 1 — промоция (одобрена от собственика, 2026-12-16)
+
+`vercel promote dpl_2yjqiJoguqhGzTzoViM7bT7sQzGH` → **успешно** (2 s). `www.3dprintingbg.com` вече е на този deployment (`vercel inspect www.3dprintingbg.com`). Предишен deployment за rollback: `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`. Env **непроменен** (всички нови флагове липсват).
+
+| Проверка | Резултат |
+|---|---|
+| Публични страници на `www`: `/`, `/listings`, `/plans`, `/stores`, `/sitemap.xml` | **200** — PASS |
+| `www` `paid-order-email`, `billing-lifecycle?task=reconcile`, `financial-health`, `plan-transition` (без секрет) | **404** — PASS (флагове изключени) |
+| `www` `expire-plans` без секрет | **401** — PASS |
+| Регистрация в Vercel Dashboard → Cron Jobs | **6 активни реда**, UTC: `expire-plans` `0 6 * * *`; `paid-order-email` `1-59/5 * * * *`; `billing-lifecycle?task=notify` `3-59/15`; `?task=reconcile` `7-59/15`; `?task=limits` `11-59/15`; `financial-health` `23 5 * * *`. `plan-transition` **не** е регистриран. Статус Active; „Disable Cron Jobs“ не е докосван — PASS |
+| **Реално планирано изпълнение** (Vercel Logs, без наша заявка по това време): `19:48:08Z` `billing-lifecycle` (notify, график :48), `19:51:16Z` `paid-order-email` (график :51), `19:52:31Z` `billing-lifecycle` (reconcile, график :52) — всички **404**, в рамките на секунди от графика | **PASS** — доказва, че Vercel изпълнява новите кронове и че флаговете ги правят безвредни |
+| Заявки към Stripe/Resend/БД от тези изпълнения | Няма — отговорът 404 се връща преди каквато и да е работа (gate преди логиката) |
+
+Забележка: числото „Invocations“ в Dashboard включва и моите ръчни проверки от Gate 2 към същите пътища; за доказателство важат редовете в Logs по-горе.
+
+**Следва (отделно потвърждение, не е изпълнено):** включване на автоматизацията по стъпки, всяка със собствена проверка:
+1. Добавяне на `PRINTINGBG_BILLING_LIFECYCLE=true` в Vercel Production env (чувствителна стойност не е нужна). Env се чете от нов deployment, затова: нов `vercel deploy --prod --skip-domain` → проверка на dark deployment със същите заявки (с Bearer секрет няма да се подава от мен — валидирането е през Logs на планираните извиквания след промоция) → `vercel promote`. Очаквано: `notify`/`reconcile`/`limits` тичат на 15 мин, `claimed:0`, без Stripe/Resend заявки; в `billing_cron_runs` се появяват редове.
+2. След това `PRINTINGBG_FINANCIAL_HEALTH=true` по същия начин → дневният отчет `healthy`.
+3. `PLAN_NOTIFICATIONS`, `PAID_EMAIL`, `PLAN_TRANSITION`, плащания — остават изключени.
+Rollback на всяка стъпка: премахване на флага + повторно промоутване (липсващ флаг = 404), или `vercel promote dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`.
