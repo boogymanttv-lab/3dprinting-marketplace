@@ -1,6 +1,6 @@
 # Mission 005I — Monetization Launch (единен отчет)
 
-**ТЕКУЩ СТАТУС (2026-12-16): 005I-A, 005I-B и 005I-C са завършени; Gate 1, Gate 2 и Gate 3 (стъпки 1 и 2) са ИЗПЪЛНЕНИ: миграция `005i-01` е в Production, `PRINTINGBG_BILLING_LIFECYCLE=true` е активен в `www` (`dpl_FiMUMX1nbRJeQU8PeKcUxwiRgGHL`), `reconcile`/`limits`/`notify` тичат на 15 мин с празни опашки, без промяна по данните, без Stripe писания и без имейли. Следва одобрение за `PRINTINGBG_FINANCIAL_HEALTH` — вж. секция „C18“. Няма push.** Разделите 1–14 и B1–B12 са историческа записка към момента на съответната фаза; където противоречат на секцията 005I-C, важи 005I-C.
+**ТЕКУЩ СТАТУС (2026-12-16): 005I-A, 005I-B и 005I-C са завършени; Gate 1, Gate 2 и Gate 3 (стъпки 1 и 2) са ИЗПЪЛНЕНИ: миграция `005i-01` е в Production, `PRINTINGBG_BILLING_LIFECYCLE=true` е активен в `www` (`dpl_FiMUMX1nbRJeQU8PeKcUxwiRgGHL`), `reconcile`/`limits`/`notify` тичат на 15 мин с празни опашки, без промяна по данните, без Stripe писания и без имейли. `PRINTINGBG_FINANCIAL_HEALTH=true` е активен в `www` (`dpl_BF1KLybtpnCBXMq9VyJMVPtn8pY9`; секция C19). Остава единствено потвърждение на първото планирано изпълнение на `financial-health` (05:23 UTC на 2026-12-17). Няма push.** Разделите 1–14 и B1–B12 са историческа записка към момента на съответната фаза; където противоречат на секцията 005I-C, важи 005I-C.
 Легенда: **PASS** (потвърдено), **FAIL**, **BLOCKED**, **NOT TESTED**. Всеки ред е отбелязан като **ФАКТ** (проверен в тази фаза), **ПРЕДЛОЖЕНИЕ** или **ПРЕДПОЛОЖЕНИЕ** (непроверено).
 
 ## 1. Executive summary (историческо, към 005I-A)
@@ -558,3 +558,18 @@ Rollback на всяка стъпка: премахване на флага + п
 **Rollback (не е нужен):** премахване на `PRINTINGBG_BILLING_LIFECYCLE` + нов deployment/promote (липсващ флаг = 404), или `vercel promote dpl_2yjqiJoguqhGzTzoViM7bT7sQzGH` (флаг, ако е премахнат) / `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`.
 
 **Следващо одобрение — `PRINTINGBG_FINANCIAL_HEALTH=true`:** същата процедура (env → dark deployment → проверка: `financial-health` без/с грешен секрет → 401 вместо 404, останалото непроменено → promote). Очаквано: дневен крон 05:23 UTC връща `healthy` (празни опашки; `reconcile`/`limits` със скорошен успех; `notify` не е очакван, докато `PLAN_NOTIFICATIONS` е изключен). Ако искаш да видиш отчета по-рано от 05:23 UTC, с твое одобрение мога веднъж да го извикам ръчно — но това изисква `CRON_SECRET`, което не ползвам; затова отчетът се потвърждава от Vercel Logs на планираното изпълнение или от `/admin/health` след вход като super_admin. Рисковете са малки: DB-only, без Stripe/Resend, без запис освен ред в `billing_cron_runs`.
+
+
+## C19. Gate 3, стъпка 3 — активиране на `PRINTINGBG_FINANCIAL_HEALTH` (одобрена, 2026-12-16)
+
+**Baseline:** данните идентични с отпечатъка преди миграцията (REAL, read-only). **Действие:** добавена само `PRINTINGBG_FINANCIAL_HEALTH=true` (Production) → dark deployment **`dpl_BF1KLybtpnCBXMq9VyJMVPtn8pY9`** (Ready). **Dark валидация** (`vercel curl`, грешен Bearer): `financial-health` **401** (преди 404 → флагът е активен, gate затворен); `billing-lifecycle` 401; `paid-order-email` и `plan-transition` **404**; `expire-plans` 401 — PASS. Промоция успешна; `/`, `/listings`, `/plans`, `/stores`, `/sitemap.xml` → **200**; `paid-order-email`/`plan-transition` на `www` → 404.
+
+**Здравен отчет (REAL данни, същата логика):** `billing_health_summary()` е извикана срещу Production и оценена с `evaluateHealth()` (с реалните флагове) → **`healthy`**, 0 проблема; всички броячи 0; `reconcile` runs=3, `limits` runs=2, последен успех преди 147/815 s, 0 последователни неуспеха. Това е локална оценка на същия код, не отговорът на HTTP маршрута (изисква `CRON_SECRET`, който не ползвам).
+
+**Непрекъснатост след промоцията (Vercel Logs на новия deployment):** планирани изпълнения `billing-lifecycle` 20:41:23 (limits) и 20:48:08 (notify) → **200**; `paid-order-email` на 5 мин → 404 (изключен); грешки в логовете: **0**.
+
+**Все още NOT TESTED:** първото планирано изпълнение на `financial-health` (05:23 UTC на 2026-12-17) — очаквано 200 `healthy`; потвърждава се от Vercel Logs/`billing_cron_runs` (ред `health`) или от `/admin/health` (super_admin). Основни потребителски функции в Production не са тествани ръчно.
+
+**Състояние на флаговете в Production сега:** `BILLING_LIFECYCLE=true`, `FINANCIAL_HEALTH=true`; всички payment флагове, `PLAN_NOTIFICATIONS`, `PAID_EMAIL`, `PLAN_TRANSITION` — изключени/липсват. Stripe права, Spend Management, платени услуги — непроменени. Без push. **Rollback:** премахване на съответния флаг + deployment/promote, или `vercel promote dpl_FiMUMX1nbRJeQU8PeKcUxwiRgGHL` (само lifecycle) / `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`.
+
+**Следващи стъпки за собственика (извън 005I-C):** (1) да реши за правата на Stripe runtime ключа (Subscriptions Write + Schedules) преди промени на план; (2) GitHub fast-forward на `main` (Gate 4) — не е изпълнен; (3) включване на `PLAN_NOTIFICATIONS`/`PAID_EMAIL` само след отделно одобрение и контролиран тест с `PRINTINGBG_EMAIL_ALLOWLIST`.
