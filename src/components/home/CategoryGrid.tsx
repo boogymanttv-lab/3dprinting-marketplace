@@ -14,6 +14,7 @@ const ICONS: Record<string, LucideIcon> = {
   parts: Cog,
   resin: Droplet,
   'printed-items': Shapes,
+  'printirati-izdeliq': Shapes,
   uslugi: PencilRuler,
   aksesoari: Wrench,
 }
