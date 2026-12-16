@@ -22,13 +22,11 @@ async function identity(key, expected) {
   }
 }
 
-const legacy = await identity(env.STRIPE_SECRET_KEY, env.PRINTINGBG_LEGACY_STRIPE_ACCOUNT)
-console.log(JSON.stringify({ legacy }))
+// 005E: the old Stripe account is no longer used or checked; 3DPrintingBG has a single Stripe account.
 const live = await identity(env.PRINTINGBG_STRIPE_LIVE_KEY, env.PRINTINGBG_STRIPE_LIVE_ACCOUNT)
 console.log(JSON.stringify({ newPlatform: live }))
 
 if (live.mode === 'live' && live.confirmedAccount &&
-    env.PRINTINGBG_STRIPE_LIVE_ACCOUNT !== env.PRINTINGBG_LEGACY_STRIPE_ACCOUNT &&
     env.PRINTINGBG_STRIPE_LIVE_ACCOUNT !== 'acct_1UhCsLPRwYpkvvAO') {
   for (const [plan, correctAmount] of [['Pro', 990], ['Business', 2490]]) {
     const name = '3DPrintingBG ' + plan

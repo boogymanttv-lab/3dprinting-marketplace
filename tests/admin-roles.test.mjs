@@ -103,13 +103,13 @@ test('retired credit routes are gone and credits cannot be created from the admi
   for (const gone of ['src/app/api/admin/credits/grant/route.ts', 'src/app/api/admin/services/route.ts', 'src/app/admin/services/page.tsx']) {
     assert.equal(existsSync(new URL('../' + gone, import.meta.url)), false, gone)
   }
-  const grepRpc = (await import('node:child_process')).execSync('git grep -l "add_credits" -- src', { cwd: new URL('..', import.meta.url), encoding: 'utf8' }).split('\n').filter(Boolean).sort()
-  // add_credits survives only in the legacy Stripe webhook (late, already paid topup events are credited idempotently).
-  assert.deepEqual(grepRpc, ['src/lib/billing/legacy-webhook.ts'])
+  const grepRpc = (await import('node:child_process')).execSync('git grep -l "add_credits" -- src || true', { cwd: new URL('..', import.meta.url), encoding: 'utf8' }).split('\n').filter(Boolean).sort()
+  // 005E: no application code credits balances any more; add_credits stays in the database for history only.
+  assert.deepEqual(grepRpc, [])
   const { readFileSync } = await import('node:fs')
   const purchase = readFileSync(new URL('../src/app/api/credits/purchase/route.ts', import.meta.url), 'utf8')
   assert.match(purchase, /410/)
   assert.doesNotMatch(purchase, /createAdminClient|\.rpc\(|\.from\(/)
-  const spendRpcs = (await import('node:child_process')).execSync('git grep -nE "rpc\\(.(spend_credits|add_credits|purchase_)" -- src', { cwd: new URL('..', import.meta.url), encoding: 'utf8' })
+  const spendRpcs = (await import('node:child_process')).execSync('git grep -nE "rpc\\(.(spend_credits|add_credits|purchase_)" -- src || true', { cwd: new URL('..', import.meta.url), encoding: 'utf8' })
   assert.doesNotMatch(spendRpcs, /api\/credits/)
 })

@@ -4,7 +4,7 @@ import { check } from './policy'
 
 export type Buyer = Awaited<ReturnType<typeof authenticated>>
 type Draft = {
-  kind: 'subscription' | 'credits_topup' | 'order_payment'
+  kind: 'subscription' | 'order_payment'
   attempt?: string
   shop_id: string | null
   payload: Record<string, unknown>
@@ -29,20 +29,16 @@ export function checkoutParams(draft: Draft, id: string, base: string): Stripe.C
       cancel_url: base + (draft.shop_id ? '/dashboard/settings?upgrade_cancelled=1' : '/plans?cancelled=1'),
     }
   }
-  const order = draft.kind === 'order_payment'
   const item = draft.payload
   return {
     ...common, mode: 'payment',
     line_items: [{
-      price_data: {
-        currency: 'eur', unit_amount: order ? Number(item.unit) : draft.amount,
-        product_data: { name: order ? String(item.title) : String(item.credits) + ' кредита — 3DPrintingBG' },
-      },
-      quantity: order ? Number(item.quantity) : 1,
+      price_data: { currency: 'eur', unit_amount: Number(item.unit), product_data: { name: String(item.title) } },
+      quantity: Number(item.quantity),
     }],
-    payment_intent_data: order ? { metadata, application_fee_amount: draft.fee } : { metadata },
-    success_url: base + (order ? '/dashboard/my-orders/payment?' : '/dashboard/credits?topup=success&') + suffix,
-    cancel_url: base + (order ? '/listings/' + item.listing_id + '?order_cancelled=1' : '/dashboard/credits?topup=cancelled'),
+    payment_intent_data: { metadata, application_fee_amount: draft.fee },
+    success_url: base + '/dashboard/my-orders/payment?' + suffix,
+    cancel_url: base + '/listings/' + item.listing_id + '?order_cancelled=1',
   }
 }
 

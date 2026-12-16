@@ -203,7 +203,6 @@ test('server issues analytics data only after validating identity, live payment 
       id:'ref',user_id:'buyer',account_id:'acct_shop',kind:'order_payment',amount:4200,state:'paid',
     } }) } : query }) },
     '@/lib/supabase/server': { createClient: () => ({ auth: { getUser: () => ({ data: { user } }) } }) },
-    '@/lib/billing/legacy-analytics': {},
     '@/lib/stripe': { stripe: { checkout: { sessions: { retrieve: (_,params,opts) => {
       assert.equal(opts.stripeAccount,'acct_shop')
       return {
@@ -234,7 +233,7 @@ test('server issues analytics data only after validating identity, live payment 
   assert.doesNotMatch(JSON.stringify(body), /cs_live|pi_secret|secret-phone|buyer/)
 })
 
-test('credits and subscriptions require records for the exact checkout and authenticated owner', async () => {
+test('retired credits are not confirmed; subscriptions require records for the exact checkout and authenticated owner', async () => {
   const rows = { shops: [], credit_transactions: [], billing_checkouts: [{
     id:'ref',session_id:sessionId,user_id:'owner',state:'paid',amount:2500,kind:'credits_topup',
   }] }
@@ -254,7 +253,6 @@ test('credits and subscriptions require records for the exact checkout and authe
       return query
     } }) },
     '@/lib/supabase/server': { createClient: () => ({ auth: { getUser: () => ({ data: { user: { id: 'owner' } } }) } }) },
-    '@/lib/billing/legacy-analytics': {},
     '@/lib/stripe': { stripe: {
       checkout: { sessions: { retrieve: () => ({
         id: sessionId, livemode: true, payment_status: 'paid', status: 'complete', mode,
@@ -268,13 +266,8 @@ test('credits and subscriptions require records for the exact checkout and authe
   const { POST } = loadTypeScript('src/app/api/analytics/checkout/route.ts', { process: { env: {} } }, modules)
   const request = () => POST(new Request('https://marketplace.example/api/analytics/checkout', { method: 'POST', body: JSON.stringify({ sessionId }) }))
 
-  rows.credit_transactions.push({ user_id: 'owner', type: 'topup', stripe_session_id: 'cs_live_previouscheckout' })
-  assert.equal((await request()).status, 202)
-  rows.credit_transactions.push({ user_id: 'owner', type: 'topup', stripe_session_id: sessionId })
-  const credits = await request()
-  assert.equal(credits.status, 200)
-  assert.equal(credits.body.kind, 'credits')
-  assert.equal(credits.body.value, 25)
+  // The retired credit purchase is never confirmed as a conversion (005E).
+  assert.equal((await request()).status, 404)
 
   mode = 'subscription'
   Object.assign(rows.billing_checkouts[0],{kind:'subscription',plan_id:'pro',payload:{name:'shop'},shop_id:'shop'})

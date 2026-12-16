@@ -154,13 +154,6 @@ async function main() {
       await run('D2', 'GET /v1/checkout/sessions/{id}', 'checkout_session_read (implied by write)', 'read', async () => ({ detail: 'status=' + (await stripe.checkout.sessions.retrieve(sub, { expand: ['payment_intent'] })).status }))
       await run('D3', 'POST /v1/checkout/sessions/{id}/expire', 'checkout_session_write', 'write', async () => ({ detail: 'status=' + (await stripe.checkout.sessions.expire(sub)).status }))
     }
-    const credits = await run<string>('D4', 'POST /v1/checkout/sessions (credits, inline price_data/product_data, platform)', 'checkout_session_write only', 'write', async () => {
-      const id = randomUUID()
-      const s = await stripe.checkout.sessions.create(checkoutParams({ kind: 'credits_topup', shop_id: null, payload: { credits: 50 }, amount: 500, attempt: id }, id, BASE), { idempotencyKey: 'c18-credits-' + id })
-      if (s.amount_total !== 500) throw new Error('amount mismatch')
-      return { value: s.id, detail: 'inline price_data/product_data accepted without product/price write' }
-    })
-    if (credits) await run('D5', 'POST expire (credits session)', 'checkout_session_write', 'write', async () => ({ detail: 'status=' + (await stripe.checkout.sessions.expire(credits)).status }))
   }
 
   // Direct Charge on a connected account (Stripe-Account header + application_fee_amount, inline price_data)

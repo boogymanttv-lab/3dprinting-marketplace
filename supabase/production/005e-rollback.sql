@@ -1,10 +1,12 @@
--- Mission 005E: ROLLBACK of Production SQL 005e-01..09. NOT APPLIED. Use only on the owner's explicit decision.
--- Order: reverse of the forward order. Every step is independent; remove only what you need to undo.
--- Data-preserving: nothing here deletes user, shop, listing, order or financial rows.
---   * blog_posts is KEPT (the Production code on `main` already queries it; dropping it re-breaks admin/blog).
---   * shops.verified_at / shops.top_at columns are KEPT (the new code selects them). Only the protecting trigger is removed.
---   * storage bucket 'ad-images' is KEPT (Supabase blocks direct deletes in storage.*; remove it in the Dashboard if wanted).
---   * order_status_notifications and ad_* tables are dropped (new, non-financial; ad_* are empty at release).
+-- Mission 005E: NON-DESTRUCTIVE rollback of Production SQL 005e-01..08. NOT APPLIED. Use only on the owner's explicit decision.
+-- Normally NOT needed: the schema is additive and compatible with the previous code, so a code rollback (`vercel promote <old deployment>`)
+-- is enough. This file only removes triggers/functions that behave differently from the old schema, one block per migration.
+--
+-- Hard rules of this file (after release the tables below may hold real data):
+--   * NO DROP TABLE, NO DELETE, NO TRUNCATE: blog_posts, order_status_notifications, ad_campaigns, ad_daily_stats,
+--     the columns shops.verified_at / shops.top_at and the storage bucket 'ad-images' all stay with their data.
+--   * 005e-09 (categories RLS) is deliberately NOT reverted: its rollback would give anonymous visitors write access
+--     to the catalogue categories again. If categories ever need to be written, use the service role.
 begin;
 set local lock_timeout='5s';
 set local statement_timeout='2min';
@@ -15,26 +17,20 @@ begin
   end if;
 end $$;
 
--- 09 categories RLS (reopens the pre-existing hole; do this only if the catalogue stops loading)
-alter table public.categories disable row level security;
-
 -- 08 counter protection
 drop trigger if exists protect_conversation_counters on public.conversations;
 drop function if exists public.protect_conversation_counters();
 
--- 07 own ads (the tables are empty at release; if campaigns were created since, export them first)
+-- 07 own ads: stop recording events (tables, campaigns and statistics stay)
 drop function if exists public.record_ad_event(uuid, text);
-drop table if exists public.ad_daily_stats;
-drop table if exists public.ad_campaigns;
 
--- 06 badges: remove only the guard (columns stay)
+-- 06 badges: remove only the guard (columns and values stay)
 drop trigger if exists protect_shop_badges on public.shops;
 drop function if exists public.protect_shop_badges();
 
--- 05 order status notifications
+-- 05 order status notifications: stop creating new ones (the table and its rows stay)
 drop trigger if exists on_order_status_notify_buyer on public.orders;
 drop function if exists public.notify_buyer_order_status();
-drop table if exists public.order_status_notifications;
 
 -- 04 unread counters
 drop trigger if exists on_message_created_unread on public.messages;
@@ -51,5 +47,13 @@ create trigger on_offer_created after insert on public.request_offers
   for each row execute function public.increment_request_offer_count();
 drop function if exists public.sync_request_offer_count();
 
+do $$
+begin
+  if not exists (select 1 from pg_class where oid = 'public.blog_posts'::regclass)
+     or not (select relrowsecurity from pg_class where oid = 'public.categories'::regclass)
+     or has_table_privilege('anon','public.categories','INSERT') then
+    raise exception 'Rollback must keep blog_posts and the categories protection';
+  end if;
+end $$;
 notify pgrst,'reload schema';
 commit;

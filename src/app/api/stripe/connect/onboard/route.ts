@@ -1,6 +1,3 @@
-import { productionBilling } from '@/lib/billing/legacy'
-import { legacyBuyer, legacyConnect, sellerRail } from '@/lib/billing/legacy-actions'
-import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { authenticated, billingResponse } from '@/lib/stripe'
 import { createOnboardingLink, createSeller, refreshAccount } from '@/lib/billing/connect'
@@ -8,12 +5,6 @@ import { shopStripeField, livePilotAllows, check } from '@/lib/billing/policy'
 
 export async function POST() {
   return billingResponse(async () => {
-    if (productionBilling()) {
-      const user = await legacyBuyer()
-      const { data: shop } = await createAdminClient().from('shops').select('id')
-        .eq('owner_id', user.id).maybeSingle().throwOnError()
-      if (await sellerRail('CONNECT', shop?.id ?? null) === 'legacy') return legacyConnect('onboard')
-    }
     const context = await authenticated()
     const { user, admin, stripe, base } = context
     const { data: shop } = await admin.from('shops').select(context.live ? 'id,stripe_connect_account_id:stripe_live_connect_account_id' : 'id,stripe_connect_account_id')

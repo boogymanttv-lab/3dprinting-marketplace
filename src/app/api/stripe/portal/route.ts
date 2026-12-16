@@ -1,18 +1,8 @@
-import { productionBilling } from '@/lib/billing/legacy'
-import { legacyBuyer, legacyPortal } from '@/lib/billing/legacy-actions'
-import { createAdminClient } from '@/lib/supabase/admin'
 import { authenticated, billingResponse } from '@/lib/stripe'
 import { check, stripeEnv } from '@/lib/billing/policy'
 
 export async function POST() {
   return billingResponse(async () => {
-    if (productionBilling()) {
-      if (process.env.STRIPE_MODE === 'legacy') return legacyPortal()
-      const user = await legacyBuyer()
-      const { data: shop } = await createAdminClient().from('shops')
-        .select('stripe_customer_id,stripe_live_subscription_id').eq('owner_id', user.id).maybeSingle().throwOnError()
-      if (shop?.stripe_customer_id || !shop?.stripe_live_subscription_id) return legacyPortal()
-    }
     const { user, admin, stripe, base, live } = await authenticated()
     const { data: shop } = await admin.from('shops').select(live ? 'id,stripe_customer_id:stripe_live_customer_id,stripe_subscription_id:stripe_live_subscription_id' : 'id,stripe_customer_id,stripe_subscription_id')
       .eq('owner_id', user.id).maybeSingle().throwOnError()

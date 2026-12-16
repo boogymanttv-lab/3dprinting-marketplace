@@ -1,6 +1,5 @@
 import type { NextConfig } from "next";
 
-import { legacySettings } from './src/lib/billing/legacy-settings'
 import { liveSettings } from './src/lib/billing/policy'
 import { verifyHostedSandbox } from './src/lib/billing/sandbox-db'
 
@@ -42,11 +41,9 @@ export async function verifyLiveRuntimeAccount(env: NodeJS.ProcessEnv, request: 
 
 export default async function configureNext() {
   if (process.env.STRIPE_MODE === 'live') {
-    // Single-account release (004C.14): the old Stripe account is not configured in live mode.
+    // Single-account platform (005E): the 3DPrintingBG Live account is the only Stripe account; no old account is configured.
     liveSettings(process.env)
     if (process.env.VERCEL === '1') await verifyLiveRuntimeAccount(process.env)
-  } else if (process.env.STRIPE_MODE === 'legacy') {
-    legacySettings(process.env)
   } else if (!await verifyHostedSandbox(process.env)) {
     throw new Error('Stripe Sandbox database verification failed. See docs/stripe-connect-fix.md.')
   }

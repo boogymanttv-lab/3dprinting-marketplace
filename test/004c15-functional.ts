@@ -8,16 +8,12 @@
  *  T3  livePilotAllows() returns false when flags are disabled (dark deployment)
  *  T4  livePilotAllows() returns false when PILOT_SHOPS is empty
  *  T5  shopStripeField() prefixes with stripe_live_ for live mode
- *  T6  legacySignatureOnly() returns HTTP 410
- *  T7  webhook route: STRIPE_MODE=live → legacySignatureOnly (410)
- *  T8  webhook route: STRIPE_MODE=legacy → legacyWebhook (not 410)
+ *  T7  webhook route: STRIPE_MODE=live → 410 (decommissioned)
  *  T9  orderAmounts() fee is exactly 10% (fee_bps=1000)
  *  T10 Historical customer IDs: shopStripeField(false,...) uses non-live column
  */
 
 import { BillingError, liveSettings, livePilotAllows, shopStripeField, orderAmounts } from '../src/lib/billing/policy'
-import { legacySignatureOnly } from '../src/lib/billing/legacy-webhook'
-import { NextResponse } from 'next/server'
 
 let passed = 0, failed = 0
 
@@ -125,18 +121,7 @@ async function main() {
     expect(shopStripeField(true, 'customer_id'), 'stripe_live_customer_id')
   })
 
-  // T6: legacySignatureOnly returns 410
-  await test('T6  legacySignatureOnly() — returns HTTP 410 Gone', async () => {
-    const req = new Request('https://example.com/api/stripe/webhook', {
-      method: 'POST', body: '{}',
-      headers: { 'Content-Type': 'application/json' },
-    })
-    const res = await legacySignatureOnly(req)
-    if (!(res instanceof NextResponse)) throw new Error('Expected NextResponse')
-    expect(res.status, 410, 'HTTP status must be 410')
-  })
-
-  // T7: webhook route — STRIPE_MODE=live calls legacySignatureOnly (resulting in 410)
+  // T7: webhook route — STRIPE_MODE=live is decommissioned (410)
   await test('T7  webhook route STRIPE_MODE=live → 410', async () => {
     const savedMode = process.env.STRIPE_MODE
     process.env.STRIPE_MODE = 'live'
@@ -147,25 +132,7 @@ async function main() {
         headers: { 'Content-Type': 'application/json', 'stripe-signature': 'invalid' },
       })
       const res = await POST(req)
-      expect(res.status, 410, 'STRIPE_MODE=live must route to legacySignatureOnly (410)')
-    } finally {
-      if (savedMode === undefined) delete process.env.STRIPE_MODE
-      else process.env.STRIPE_MODE = savedMode
-    }
-  })
-
-  // T8: webhook route — STRIPE_MODE=legacy does NOT return 410
-  await test('T8  webhook route STRIPE_MODE=legacy → not 410', async () => {
-    const savedMode = process.env.STRIPE_MODE
-    process.env.STRIPE_MODE = 'legacy'
-    try {
-      const { POST } = await import('../src/app/api/stripe/webhook/route')
-      const req = new Request('https://example.com/api/stripe/webhook', {
-        method: 'POST', body: '{}',
-        headers: { 'Content-Type': 'application/json' },
-      })
-      const res = await POST(req)
-      if (res.status === 410) throw new Error('STRIPE_MODE=legacy must not return 410')
+      expect(res.status, 410, 'STRIPE_MODE=live must answer 410')
     } finally {
       if (savedMode === undefined) delete process.env.STRIPE_MODE
       else process.env.STRIPE_MODE = savedMode

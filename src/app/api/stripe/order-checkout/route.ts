@@ -1,6 +1,3 @@
-import { productionBilling } from '@/lib/billing/legacy'
-import { legacyBuyer, legacyOrder, sellerRail } from '@/lib/billing/legacy-actions'
-import { createAdminClient } from '@/lib/supabase/admin'
 import { authenticated, billingResponse } from '@/lib/stripe'
 import { refreshAccount } from '@/lib/billing/connect'
 import { checkout } from '@/lib/billing/checkout'
@@ -8,14 +5,6 @@ import { livePilotAllows, check, orderAmounts } from '@/lib/billing/policy'
 
 export async function POST(request: Request) {
   return billingResponse(async () => {
-    if (productionBilling()) {
-      await legacyBuyer()
-      const body = await request.clone().json().catch(() => null)
-      check(typeof body?.listingId === 'string')
-      const { data: listing } = await createAdminClient().from('listings').select('shop_id')
-        .eq('id', body.listingId).eq('is_active', true).maybeSingle().throwOnError()
-      if (await sellerRail('CARD', listing?.shop_id ?? null) === 'legacy') return legacyOrder(body)
-    }
     const context = await authenticated()
     const { admin, user } = context
     const body = await request.json().catch(() => null)

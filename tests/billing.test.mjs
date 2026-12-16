@@ -8,7 +8,7 @@ import ts from 'typescript'
 
 function load(file, modules = {}, env = {}) {
   modules = { '@/lib/billing/legacy':{ productionBilling: () => false },
-    '@/lib/billing/legacy-actions':{}, '@/lib/supabase/admin':{}, ...modules }
+    '@/lib/supabase/admin':{}, ...modules }
   const code = ts.transpileModule(readFileSync(new URL('../src/' + file + '.ts', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText

@@ -4,7 +4,7 @@ import { BillingError, check, liveSnapshotVersion, objectId, stripeEnv } from '.
 import { refreshMappedAccount } from './connect'
 
 type Binding = {
-  id: string; kind: 'order_payment' | 'subscription' | 'credits_topup'
+  id: string; kind: 'order_payment' | 'subscription'
   account_id: string | null; session_id: string; amount: number; fee: number
   price_id: string | null; customer: string | null; subscription: string | null
 }
