@@ -33,7 +33,9 @@ insert into public.tax_regimes(code, name, vat_applies, vat_rate_bps, note) valu
   ('no_vat_unconfirmed', 'Без ДДС (непотвърден режим)', false, null, 'Placeholder until the accountant confirms the regime (D21). DISABLED.'),
   ('vat_standard_unconfirmed', 'ДДС по стандартна ставка (непотвърден режим)', true, 2000, 'Placeholder, rate not confirmed. DISABLED.')
 on conflict (code) do nothing;
-create table if not exists public.billing_settings (key text primary key check (key in ('issuer')), value jsonb not null, updated_at timestamptz not null default now());
+create table if not exists public.billing_settings (key text primary key, value jsonb not null, updated_at timestamptz not null default now());
+alter table public.billing_settings drop constraint if exists billing_settings_key_check;
+alter table public.billing_settings add constraint billing_settings_key_check check (key in ('issuer', 'subscription_invoicing'));
 
 -- ===== T2: commission ledger
 create table if not exists public.commission_charges (
@@ -49,6 +51,7 @@ create table if not exists public.commission_charges (
   reconcile_needed boolean not null default false,
   created_at timestamptz not null default now()
 );
+alter table public.commission_charges add column if not exists reconciled_at timestamptz;
 alter table public.commission_charges add column if not exists unreturned_cents integer generated always as (greatest(credited_cents - stripe_fee_refunded_cents, 0)) stored;
 create table if not exists public.commission_events (
   event_id text primary key,
@@ -199,6 +202,10 @@ begin
   select * into d from public.billing_documents where id = p_document for update;
   if not found then raise exception 'unknown document'; end if;
   if d.status <> 'draft' then raise exception 'document already issued'; end if;
+  -- D33: a platform subscription is invoiced by Stripe unless the owner decides otherwise; the register never issues a second invoice for the same charge
+  if d.source_ref is not null and coalesce((select value->>'source' from public.billing_settings where key = 'subscription_invoicing'), 'stripe') <> 'register' then
+    raise exception 'subscription_invoiced_by_stripe';
+  end if;
   select * into reg from public.tax_regimes where code = p_regime and enabled;
   if not found then raise exception 'regime_not_enabled'; end if;
   select value into issuer from public.billing_settings where key = 'issuer';

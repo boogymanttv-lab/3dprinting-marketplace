@@ -10,6 +10,7 @@ import { cn, formatPrice, formatDate, formatRelativeTime } from '@/lib/utils'
 import type { OrderStatus } from '@/types'
 import { ArrowLeft, CheckCircle2, ChevronRight, ExternalLink, ImageOff, MapPin, Package, Star, Store, Truck } from 'lucide-react'
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
+import { WithdrawalSection } from '@/components/legal/WithdrawalSection'
 import { ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/States'
 
@@ -210,6 +211,7 @@ function OrderDetail({ order, reviewed }: { order: Order; reviewed: boolean }) {
           <section aria-labelledby="progress-title" className="rounded-xl border border-line bg-white p-5">
             <h2 id="progress-title" className="mb-5 text-sm font-medium text-ink">Етап</h2>
             <OrderTimeline status={status} />
+            <WithdrawalSection orderId={order.id} />
           </section>
 
           <section aria-labelledby="items-title" className="overflow-hidden rounded-xl border border-line bg-white">

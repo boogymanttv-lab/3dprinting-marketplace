@@ -68,6 +68,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
           { href: '/dashboard/stats', label: 'Статистика', icon: BarChart3 },
           { href: '/dashboard/payments', label: 'Приходи и плащания', icon: Wallet },
           { href: '/dashboard/invoices', label: 'Комисионни и документи', icon: FileText },
+          { href: '/dashboard/complaints', label: 'Жалби и заявки', icon: ShieldCheck },
           { href: '/dashboard/reviews', label: 'Отзиви', icon: Star },
         ],
       },
@@ -91,6 +92,8 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
         { href: '/admin/sellers', label: 'Статут на производителите', icon: ShieldCheck },
         { href: '/admin/legal', label: 'Правни текстове', icon: FileText },
         { href: '/admin/billing', label: 'Комисионни и фактури', icon: Wallet },
+        { href: '/admin/safety', label: 'Сигнали за безопасност', icon: ShieldCheck },
+        { href: '/admin/compliance', label: 'Условия и жалби', icon: FileText },
       ] : []),
       { href: '/admin/listings', label: 'Обяви', icon: Package, match: ['/admin/listings/'] },
       ...(atLeast(role, 'operator') ? [

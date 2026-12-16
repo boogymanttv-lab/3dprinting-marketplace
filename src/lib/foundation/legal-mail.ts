@@ -1,0 +1,58 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { renderLegalMail, sendLegalMail } from '@/lib/email'
+import { guardHoldUntil, MailDeferred, MailPermanent, recipientAllowed } from '@/lib/email-delivery'
+
+// Mission 005J Phase 4: one outbox for legal e-mails (withdrawal confirmation, safety decisions, terms/restriction notices, complaint answers).
+// Queueing is idempotent by dedupe key. Sending follows the existing worker rules: Live needs PRINTINGBG_ENABLE_LEGAL_EMAIL=true, Sandbox uses a
+// recording transport, the recipient allow-list holds mail back, provider quota defers without burning attempts.
+export type LegalMailKind = 'withdrawal_buyer' | 'withdrawal_seller' | 'safety_reporter' | 'safety_seller' | 'terms_notice' | 'restriction_notice' | 'complaint_response'
+
+export async function queueLegalMail(admin: SupabaseClient, m: { dedupe: string; kind: LegalMailKind; to?: string | null; subject: string; body: string }) {
+  if (!m.to) return null
+  const { data } = await admin.rpc('legal_mail_enqueue', { p_dedupe: m.dedupe, p_kind: m.kind, p_to: m.to, p_subject: m.subject, p_body: m.body }).throwOnError()
+  return data as string
+}
+
+export async function ownerEmail(admin: SupabaseClient, shopId: string) {
+  const { data: shop } = await admin.from('shops').select('owner_id').eq('id', shopId).maybeSingle()
+  if (!shop) return null
+  return (await admin.auth.admin.getUserById(shop.owner_id)).data.user?.email ?? null
+}
+
+type Transport = (message: ReturnType<typeof renderLegalMail>, key: string) => Promise<void>
+export async function drainLegalMail(admin: SupabaseClient, options: { testTransport?: Transport; limit?: number } = {}) {
+  const sandbox = process.env.STRIPE_MODE === 'sandbox'
+  if (sandbox !== Boolean(options.testTransport) || (!sandbox && (process.env.STRIPE_MODE !== 'live' || process.env.PRINTINGBG_ENABLE_LEGAL_EMAIL !== 'true'))) throw new Error('Legal mail worker mode mismatch.')
+  const { data } = await admin.from('legal_mail_outbox').select('id,to_email,subject,body,attempts').eq('state', 'pending')
+    .or(`hold_until.is.null,hold_until.lt.${new Date().toISOString()}`).order('created_at').limit(options.limit ?? 10).throwOnError()
+  const report = { sent: 0, testSent: 0, retry: 0, failed: 0, deferred: 0 }
+  let holdUntil: Date | null = null
+  for (const row of data ?? []) {
+    const set = (patch: object) => admin.from('legal_mail_outbox').update(patch).eq('id', row.id).eq('state', 'pending')
+    if (holdUntil) { await set({ hold_until: holdUntil.toISOString() }); report.deferred++; continue }
+    if (!recipientAllowed(row.to_email)) { await set({ hold_until: guardHoldUntil().toISOString() }); report.deferred++; continue }
+    try {
+      await (options.testTransport ?? sendLegalMail)(renderLegalMail({ to: row.to_email, subject: row.subject, body: row.body }), 'legal-mail/' + row.id)
+      await set({ state: 'sent', sent_at: new Date().toISOString(), attempts: row.attempts + 1 })
+      if (sandbox) report.testSent++; else report.sent++
+    } catch (e) {
+      if (e instanceof MailDeferred) { holdUntil = e.until; await set({ hold_until: e.until.toISOString() }); report.deferred++ }
+      else if (e instanceof MailPermanent || row.attempts + 1 >= 5) { await set({ state: 'failed', attempts: row.attempts + 1 }); report.failed++ }
+      else { await set({ attempts: row.attempts + 1, hold_until: new Date(Date.now() + 15 * 60_000).toISOString() }); report.retry++ }
+    }
+  }
+  return report
+}
+
+/** Bulgarian message texts. Neutral by design: they confirm RECEIPT and state facts, they do not decide a legal right. */
+export const mailText = {
+  withdrawalBuyer: (order: string) => ({ subject: 'Получихме заявката ти за отказ от поръчка', body: `Получихме заявката ти за отказ от поръчка ${order}. Това е потвърждение за получаването ѝ; производителят ще се свърже с теб. Заявката не е решение по правото на отказ.` }),
+  withdrawalBuyerRejected: (order: string, why: string) => ({ subject: 'Заявка за отказ от поръчка', body: `Заявката за отказ от поръчка ${order} е записана, но не може да бъде обработена като отказ: ${why}. Ако смяташ, че е грешка, свържи се с производителя или с нас.` }),
+  withdrawalSeller: (order: string) => ({ subject: 'Заявка за отказ от поръчка', body: `Купувач заяви отказ от поръчка ${order}. Прегледай я в Таблото → Жалби и заявки и потвърди получаването.` }),
+  safetyReporter: () => ({ subject: 'Получихме сигнала ти', body: 'Получихме сигнала ти за обява. Ще го прегледаме и ще те уведомим за решението.' }),
+  safetyDecision: (status: string, decision: string) => ({ subject: 'Решение по твоя сигнал', body: `Сигналът ти е ${status === 'actioned' ? 'уважен' : 'отхвърлен'}. Мотиви: ${decision}` }),
+  safetySeller: (title: string, decision: string) => ({ subject: 'Мерки по твоя обява', body: `По сигнал за обява „${title}“ е взето решение за мярка. Мотиви: ${decision}. Можеш да подадеш жалба от Таблото → Жалби и заявки.` }),
+  terms: (title: string, effective: string, url: string) => ({ subject: `Промяна в условията: ${title}`, body: `Публикувана е нова версия на „${title}“. Влиза в сила на ${effective}. Прочети я: ${url}` }),
+  restriction: (reason: string, effective: string) => ({ subject: 'Ограничение на профила ти', body: `Ограничение влиза в сила на ${effective}. Мотиви: ${reason}. Можеш да подадеш жалба от Таблото → Жалби и заявки.` }),
+  complaint: (response: string) => ({ subject: 'Отговор по твоята жалба', body: `Отговор: ${response}` }),
+}

@@ -10,11 +10,14 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@fontsource/noto-sans": "^5.3.1",
+    "@pdf-lib/fontkit": "^1.1.1",
     "@supabase/ssr": "^0.6",
     "@supabase/supabase-js": "^2",
     "clsx": "^2",
     "lucide-react": "^0.511.0",
     "next": "16.2.12",
+    "pdf-lib": "^1.17.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "resend": "^6.18.1",

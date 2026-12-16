@@ -20,6 +20,7 @@ import { FavoriteButton } from '@/components/listings/FavoriteButton'
 import { ShopBadges } from '@/components/shops/ShopBadge'
 import { SellerStatusNotice } from '@/components/seller/SellerStatusNotice'
 import { GpsrInfo } from '@/components/seller/GpsrInfo'
+import { PersonalisedNotice, SafetyReport } from '@/components/legal/ListingLegalBlocks'
 import type { Metadata } from 'next'
 
 // Публична страница — без cookies, кешира се 60 сек. и се сервира от CDN
@@ -207,6 +208,8 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
             <h2 id="listing-details" className="mb-4 border-b border-line pb-3 text-lg font-semibold text-ink">Описание</h2>
             <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted">{l.description ?? 'Без описание.'}</p>
             <div className="mt-4"><GpsrInfo listingId={l.id} /></div>
+            <div className="mt-4"><PersonalisedNotice listingId={l.id} /></div>
+            <SafetyReport listingId={l.id} />
             {l.tags && l.tags.length > 0 && (
               <ul className="mt-4 flex flex-wrap gap-2">
                 {l.tags.map(tag => <li key={tag} className="rounded-md border border-line bg-subtle px-2.5 py-1 text-xs text-muted">{tag}</li>)}

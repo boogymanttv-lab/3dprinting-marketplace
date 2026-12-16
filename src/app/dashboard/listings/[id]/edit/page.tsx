@@ -8,6 +8,7 @@ import { X, Plus } from 'lucide-react'
 import { Field, Input, Select, Textarea } from '@/components/ui/Input'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
+import { PersonalisedToggleClient } from '@/components/legal/PersonalisedToggleClient'
 import { FormSection } from '@/components/listings/FormSection'
 import { Choice } from '@/components/checkout/DeliveryFields'
 import { MATERIAL_LABELS, type MaterialType } from '@/types'
@@ -324,6 +325,7 @@ export default function EditListingPage() {
           </div>
         </aside>
       </form>
+      {id ? <PersonalisedToggleClient listingId={String(id)} /> : null}
     </div>
   )
 }

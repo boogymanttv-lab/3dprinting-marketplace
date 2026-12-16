@@ -10,6 +10,7 @@
     { "path": "/api/cron/billing-lifecycle?task=reconcile", "schedule": "7-59/15 * * * *" },
     { "path": "/api/cron/billing-lifecycle?task=limits", "schedule": "11-59/15 * * * *" },
     { "path": "/api/cron/financial-health", "schedule": "23 5 * * *" },
-    { "path": "/api/cron/commission-invoices", "schedule": "41 6 * * *" }
+    { "path": "/api/cron/commission-invoices", "schedule": "41 6 * * *" },
+    { "path": "/api/cron/legal-mail", "schedule": "13-59/15 * * * *" }
   ]
 }

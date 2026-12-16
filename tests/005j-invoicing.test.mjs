@@ -73,11 +73,21 @@ test('subscription draft documents (D22): idempotent per Stripe invoice, validat
     create function public.append_only() returns trigger language plpgsql as $$ begin raise exception 'append-only'; end $$;`)
   for (const f of ['03-commission-ledger', '04-invoicing-flow']) { const sql = readFileSync(new URL(`../supabase/production/005j-${f}.sql`, import.meta.url), 'utf8'); await db.exec(sql); await db.exec(sql) }
   assert.equal((await db.query(`select count(*)::int c from legal_rules where enabled`)).rows[0].c, 0, 'both switches are installed OFF')
+  const draft0 = async (inv = 'in_Abc1', amt = 599) => (await db.query(`select public.billing_subscription_draft($1,$2,$3,'2026-12-01','2026-12-31','Абонамент') d`, [SHOP, inv, amt])).rows[0].d
+  assert.equal(await draft0(), null, 'default: Stripe invoices the subscription, the register creates NOTHING (no double invoicing)')
+  await db.exec(`insert into billing_settings values ('subscription_invoicing','{"source":"register"}'::jsonb, now())`)
   const draft = async (inv = 'in_Abc1', amt = 599) => (await db.query(`select public.billing_subscription_draft($1,$2,$3,'2026-12-01','2026-12-31','Абонамент') d`, [SHOP, inv, amt])).rows[0].d
   const a = await draft(); assert.equal(await draft(), a, 'same Stripe invoice => same document')
   assert.equal((await db.query(`select count(*)::int c from billing_document_lines where document_id=$1`, [a])).rows[0].c, 1)
   assert.notEqual(await draft('in_Other2'), a)
   await assert.rejects(draft('not-an-invoice'), /invalid subscription invoice/); await assert.rejects(draft('in_Zero', 0), /invalid subscription invoice/)
+  // issuing is refused again the moment the source is switched back to Stripe
+  await db.exec(`update tax_regimes set enabled=true where code='no_vat_unconfirmed'; insert into billing_settings values ('issuer','{"name":"X"}'::jsonb, now())`)
+  await db.exec(`update billing_settings set value='{"source":"stripe"}' where key='subscription_invoicing'`)
+  await assert.rejects(db.query(`select public.billing_issue_document($1,'no_vat_unconfirmed','{"name":"R"}')`, [a]), /subscription_invoiced_by_stripe/)
+  await db.exec(`update billing_settings set value='{"source":"register"}' where key='subscription_invoicing'`)
+  assert.match((await db.query(`select public.billing_issue_document($1,'no_vat_unconfirmed','{"name":"R"}') n`, [a])).rows[0].n, /^INV-/)
+  assert.equal(await draft('in_Abc1'), a, 'the same Stripe invoice after issuing returns the issued document: never a second one')
   await db.exec('set role authenticated'); await assert.rejects(db.query(`select public.billing_subscription_draft('${SHOP}','in_X',1,'2026-12-01','2026-12-01','x')`), /permission denied/)
   await assert.rejects(db.query('select * from billing_document_emails'), /permission denied/); await db.exec('reset role')
 })

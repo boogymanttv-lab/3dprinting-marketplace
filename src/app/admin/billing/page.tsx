@@ -37,7 +37,7 @@ export default async function AdminBillingPage() {
         <h2 id="docs" className="mb-3 font-semibold text-ink">Документи</h2>
         {docs.length === 0 ? <p className="text-sm text-muted">Няма документи.</p> : <ul className="divide-y divide-line text-sm">
           {docs.slice(0, 100).map(d => <li key={d.id} className="flex justify-between gap-3 py-2"><span><span className="font-medium text-ink">{d.number ?? 'чернова'}</span> <span className="text-muted">· {d.doc_type === 'invoice' ? 'Фактура' : 'Кредитно'} · {d.period_start} – {d.period_end}</span></span>
-            <span className="tabular-nums text-ink">{eur(d.gross_cents)} €</span></li>)}
+            <span className="flex items-center gap-3">{d.status === 'issued' && <a href={`/api/billing/documents/${d.id}/pdf`} className="text-[13px] font-medium text-ink underline-offset-4 hover:underline">PDF</a>}<span className="tabular-nums text-ink">{eur(d.gross_cents)} €</span></span></li>)}
         </ul>}
       </section>
     </div>

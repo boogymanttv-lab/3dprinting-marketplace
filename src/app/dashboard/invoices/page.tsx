@@ -35,7 +35,7 @@ export default async function InvoicesPage() {
           <ul className="divide-y divide-line text-sm">
             {docs.map(d => <li key={d.id} className="flex items-center justify-between gap-3 py-3">
               <span><span className="font-medium text-ink">{d.number}</span> <span className="text-muted">· {d.doc_type === 'invoice' ? 'Фактура' : 'Кредитно известие'}{d.related_number ? ` към ${d.related_number}` : ''} · {d.period_start} – {d.period_end}</span></span>
-              <span className="font-semibold tabular-nums text-ink">{eur(d.gross_cents)} €</span>
+              <span className="flex items-center gap-3"><a href={`/api/billing/documents/${d.id}/pdf`} className="text-[13px] font-medium text-ink underline-offset-4 hover:underline">PDF</a><span className="font-semibold tabular-nums text-ink">{eur(d.gross_cents)} €</span></span>
             </li>)}
           </ul>)}
       </section>

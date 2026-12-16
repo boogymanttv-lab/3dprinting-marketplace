@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { cronGate, noStore } from '@/lib/cron/auth'
 import { tracked } from '@/lib/billing/scheduler'
 import { drainInvoiceEmails, runInvoicing } from '@/lib/billing/invoicing'
+import { reconcileLedger } from '@/lib/billing/reconcile'
+import { billing } from '@/lib/stripe'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -14,9 +16,11 @@ export async function GET(request: Request) {
   try {
     const sandbox = process.env.STRIPE_MODE === 'sandbox'
     const report = await tracked('commission-invoices', async admin => {
+      // 1) recover missed financial events (webhook gaps), 2) invoice. Each step is idempotent and switched on its own.
+      const reconcile = await reconcileLedger(admin, (await billing()).stripe)
       const invoicing = await runInvoicing(admin)
       const emails = invoicing.skipped ? { skipped: 1 } : await drainInvoiceEmails(admin, sandbox ? { testTransport: async () => {} } : {})
-      return { ...invoicing, emails }
+      return { ...invoicing, emails, reconcile }
     })
     return NextResponse.json(report, { headers: noStore })
   } catch {

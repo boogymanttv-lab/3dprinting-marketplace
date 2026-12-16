@@ -171,6 +171,21 @@ export async function sendPaidOrderEmail(message: ReturnType<typeof renderPaidOr
   if (!result.data?.id) throw new Error('Email transport failed.')
 }
 
+// ─── Legal mail (Mission 005J Phase 4) ───
+export function renderLegalMail(d: { to: string; subject: string; body: string }) {
+  const esc = (v: string) => v.replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]!)
+  return { from: FROM, to: d.to, subject: d.subject.replace(/[\r\n]+/g, ' ').slice(0, 200),
+    html: `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1f1300;white-space:pre-wrap">${esc(d.body)}</div>` }
+}
+export async function sendLegalMail(message: ReturnType<typeof renderLegalMail>, key: string) {
+  if (process.env.STRIPE_MODE !== 'live' || process.env.PRINTINGBG_ENABLE_LEGAL_EMAIL !== 'true') throw new Error('Legal email sending is disabled.')
+  const resend = await getResend()
+  if (!resend) throw new Error('Email transport unavailable.')
+  const result = await resend.emails.send(message, { idempotencyKey: key })
+  if (result.error) throw classifySendError(result.error)
+  if (!result.data?.id) throw new Error('Email transport failed.')
+}
+
 // ─── Invoices / credit notes (Mission 005J Phase 3) ───
 export type InvoiceMail = { to: string; docType: 'invoice' | 'credit_note'; number: string; shopName: string; net: string; vat: string; gross: string }
 export function renderInvoiceEmail(d: InvoiceMail) {
