@@ -348,3 +348,18 @@ Git HEAD: `0eda086` (комитът на поправката); следва к�
 | Production (www) | още `dpl_8BBt6RudEQzmbEfsYQDAmNsxv5th` — **promotion не е правен** |
 | **Rollback** | `vercel promote dpl_8BBt6RudEQzmbEfsYQDAmNsxv5th` (текущият, потвърден Ready); оттам още назад `dpl_4HknLEoujjJHYFF6M4EiiNwMFcpb`. Без SQL операции: поправката не променя базата |
 | Проверка | Deployment Protection връща 302 за новия адрес (не е отслабвана); www връща 200. Реалното поведение на CDN се проверява след promotion с `test/005g-cache-sandbox.mjs`-подобна проверка върху www (виж ограниченията в т. 19) |
+
+## 21. Promotion на поправката на кеша и Production проверки (одобрено, 2026-12-16)
+
+`vercel promote` → Success. `www.3dprintingbg.com` = **`dpl_9vQFs5jeCKhSGPZzMGuYYbvuWFsV`** (Ready, Git `98a88ec`). **Rollback:** `vercel promote dpl_8BBt6RudEQzmbEfsYQDAmNsxv5th` (без SQL).
+
+| Проверка | Резултат |
+|---|---|
+| `/`, `/listings`, `/stores`, `/plans`, `/custom`, `/blog`, `/sitemap.xml`, `/robots.txt` | 200 |
+| `/dashboard` без вход / `/api/cron/plan-transition` | 307 / 404 |
+| `POST /api/listings/sync` без вход | 401 (нова крайна точка е активна и защитена) |
+| SEO тестове срещу www | 13/13 |
+| `plan_transition.started_at` / фаза | NULL / `not_started`; скрити обяви 0 (72 обяви); одобрени платени оферти 0 |
+| Live флагове (card, connect, credits, subscriptions, paid email) | всички `false`; променливи за cron/известия не съществуват |
+
+**Остава:** проверка на поведението на кеша на Production заедно със собственика (създаване, редакция, архивиране, активиране, изтриване и преглед като посетител в друг прозорец), защото не правя самостоятелни Production записи. Очакване от Sandbox: ≤2 с до актуализация.
