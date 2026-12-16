@@ -211,7 +211,7 @@
 6. Провери и допълни правата на runtime ключа по т. 11.
 7. Приложи `005h-01` в Production (отделно одобрение, backup, `scripts/production-migrate.mjs`).
 8. Одобри офертите в `billing_live_offers` (`approved=true`), само след стъпки 1–7.
-9. Контролирано включване: `PRINTINGBG_ENABLE_LIVE_SUBSCRIPTIONS=true` само за пилотните магазини (`PRINTINGBG_LIVE_PILOT_SUBSCRIPTIONS`/`PRINTINGBG_LIVE_PILOT_SHOPS`). Connect и картовите плащания се включват **отделно**.
+9. Контролирано включване: `PRINTINGBG_ENABLE_LIVE_SUBSCRIPTIONS=true` само за пилотните магазини (`PRINTINGBG_LIVE_PILOT_SHOPS`). Connect и картовите плащания се включват **отделно**.
 10. По желание: график за `api/cron/billing-lifecycle` с `PRINTINGBG_BILLING_LIFECYCLE=true`, а за имейли и `PRINTINGBG_PLAN_NOTIFICATIONS=true`.
 
 ## 13. Условия за безопасно публикуване и за монетизация
