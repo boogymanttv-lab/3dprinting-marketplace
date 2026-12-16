@@ -86,3 +86,11 @@ export function createRateLimiter(limit: number, windowMs: number) {
     return h.n <= limit
   }
 }
+
+/**
+ * Whether an impression or click may be counted. With analytics configured the visitor's consent mechanism decides
+ * (only an explicit "granted" counts); without analytics nothing identifying is stored, so cookieless counting is allowed.
+ */
+export function adMeasurementAllowed(analyticsConfigured: boolean, consent: string | null | undefined): boolean {
+  return analyticsConfigured ? consent === 'granted' : true
+}

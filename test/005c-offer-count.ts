@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 
 let passed = 0, failed = 0
-const ok = (name: string, cond: boolean, note = '') => { cond ? passed++ : failed++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  ' + note}`) }
+const ok = (name: string, cond: boolean, note = '') => { if (cond) passed++; else failed++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  ' + note}`) }
 
 async function setup() {
   const db = new PGlite()

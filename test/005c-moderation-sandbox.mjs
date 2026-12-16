@@ -7,7 +7,7 @@ const url = env.PRINTINGBG_SANDBOX_DATABASE_URL, ref = env.PRINTINGBG_SANDBOX_SU
 if (!url || !ref || !url.includes(ref) || !ref.startsWith('hyhy')) { console.error('Refusing: not the Sandbox database'); process.exit(2) }
 const c = new pg.Client({ connectionString: url, ssl: { rejectUnauthorized: false } }); await c.connect()
 let pass = 0, fail = 0
-const ok = (cond, name) => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}`) }
+const ok = (cond, name) => { if (cond) pass++; else fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}`) }
 const run = async (uid, sql, params = []) => {           // uid null = service level (postgres)
   await c.query('begin')
   try {

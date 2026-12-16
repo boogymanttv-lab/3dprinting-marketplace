@@ -46,3 +46,10 @@ test('rate limiter caps events per key and window', () => {
   assert.equal(allow('b', 100), true)
   assert.equal(allow('a', 2000), true)
 })
+
+test('measurement follows consent: with analytics configured only an explicit "granted" counts', () => {
+  const { adMeasurementAllowed } = mod.exports
+  assert.equal(adMeasurementAllowed(true, 'granted'), true)
+  for (const c of ['denied', null, undefined, '', 'yes']) assert.equal(adMeasurementAllowed(true, c), false, String(c))
+  assert.equal(adMeasurementAllowed(false, null), true, 'no analytics configured: nothing identifying is stored')
+})

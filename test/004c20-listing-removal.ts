@@ -9,7 +9,7 @@ import { removeListing, LISTING_REFERENCES, LISTING_REMOVAL_MESSAGES } from '../
 
 let passed = 0, failed = 0
 function ok(name: string, cond: boolean, note = '') {
-  cond ? passed++ : failed++
+  if (cond) passed++; else failed++
   console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  ' + note}`)
 }
 

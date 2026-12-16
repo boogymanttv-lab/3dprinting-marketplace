@@ -3,11 +3,11 @@
 import Image from 'next/image'
 import { useEffect, useRef } from 'react'
 import { analyticsEnabled, getAnalyticsConsent } from '@/lib/analytics'
-import type { PublicAd } from '@/lib/ads'
+import { adMeasurementAllowed, type PublicAd } from '@/lib/ads'
 
 /** Measurement respects the consent mechanism: with analytics configured it needs an explicit "granted"; without it nothing identifying is stored anyway. */
 function measurementAllowed() {
-  return analyticsEnabled ? getAnalyticsConsent() === 'granted' : true
+  return adMeasurementAllowed(analyticsEnabled, getAnalyticsConsent())
 }
 
 function send(id: string, kind: 'impression' | 'click') {

@@ -15,7 +15,7 @@
  *  T10 Historical customer IDs: shopStripeField(false,...) uses non-live column
  */
 
-import { BillingError, check, liveSettings, livePilotAllows, shopStripeField, orderAmounts } from '../src/lib/billing/policy'
+import { BillingError, liveSettings, livePilotAllows, shopStripeField, orderAmounts } from '../src/lib/billing/policy'
 import { legacySignatureOnly } from '../src/lib/billing/legacy-webhook'
 import { NextResponse } from 'next/server'
 

@@ -22,7 +22,7 @@ async function test(name: string, env: Record<string, string | undefined>, expec
   try { await configureNext() } catch { ok = false }
   process.env = saved
   const pass = ok === expectOk
-  pass ? passed++ : failed++
+  if (pass) passed++; else failed++
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}`)
 }
 
@@ -42,7 +42,7 @@ async function main() {
     try { await verifyLiveRuntimeAccount(live as NodeJS.ProcessEnv, fetcher) } catch { ok = false }
     console.log = log
     const pass = ok === expectOk
-    pass ? passed++ : failed++
+    if (pass) passed++; else failed++
     console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}`)
   }
   await runtime('B6 runtime key on the configured Live account passes', stub({ id: 'acct_newfixture' }, { livemode: true }), true)

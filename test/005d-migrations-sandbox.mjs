@@ -10,7 +10,7 @@ if (!url || !ref || !url.includes(ref) || !ref.startsWith('hyhy')) { console.err
 const connect = async () => { const x = new pg.Client({ connectionString: url, ssl: { rejectUnauthorized: false } }); await x.connect(); return x }
 const c = await connect()
 let pass = 0, fail = 0
-const ok = (cond, name) => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}`) }
+const ok = (cond, name) => { if (cond) pass++; else fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}`) }
 
 // Runs steps inside one transaction (rolled back). role: null (service level), 'anon' or a user id (authenticated).
 const tx = async (role, steps) => {
@@ -20,7 +20,7 @@ const tx = async (role, steps) => {
     if (role === 'anon') await c.query('set local role anon')
     else if (role) { await c.query('set local role authenticated'); await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: role, role: 'authenticated' })]) }
     for (const [sql, params] of steps) {
-      try { const r = await c.query('savepoint s'); const q = await c.query(sql, params || []); out.push({ rows: q.rows, n: q.rowCount, err: null }); await c.query('release savepoint s') }
+      try { await c.query('savepoint s'); const q = await c.query(sql, params || []); out.push({ rows: q.rows, n: q.rowCount, err: null }); await c.query('release savepoint s') }
       catch (e) { out.push({ rows: [], n: 0, err: e.message }); await c.query('rollback to savepoint s') }
     }
   } finally { await c.query('rollback') }
@@ -35,7 +35,7 @@ const counters = `select buyer_unread, seller_unread from public.conversations w
 
 // ── 019 unread counters ─────────────────────────────────────────────────────
 {
-  const [, a, b, c2] = await tx(null, [[`select 1`], [msg, [conv.id, conv.buyer_id]], [counters, [conv.id]], [`select 1`]])
+  const [, a, b] = await tx(null, [[`select 1`], [msg, [conv.id, conv.buyer_id]], [counters, [conv.id]]])
   ok(!a.err && b.rows[0].seller_unread === conv.seller_unread + 1 && b.rows[0].buyer_unread === conv.buyer_unread, '019 a buyer message bumps only the seller counter')
   const r = await tx(null, [[msg, [conv.id, conv.seller_id]], [counters, [conv.id]]])
   ok(r[1].rows[0].buyer_unread === conv.buyer_unread + 1 && r[1].rows[0].seller_unread === conv.seller_unread, '019 b seller message bumps only the buyer counter')
@@ -85,12 +85,9 @@ const counters = `select buyer_unread, seller_unread from public.conversations w
   const count = [`select count(*)::int n from public.order_status_notifications where order_id=$1 and status='accepted'`, [o.id]]
   const r = await tx(null, [flip('accepted'), flip('shipped'), flip('accepted'), count])
   ok(r[3].rows[0].n === 1, '020 a repeating a status does not create a second notification')
-  const own = await tx(null, [flip('shipped')])
   const mine = await tx(o.buyer_id, [[`select count(*)::int n from public.order_status_notifications where recipient_id=$1`, [o.buyer_id]]])
   ok(!mine[0].err, '020 b buyer can read his notifications')
-  const seen = await tx(null, [flip('processing')])
   // visibility and write protection with a notification created inside the same transaction
-  const steps = [flip('processing'), [`select id from public.order_status_notifications where order_id=$1 and status='processing'`, [o.id]]]
   await c.query('begin')
   try {
     await c.query(`update public.orders set status='processing' where id=$1`, [o.id])
@@ -129,10 +126,8 @@ const counters = `select buyer_unread, seller_unread from public.conversations w
   await bad({ slot: 'header' }, 'unknown slot rejected')
   await bad({ ends_at: new Date(Date.now() - 7200e3).toISOString() }, 'end before start rejected')
 
-  const [ins, anonLive] = await tx(null, [base(), [`select 1`]])
+  const [ins] = await tx(null, [base()])
   ok(!ins.err, '022 a a valid campaign can be created by the service level')
-  const live = await tx(null, [base(), [`select id from public.ad_campaigns where title='SANDBOX TEST ad'`]])
-  const id = live[0].rows[0].id
   // visibility for anon: live yes, draft / expired / paused no
   await c.query('begin')
   try {
