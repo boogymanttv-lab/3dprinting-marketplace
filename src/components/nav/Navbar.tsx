@@ -10,10 +10,13 @@ import { SearchBar } from '@/components/search/SearchBar'
 import { Dialog } from '@/components/ui/Dialog'
 import { ButtonLink } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
+import { newListingHref } from '@/lib/safe-redirect'
+import { useNotificationFeed } from './useNotificationFeed'
+import { NotificationBell, CountBadge } from './NotificationBell'
 import type { User } from '@supabase/supabase-js'
 import {
   Home, Store, MessageCircle, User as UserIcon, Search, Menu, LayoutGrid, PencilRuler,
-  Plus, LogOut, LayoutDashboard, Settings, ChevronDown, Package, Heart, Shield, Gem, ClipboardList, ArrowRight,
+  Plus, LogOut, LayoutDashboard, Settings, ChevronDown, Package, Heart, Shield, ClipboardList, ArrowRight, Bell,
 } from 'lucide-react'
 
 // Primary navigation. Custom manufacturing leads; open requests and "how it works" join on wide screens.
@@ -38,7 +41,7 @@ export function Navbar() {
   const [user, setUser] = useState<User | null>(null)
   const [hasShop, setHasShop] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
-  const [credits, setCredits] = useState<number | null>(null)
+  const [shopChecked, setShopChecked] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -55,42 +58,35 @@ export function Navbar() {
         activeUserId.current = id
         setHasShop(false)
         setIsAdmin(false)
-        setCredits(null)
+        setShopChecked(false)
       }
       setUser(current)
     })
     return () => subscription.unsubscribe()
   }, [supabase])
 
-  // Shop/role/credits: one parallel batch whenever the user changes.
-  // On navigation we only re-check whether a shop now exists (e.g. right after creating one);
-  // the balance refreshes only in the credits and orders sections.
+  // Shop and role: one parallel batch whenever the user changes. On navigation we only re-check whether a
+  // shop now exists (e.g. right after creating one).
   useEffect(() => {
     if (!user) return
-
     Promise.all([
-      supabase.from('credit_balances').select('balance').eq('user_id', user.id).maybeSingle(),
       supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle(),
       supabase.rpc('read_own_profile_settings').maybeSingle<{ role: string }>(),
-    ]).then(([bal, shop, profile]) => {
+    ]).then(([shop, profile]) => {
       if (activeUserId.current !== user.id) return
-      setCredits(bal.data?.balance ?? 0)
       setHasShop(!!shop.data)
+      setShopChecked(true)
       setIsAdmin(!!profile.data?.role && profile.data.role !== 'user')
     })
   }, [supabase, user])
 
   useEffect(() => {
-    if (!user) return
-    if (!hasShop) {
-      supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
-        .then(({ data }) => { if (data && activeUserId.current === user.id) setHasShop(true) })
-    }
-    if (pathname.startsWith('/dashboard/credits') || pathname.startsWith('/dashboard/orders')) {
-      supabase.from('credit_balances').select('balance').eq('user_id', user.id).maybeSingle()
-        .then(({ data }) => { if (activeUserId.current === user.id) setCredits(data?.balance ?? 0) })
-    }
+    if (!user || hasShop) return
+    supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
+      .then(({ data }) => { if (data && activeUserId.current === user.id) setHasShop(true) })
   }, [hasShop, pathname, supabase, user])
+
+  const { feed } = useNotificationFeed(supabase, user?.id ?? null, pathname)
 
   // Close every overlay when the route changes.
   const [lastPath, setLastPath] = useState(pathname)
@@ -130,6 +126,8 @@ export function Navbar() {
 
   const initials = user?.email?.slice(0, 2).toUpperCase() ?? 'ME'
   const requestHref = '/requests/new'
+  const addListingHref = newListingHref({ signedIn: !!user, hasShop: hasShop || !shopChecked })
+  const unreadMessages = feed?.unreadMessages ?? 0
 
   const accountLinks = user ? [
     { href: '/account', label: 'Моят профил', icon: UserIcon },
@@ -137,8 +135,8 @@ export function Navbar() {
     { href: '/account/requests', label: 'Моите заявки', icon: ClipboardList },
     { href: '/favorites', label: 'Любими', icon: Heart },
     ...(hasShop ? [{ href: '/dashboard', label: 'Табло на магазина', icon: LayoutDashboard }] : []),
-    ...(hasShop && (credits ?? 0) > 0 ? [{ href: '/dashboard/credits', label: 'Кредити', icon: Gem, meta: (credits ?? 0).toLocaleString('bg-BG') }] : []),
-    ...(!hasShop ? [{ href: '/plans', label: 'Отвори магазин', icon: Store }] : []),
+    ...(shopChecked && !hasShop ? [{ href: '/plans', label: 'Отвори магазин', icon: Store }] : []),
+    { href: '/account/notifications', label: 'Известия', icon: Bell },
     ...(isAdmin ? [{ href: '/admin', label: 'Админ панел', icon: Shield }] : []),
     { href: '/dashboard/settings', label: 'Настройки', icon: Settings },
   ] : []
@@ -186,27 +184,26 @@ export function Navbar() {
             </button>
 
             {user && (
-              <Link
-                href="/messages"
-                aria-label="Съобщения"
-                aria-current={pathname.startsWith('/messages') ? 'page' : undefined}
-                className="hidden size-10 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle md:inline-flex"
-              >
-                <MessageCircle size={19} strokeWidth={1.75} aria-hidden="true" />
-              </Link>
+              <>
+                <Link
+                  href="/messages"
+                  aria-label={unreadMessages > 0 ? `Съобщения, ${unreadMessages} непрочетени` : 'Съобщения'}
+                  aria-current={pathname.startsWith('/messages') ? 'page' : undefined}
+                  className="relative hidden size-10 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle md:inline-flex"
+                >
+                  <MessageCircle size={19} strokeWidth={1.75} aria-hidden="true" />
+                  <CountBadge count={unreadMessages} label="Непрочетени съобщения" />
+                </Link>
+                <NotificationBell feed={feed} pathname={pathname} />
+              </>
             )}
+
+            {user && <div className="md:hidden"><NotificationBell feed={feed} pathname={pathname} /></div>}
 
             <CartButton />
 
             {user ? (
               <>
-                {hasShop && (
-                  <ButtonLink href="/dashboard/listings/new" variant="secondary" size="sm" className="ml-1 hidden md:inline-flex"
-                    leading={<Plus size={15} aria-hidden="true" />}>
-                    Нова обява
-                  </ButtonLink>
-                )}
-
                 <div className="relative hidden md:block" ref={dropdownRef}>
                   <button
                     type="button"
@@ -238,9 +235,6 @@ export function Navbar() {
                           <Link key={item.href} href={item.href} role="menuitem" onClick={() => setDropdownOpen(false)} className="dropdown-item">
                             <item.icon size={16} aria-hidden="true" />
                             <span className="flex-1">{item.label}</span>
-                            {'meta' in item && item.meta && (
-                              <span className="rounded-md bg-gold-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-gold">{item.meta}</span>
-                            )}
                           </Link>
                         ))}
                       </div>
@@ -259,6 +253,21 @@ export function Navbar() {
                 Вход
               </Link>
             )}
+
+            {(!user || (shopChecked && !hasShop)) && (
+              <Link href="/plans" className="ml-1 hidden h-10 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap text-ink transition-colors hover:bg-subtle xl:inline-flex">
+                {user ? 'Отвори магазин' : 'Стани производител'}
+              </Link>
+            )}
+
+            <ButtonLink href={addListingHref} variant="secondary" size="sm" className="ml-1 hidden sm:inline-flex"
+              leading={<Plus size={15} aria-hidden="true" />}>
+              Нова обява
+            </ButtonLink>
+            <Link href={addListingHref} aria-label="Нова обява"
+              className="inline-flex size-10 items-center justify-center rounded-lg border border-line text-ink transition-colors hover:bg-subtle sm:hidden">
+              <Plus size={18} aria-hidden="true" />
+            </Link>
 
             <ButtonLink href={requestHref} variant="accent" size="sm" className="ml-1 hidden md:inline-flex"
               trailing={<ArrowRight size={15} aria-hidden="true" />}>
@@ -320,21 +329,18 @@ export function Navbar() {
               <p className="eyebrow mb-2 text-muted!">Профил</p>
               <p className="mb-2 truncate text-sm text-muted">{user.email}</p>
               <div className="-mx-2.5 flex flex-col">
-                {hasShop && (
-                  <Link href="/dashboard/listings/new" onClick={() => setMenuOpen(false)} className="dropdown-item">
-                    <Plus size={16} aria-hidden="true" /> Нова обява
-                  </Link>
-                )}
+                <Link href={addListingHref} onClick={() => setMenuOpen(false)} className="dropdown-item">
+                  <Plus size={16} aria-hidden="true" /> Нова обява
+                </Link>
                 <Link href="/messages" onClick={() => setMenuOpen(false)} className="dropdown-item">
-                  <MessageCircle size={16} aria-hidden="true" /> Съобщения
+                  <MessageCircle size={16} aria-hidden="true" />
+                  <span className="flex-1">Съобщения</span>
+                  {unreadMessages > 0 && <span className="rounded-md bg-gold-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-gold">{unreadMessages}</span>}
                 </Link>
                 {accountLinks.map(item => (
                   <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className="dropdown-item">
                     <item.icon size={16} aria-hidden="true" />
                     <span className="flex-1">{item.label}</span>
-                    {'meta' in item && item.meta && (
-                      <span className="rounded-md bg-gold-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-gold">{item.meta}</span>
-                    )}
                   </Link>
                 ))}
                 <button type="button" onClick={handleSignOut} className="dropdown-item text-danger!">
@@ -344,6 +350,8 @@ export function Navbar() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
+              <ButtonLink href={addListingHref} variant="secondary" className="col-span-2" onClick={() => setMenuOpen(false)}
+                leading={<Plus size={15} aria-hidden="true" />}>Нова обява</ButtonLink>
               <ButtonLink href="/login" variant="secondary" onClick={() => setMenuOpen(false)}>Вход</ButtonLink>
               <ButtonLink href="/register" variant="primary" onClick={() => setMenuOpen(false)}>Регистрация</ButtonLink>
             </div>
@@ -367,10 +375,13 @@ export function Navbar() {
                 href={item.href}
                 aria-current={item.active ? 'page' : undefined}
                 className={cn(
-                  'flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium',
+                  'relative flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium',
                   item.active ? 'text-ink' : 'text-muted',
                 )}
               >
+                {item.label === 'Съобщения' && unreadMessages > 0 && (
+                  <span aria-hidden="true" className="absolute top-1.5 left-1/2 ml-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-semibold text-white">{unreadMessages > 9 ? '9+' : unreadMessages}</span>
+                )}
                 {item.primary ? (
                   <span className="-mt-1 inline-flex size-9 items-center justify-center rounded-lg bg-gold text-white shadow-raised">
                     <item.icon size={18} strokeWidth={1.9} aria-hidden="true" />

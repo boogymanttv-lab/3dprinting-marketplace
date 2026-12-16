@@ -73,6 +73,8 @@ export default async function MyOrdersPage({ searchParams }: Props) {
     if (!orderUuid.test(selected)) notFound()
     const order = orders.find(o => o.id === selected)
     if (!order) notFound()
+    // Opening the order marks its status notifications as read (RLS: own rows, read_at only).
+    await supabase.from('order_status_notifications').update({ read_at: new Date().toISOString() }).eq('order_id', order.id).eq('recipient_id', user.id).is('read_at', null)
     return <OrderDetail order={order} reviewed={reviewed.has(order.id)} />
   }
 

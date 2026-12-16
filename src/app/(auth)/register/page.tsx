@@ -1,5 +1,7 @@
 'use client'
 
+import { safeInternalPath } from '@/lib/safe-redirect'
+
 import { trackAnalytics } from '@/lib/analytics'
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
@@ -166,7 +168,8 @@ function VerifyStep({ email, onBack }: { email: string; onBack: () => void }) {
     if (data.user) trackAnalytics('sign_up', { method: 'email' })
 
     // Промо линк (/register?promo=КОД) → закачаме промото и водим към отваряне на магазин
-    let dest = '/?registered=1'
+    const requested = safeInternalPath(new URLSearchParams(window.location.search).get('redirectTo'), '/')
+    let dest = requested !== '/' ? requested : '/?registered=1'
     try {
       const promo = new URLSearchParams(window.location.search).get('promo')
       if (promo) {

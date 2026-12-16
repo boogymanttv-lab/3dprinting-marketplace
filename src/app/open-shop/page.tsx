@@ -4,6 +4,8 @@ import { trackAnalytics } from '@/lib/analytics'
 import { trackStripeCheckout } from '@/lib/analytics-checkout'
 
 import { useState, useEffect, useRef } from 'react'
+import { safeInternalPath, NEW_LISTING_PATH } from '@/lib/safe-redirect'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Field, Input, Textarea } from '@/components/ui/Input'
 import { Button, ButtonLink } from '@/components/ui/Button'
@@ -12,14 +14,14 @@ import { slugify } from '@/lib/utils'
 import { Suspense } from 'react'
 import { LogoMark } from '@/components/LogoMark'
 
-const COUNTDOWN = 30
-
 function OpenShopForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const planId = searchParams.get('plan')
   const interval = (searchParams.get('interval') === 'yearly' ? 'yearly' : 'monthly') as 'monthly' | 'yearly'
   const cancelled = searchParams.get('cancelled') === '1'
+  // Where to go after the shop exists: the first listing when the visitor came from "Нова обява".
+  const nextPath = safeInternalPath(searchParams.get('next'), NEW_LISTING_PATH)
 
   const [step, setStep] = useState(1)
   const [form, setForm] = useState({
@@ -28,11 +30,10 @@ function OpenShopForm() {
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  // 'idle' | 'counting' | 'done' | 'redirecting'
-  const [successState, setSuccessState] = useState<'idle' | 'counting' | 'done' | 'redirecting'>('idle')
-  const [countdown, setCountdown] = useState(COUNTDOWN)
+  // 'idle' | 'done' | 'redirecting' — 'done' is set only after the backend confirmed the shop exists.
+  const [successState, setSuccessState] = useState<'idle' | 'done' | 'redirecting'>('idle')
   const [shopSlug, setShopSlug] = useState('')
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const submitting = useRef(false)
 
   // Промо (линк за регистрация с безплатен период) — отваря магазин без Stripe
   const [promo, setPromo] = useState<{ planId: string; planName: string; days: number } | null>(null)
@@ -64,11 +65,6 @@ function OpenShopForm() {
     }
   }, [planId, cancelled, promo, promoChecked, router])
 
-  // Cleanup timer on unmount
-  useEffect(() => {
-    return () => { if (timerRef.current) clearInterval(timerRef.current) }
-  }, [])
-
   if (!promoChecked || (!planId && !promo) || cancelled) {
     return null
   }
@@ -79,16 +75,18 @@ function OpenShopForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (submitting.current) return // protects against a double click creating two shops
     if (!form.name.trim()) { setError('Въведи име на магазина.'); return }
     if (!form.city.trim()) { setError('Въведи град.'); return }
     if (!form.phone.trim()) { setError('Въведи телефон.'); return }
 
+    submitting.current = true
     setLoading(true)
     setError('')
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
 
-    if (!user) { router.push('/login?redirectTo=/open-shop'); return }
+    if (!user) { submitting.current = false; router.push('/login?redirectTo=/open-shop'); return }
 
     // Промо → магазинът се създава на сървъра с избрания план за X дни, без Stripe
     if (promo) {
@@ -101,26 +99,17 @@ function OpenShopForm() {
         const data = await res.json()
         if (!res.ok) {
           setError(data.error || 'Грешка при създаването.')
+          submitting.current = false
           setLoading(false)
           return
         }
         if (data.slug) trackAnalytics('shop_created', { method: 'promo' })
         setShopSlug(data.slug)
         setLoading(false)
-        setSuccessState('counting')
-        setCountdown(COUNTDOWN)
-        timerRef.current = setInterval(() => {
-          setCountdown(prev => {
-            if (prev <= 1) {
-              clearInterval(timerRef.current!)
-              setSuccessState('done')
-              return 0
-            }
-            return prev - 1
-          })
-        }, 1000)
+        setSuccessState('done')
       } catch {
         setError('Грешка при създаването.')
+        submitting.current = false
         setLoading(false)
       }
       return
@@ -162,10 +151,12 @@ function OpenShopForm() {
         }
         setError(data.error || 'Грешка при свързване със Stripe.')
         setSuccessState('idle')
+        submitting.current = false
         setLoading(false)
       } catch {
         setError('Грешка при свързване със Stripe.')
         setSuccessState('idle')
+        submitting.current = false
         setLoading(false)
       }
       return
@@ -187,28 +178,16 @@ function OpenShopForm() {
     })
 
     if (shopError) {
-      setError('Грешка при създаването. Може би вече имаш магазин.')
+      setError('Магазинът не беше създаден. Може би вече имаш магазин или името е заето. Опитай отново.')
+      submitting.current = false
       setLoading(false)
       return
     }
 
     trackAnalytics('shop_created', { method: 'free' })
-    // Start success countdown
     setShopSlug(slug)
     setLoading(false)
-    setSuccessState('counting')
-    setCountdown(COUNTDOWN)
-
-    timerRef.current = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) {
-          clearInterval(timerRef.current!)
-          setSuccessState('done')
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
+    setSuccessState('done')
   }
 
   const planLabel: Record<string, string> = {
@@ -228,56 +207,18 @@ function OpenShopForm() {
     )
   }
 
-  // ── Success: counting ──────────────────────────────────────────────
-  if (successState === 'counting') {
-    const progress = ((COUNTDOWN - countdown) / COUNTDOWN) * 100
-    const radius = 54
-    const circumference = 2 * Math.PI * radius
-    const dashOffset = circumference - (progress / 100) * circumference
-    return (
-      <div className={card} role="status" aria-live="polite">
-        <div className="relative mb-8 inline-flex items-center justify-center">
-          <svg width="140" height="140" className="-rotate-90" aria-hidden="true">
-            <circle cx="70" cy="70" r={radius} fill="none" className="stroke-line" strokeWidth="8" />
-            <circle cx="70" cy="70" r={radius} fill="none" className="stroke-gold" strokeWidth="8" strokeLinecap="round"
-              strokeDasharray={circumference} strokeDashoffset={dashOffset} style={{ transition: 'stroke-dashoffset 1s linear' }} />
-          </svg>
-          <div className="absolute flex flex-col items-center">
-            <span className="text-4xl font-semibold text-ink tabular-nums">{countdown}</span>
-            <span className="text-xs text-muted">сек.</span>
-          </div>
-        </div>
-        <h1 className="text-2xl font-semibold text-ink">Създаваме магазина ти…</h1>
-        <p className="mt-2 text-sm text-muted">Настройваме профила, активираме плана и подготвяме всичко.</p>
-        <ul className="mt-8 space-y-2.5 rounded-xl border border-line bg-white p-5 text-left">
-          {[
-            { done: countdown < 28, label: 'Профил на магазина създаден' },
-            { done: countdown < 22, label: 'Активиране на плана' },
-            { done: countdown < 14, label: 'Настройване на каталога' },
-            { done: countdown < 6, label: 'Финална проверка' },
-          ].map(item => (
-            <li key={item.label} className="flex items-center gap-3 text-sm">
-              <span aria-hidden="true" className={`inline-flex size-5 items-center justify-center rounded-full border text-xs font-semibold transition-colors ${item.done ? 'border-success/40 bg-success-soft text-success' : 'border-line-strong text-muted'}`}>{item.done ? '✓' : '·'}</span>
-              <span className={item.done ? 'text-ink' : 'text-muted'}>{item.label}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    )
-  }
-
-  // ── Success: done ──────────────────────────────────────────────────
+  // ── Success: shown only after the shop was really created ───────────
   if (successState === 'done') {
     return (
-      <div className={card}>
+      <div className={card} role="status">
         <div className="mx-auto mb-6 inline-flex size-20 items-center justify-center rounded-full border border-success/30 bg-success-soft text-4xl text-success" aria-hidden="true">✓</div>
-        <h1 className="text-2xl font-semibold text-ink">Магазинът е създаден</h1>
-        <p className="mt-2 mb-8 text-sm text-muted">Добре дошъл в <strong className="font-medium text-ink">{form.name}</strong>. Вече можеш да добавяш обяви и да приемаш поръчки.</p>
+        <h1 className="text-2xl font-semibold text-ink">Твоят магазин е готов!</h1>
+        <p className="mt-2 mb-8 text-sm text-muted"><strong className="font-medium text-ink">{form.name}</strong> е създаден. Добави първата обява и започни да приемаш поръчки.</p>
         <div className="flex flex-col justify-center gap-3 sm:flex-row">
-          <ButtonLink href="/dashboard/listings/new" size="lg">Добави първа обява</ButtonLink>
-          <ButtonLink href="/dashboard" variant="secondary" size="lg">Към таблото</ButtonLink>
-          {shopSlug && <ButtonLink href={`/stores/${shopSlug}`} variant="ghost" size="lg">Към магазина</ButtonLink>}
+          <ButtonLink href={nextPath} size="lg">Добави първата си обява</ButtonLink>
+          <ButtonLink href="/dashboard" variant="secondary" size="lg">Към бизнес панела</ButtonLink>
         </div>
+        {shopSlug && <p className="mt-6 text-xs text-muted">Публичен адрес: <Link href={`/stores/${shopSlug}`} className="underline underline-offset-2">/stores/{shopSlug}</Link></p>}
       </div>
     )
   }

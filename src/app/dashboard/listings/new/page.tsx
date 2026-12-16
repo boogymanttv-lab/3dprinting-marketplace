@@ -40,6 +40,36 @@ export default function NewListingPage() {
     tags: '',
   })
 
+  // Why can't this account publish? Resolved on load so the reason is shown before the form is filled in.
+  const [gate, setGate] = useState<{ title: string; text: string; href?: string; action?: string } | null>(null)
+  useEffect(() => {
+    const supabase = createClient()
+    let cancelled = false
+    ;(async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) { router.replace('/login?redirectTo=%2Fdashboard%2Flistings%2Fnew'); return }
+      const { data: shop } = await supabase.from('shops').select('id, is_active, admin_suspended, billing_live_plan_id, plan:plans(max_listings)').eq('owner_id', user.id).maybeSingle()
+      if (cancelled) return
+      if (!shop) { router.replace('/open-shop?plan=free&next=%2Fdashboard%2Flistings%2Fnew'); return }
+      if (shop.admin_suspended || shop.is_active === false) {
+        setGate({ title: 'Магазинът е ограничен', text: 'Магазинът ти е спрян или деактивиран и не може да публикува нови обяви. Свържи се с поддръжката или го активирай от настройките.', href: '/dashboard/settings', action: 'Към настройките' })
+        return
+      }
+      const planData = Array.isArray(shop.plan) ? shop.plan[0] : shop.plan
+      let max = (planData as { max_listings: number | null } | null)?.max_listings ?? null
+      if (shop.billing_live_plan_id) {
+        const cap = await supabase.rpc('live_listing_cap', { p_shop: shop.id }).single()
+        if (!cap.error) max = (cap.data as { max_listings: number | null }).max_listings
+      }
+      if (max === null) return
+      const { count } = await supabase.from('listings').select('*', { count: 'exact', head: true }).eq('shop_id', shop.id).eq('is_active', true).eq('is_request_order', false)
+      if (!cancelled && (count ?? 0) >= max) {
+        setGate({ title: `Достигнат лимит: ${max} активни обяви`, text: 'Планът ти позволява само толкова активни обяви. Архивирай или скрий стара обява, или разгледай плановете.', href: '/plans', action: 'Виж плановете' })
+      }
+    })()
+    return () => { cancelled = true }
+  }, [router])
+
   useEffect(() => {
     const supabase = createClient()
     supabase.from('categories').select('*').order('sort_order').then(({ data }) => {
@@ -187,6 +217,16 @@ export default function NewListingPage() {
     <div className="max-w-6xl">
       <DashboardHeader title="Нова обява" description="Снимки, описание и цена. Обявата се публикува веднага." actions={<ButtonLink href="/dashboard/listings" variant="secondary">Към обявите</ButtonLink>} />
 
+      {gate && (
+        <div role="alert" className="mb-6 flex flex-col gap-3 rounded-xl border border-warning/30 bg-warning-soft p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-ink">{gate.title}</p>
+            <p className="mt-1 text-sm text-muted">{gate.text}</p>
+          </div>
+          {gate.href && <ButtonLink href={gate.href} variant="primary">{gate.action}</ButtonLink>}
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="space-y-8 rounded-xl border border-line bg-white p-6 md:p-8">
           <FormSection title="Снимки" description="До 6 снимки. Първата е главна и се вижда в каталога.">
@@ -299,7 +339,7 @@ export default function NewListingPage() {
               ))}
             </ul>
             {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
-            <Button type="submit" variant="primary" size="lg" className="w-full" loading={loading || uploading} disabled={loading || uploading}>
+            <Button type="submit" variant="primary" size="lg" className="w-full" loading={loading || uploading} disabled={loading || uploading || !!gate}>
               {uploading ? 'Качване на снимки…' : loading ? 'Публикуване…' : 'Публикувай обявата'}
             </Button>
           </div>

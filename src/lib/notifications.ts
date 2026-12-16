@@ -17,6 +17,16 @@ export interface NotificationItem {
 export interface NotificationFeed {
   items: NotificationItem[]
   count: number
+  /** Sum of unread messages across conversations (for the message icon). */
+  unreadMessages: number
+}
+
+const STATUS_TEXT: Record<string, string> = {
+  accepted: 'е приета от производителя',
+  processing: 'се изработва',
+  shipped: 'е изпратена',
+  completed: 'е завършена',
+  cancelled: 'е отказана',
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -29,22 +39,26 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export async function getNotificationFeed(db: SupabaseClient, userId: string): Promise<NotificationFeed> {
   const { data: shop } = await db.from('shops').select('id').eq('owner_id', userId).maybeSingle()
 
-  const [asBuyer, asSeller, payments, newOrders, flagged, myRequests] = await Promise.all([
+  const [asBuyer, asSeller, payments, newOrders, flagged, myRequests, statusNotes] = await Promise.all([
     db.from('conversations').select('id, last_message, last_message_at, buyer_unread, shop:shops(name)').eq('buyer_id', userId).gt('buyer_unread', 0),
     shop ? db.from('conversations').select('id, last_message, last_message_at, seller_unread').eq('shop_id', shop.id).gt('seller_unread', 0) : Promise.resolve({ data: [] }),
     db.from('order_notifications').select('order_id, audience, created_at').eq('recipient_id', userId).is('read_at', null).order('created_at', { ascending: false }).limit(20),
     shop ? db.from('orders').select('id, listing_title, created_at').eq('shop_id', shop.id).eq('status', 'new').order('created_at', { ascending: false }).limit(20) : Promise.resolve({ data: [] }),
     shop ? db.from('listings').select('id, title, moderation_note, flagged_at').eq('shop_id', shop.id).eq('moderation_status', 'flagged').limit(20) : Promise.resolve({ data: [] }),
     db.from('requests').select('id, title, created_at, offers:request_offers!request_offers_request_id_fkey(id, status, created_at)').eq('buyer_id', userId).eq('status', 'open').limit(30),
+    db.from('order_status_notifications').select('id, order_id, status, created_at').eq('recipient_id', userId).is('read_at', null).order('created_at', { ascending: false }).limit(20),
   ])
 
   const items: NotificationItem[] = []
+  let unreadMessages = 0
 
   for (const c of (asBuyer.data ?? []) as unknown as { id: string; last_message: string | null; last_message_at: string | null; buyer_unread: number; shop: { name: string } | { name: string }[] | null }[]) {
+    unreadMessages += c.buyer_unread
     const shopName = Array.isArray(c.shop) ? c.shop[0]?.name : c.shop?.name
     items.push({ id: `msg-b-${c.id}`, kind: 'message', title: `${plural(c.buyer_unread, 'ново съобщение', 'нови съобщения')}${shopName ? ` от ${shopName}` : ''}`, detail: c.last_message ?? undefined, href: '/messages', at: c.last_message_at })
   }
   for (const c of (asSeller.data ?? []) as { id: string; last_message: string | null; last_message_at: string | null; seller_unread: number }[]) {
+    unreadMessages += c.seller_unread
     items.push({ id: `msg-s-${c.id}`, kind: 'message', title: plural(c.seller_unread, 'ново съобщение от купувач', 'нови съобщения от купувач'), detail: c.last_message ?? undefined, href: '/messages', at: c.last_message_at })
   }
   for (const p of (payments.data ?? []) as { order_id: string; audience: 'buyer' | 'seller'; created_at: string }[]) {
@@ -67,6 +81,10 @@ export async function getNotificationFeed(db: SupabaseClient, userId: string): P
     items.push({ id: `off-${r.id}`, kind: 'offer', title: `${plural(pending.length, 'оферта', 'оферти')} по заявка „${r.title}“`, href: `/requests/${r.id}`, at: pending.map(o => o.created_at).sort().at(-1) ?? null })
   }
 
+  for (const n of (statusNotes.data ?? []) as { id: string; order_id: string; status: string; created_at: string }[]) {
+    items.push({ id: `ost-${n.id}`, kind: 'order', title: `Поръчка ${orderNumber(n.order_id)} ${STATUS_TEXT[n.status] ?? 'е променена'}`, href: `/dashboard/my-orders?order=${n.order_id}`, at: n.created_at })
+  }
+
   items.sort((a, b) => new Date(b.at ?? 0).getTime() - new Date(a.at ?? 0).getTime())
-  return { items, count: items.length }
+  return { items, count: items.length, unreadMessages }
 }
