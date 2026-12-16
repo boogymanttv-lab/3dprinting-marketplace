@@ -1,6 +1,6 @@
 # Mission 005I — Monetization Launch (единен отчет)
 
-**ТЕКУЩ СТАТУС (2026-12-16): 005I-A, 005I-B и 005I-C са завършени; Gate 1 е ИЗПЪЛНЕН (миграция `005i-01` е в Production). Няма deployment, promotion, push, имейл или плащане. Следва одобрение за Gate 2 (тъмен deployment) — вж. секция „C15“ най-долу.** Разделите 1–14 и B1–B12 са историческа записка към момента на съответната фаза; където противоречат на секцията 005I-C, важи 005I-C.
+**ТЕКУЩ СТАТУС (2026-12-16): 005I-A, 005I-B и 005I-C са завършени; Gate 1 и Gate 2 са ИЗПЪЛНЕНИ (миграция `005i-01` е в Production; тъмен deployment `dpl_2yjqiJoguqhGzTzoViM7bT7sQzGH`, непромоутнат). Няма promotion, push, имейл или плащане. Следва одобрение за Gate 3 — вж. секция „C16“ най-долу.** Разделите 1–14 и B1–B12 са историческа записка към момента на съответната фаза; където противоречат на секцията 005I-C, важи 005I-C.
 Легенда: **PASS** (потвърдено), **FAIL**, **BLOCKED**, **NOT TESTED**. Всеки ред е отбелязан като **ФАКТ** (проверен в тази фаза), **ПРЕДЛОЖЕНИЕ** или **ПРЕДПОЛОЖЕНИЕ** (непроверено).
 
 ## 1. Executive summary (историческо, към 005I-A)
@@ -472,3 +472,33 @@ Rollback: Instant Rollback към `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T` + `005i-rol
 **Rollback на Gate 1:** `supabase/production/005i-rollback.sql` (премахва само новите функции; таблиците/колоните остават, нищо не ги ползва). Не е изпълняван. Backup по-горе е точка за възстановяване.
 
 **Gate 2 (за одобрение, не е изпълнен):** `vercel deploy --prod --skip-domain` от commit `9f9c176`+ (чисто работно копие), без промоция. Доказване на безопасност при dark deployment, преди включване на флаговете: (а) build успешен и `vercel.json` кроновете се регистрират с новия deployment; (б) deployment-ът зад SSO защита → ръчни извиквания с Bearer към dark URL: всичките нови маршрути връщат 404 при липсващи флагове, 401 при грешен секрет за `expire-plans`; (в) `www` остава на `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`. Известен риск: след `--skip-domain` Vercel може да изпълни кроновете и на новия deployment — безопасно, защото флаговете са изключени (404). Rollback: не се промоутва; deployment-ът може да се остави неизползван.
+
+
+## C16. Gate 2 — изпълнен (одобрен от собственика, 2026-12-16)
+
+`vercel deploy --prod --skip-domain` от чисто работно копие, Git `41150b3` (код като в `91ab343`; по-късните commits са само отчетът). Без промоция, без промяна на env, без push.
+
+- Deployment: **`dpl_2yjqiJoguqhGzTzoViM7bT7sQzGH`**, `https://3dprinting-marketplace-1wta2r1x5-boogy1.vercel.app` (зад Vercel SSO защита), статус **Ready**, target production, региони `fra1`.
+- `www.3dprintingbg.com` остава на **`dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`** (потвърдено с `vercel inspect www.3dprintingbg.com`); публичните страници връщат 200.
+- Rollback на кода: не се промоутва; предишният deployment продължава да обслужва `www`. Новият може да се остави неизползван.
+
+Доказване на безопасност при dark deployment (REAL, срещу действителния deployment с реалния Production env, през `vercel curl`, който минава SSO защитата; без Bearer секрет — тайната не е ползвана):
+
+| Заявка към dark deployment | Резултат |
+|---|---|
+| `/api/cron/billing-lifecycle?task=reconcile` / `limits` / `notify` | **404** `{"error":"Not found"}` (флагът `BILLING_LIFECYCLE` липсва) — PASS |
+| `/api/cron/financial-health` | **404** (флагът `FINANCIAL_HEALTH` липсва) — PASS |
+| `/api/cron/paid-order-email` | **404** (`PAID_EMAIL` изключен) — PASS |
+| `/api/cron/plan-transition` | **404** — PASS |
+| `/api/cron/expire-plans` без секрет | **401** `{"error":"Unauthorized"}` (legacy, fail-closed) — PASS |
+| Страници (`/`, `/plans`) | **403** „Този код не е лицензиран за този домейн“ — съществуваща защита на приложението за непознат хост (същото поведение като при предишния dark deployment), не регресия; `www` не е засегнат. |
+
+Значение: дори Vercel да изпълни кроновете на този deployment (`--skip-domain` не го изключва), всичко нововключено връща 404 и не прави нищо, а `expire-plans` е непроменен и защитен. С празни опашки и без флагове не се правят Stripe или Resend заявки.
+
+**Не доказано (NOT TESTED):** че 6-те крона са регистрирани за новия deployment — Vercel показва кроновете на проекта само от текущия production deployment (в момента още е регистриран само `expire-plans`); регистрацията и реалните планирани изпълнения се проверяват след промоция (Gate 3), не с ръчно извикване.
+
+**Gate 3 (за одобрение, не е изпълнен):**
+1. Промоция `vercel promote dpl_2yjqiJoguqhGzTzoViM7bT7sQzGH` → `www`. Веднага след нея: публични страници 200; кроновете се регистрират (Dashboard → Cron Jobs: 6 реда); `expire-plans` на 06:00 UTC; новите връщат 404 (флагове още изключени) — т.е. първо се доказва, че промоцията не променя поведението.
+2. След това, като отделни стъпки с твоето потвърждение: `PRINTINGBG_BILLING_LIFECYCLE=true` и `PRINTINGBG_FINANCIAL_HEALTH=true` (променя Vercel env и изисква нов deployment/промоция, защото env се чете при старт на новия deployment) → проверка в Vercel Logs, че `notify`/`reconcile`/`limits` тичат на 15 мин с празни опашки без Stripe/Resend заявки, и че `financial-health` върне `healthy`.
+3. `PLAN_NOTIFICATIONS`, `PAID_EMAIL`, `PLAN_TRANSITION` и плащанията остават изключени.
+**Rollback на промоцията:** `vercel promote dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T` (Instant Rollback); при проблем с автоматизацията — премахване на двата флага (липсващ флаг = 404) и/или `005i-rollback.sql`.
