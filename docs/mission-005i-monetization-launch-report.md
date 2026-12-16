@@ -439,7 +439,7 @@ Idempotency прозорецът на Resend не е в документация
 
 ## C12. Git, Production, env
 
-Git: локален commit върху `redesign/mission-005a-premium-minimal` (HEAD при старт `c9ff974`; нов commit — C14). Remote `main` непроменен `ef0b550`. Production deployment: `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T` (код `b535e60`), непроменен. Env в Production: **без промяна от 005I-C**; ще трябват при Gate 1 `PRINTINGBG_BILLING_LIFECYCLE=true`, `PRINTINGBG_FINANCIAL_HEALTH=true`, по желание `PRINTINGBG_PLAN_NOTIFICATIONS=true`, и за контролиран имейл тест `PRINTINGBG_EMAIL_ALLOWLIST=<собствен адрес>`. Остават изключени: `_ENABLE_LIVE_SUBSCRIPTIONS`, `_CARD`, `_CONNECT`, `_CREDITS`, `_ENABLE_PAID_EMAIL`, `PRINTINGBG_PLAN_TRANSITION`.
+Git: локален commit върху `redesign/mission-005a-premium-minimal` (HEAD при старт `c9ff974`; нов commit `91ab343`). Remote `main` непроменен `ef0b550`. Production deployment: `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T` (код `b535e60`), непроменен. Env в Production: **без промяна от 005I-C**; ще трябват при Gate 1 `PRINTINGBG_BILLING_LIFECYCLE=true`, `PRINTINGBG_FINANCIAL_HEALTH=true`, по желание `PRINTINGBG_PLAN_NOTIFICATIONS=true`, и за контролиран имейл тест `PRINTINGBG_EMAIL_ALLOWLIST=<собствен адрес>`. Остават изключени: `_ENABLE_LIVE_SUBSCRIPTIONS`, `_CARD`, `_CONNECT`, `_CREDITS`, `_ENABLE_PAID_EMAIL`, `PRINTINGBG_PLAN_TRANSITION`.
 
 ## C13. Gates (нищо от тях не е изпълнено)
 
