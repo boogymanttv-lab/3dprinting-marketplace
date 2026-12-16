@@ -1,12 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+// 005H: a seller with a shop buys or changes the plan on /dashboard/subscription (Stripe-calculated preview, confirmation, Stripe pages).
 import Link from 'next/link'
 import { Check } from 'lucide-react'
-import { trackStripeCheckout } from '@/lib/analytics-checkout'
 import { buttonClass } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
-import { PLAN_CATALOG, INCLUDED_IN_EVERY_PLAN, COMMISSION, commissionPercent, limitLabel, planPriceLabel, type PlanId } from '@/lib/plans/catalog'
+import { PLAN_CATALOG, INCLUDED_IN_EVERY_PLAN, COMMISSION, commissionPercent, limitLabel, planPriceLabel } from '@/lib/plans/catalog'
 import type { ShopTransition } from '@/lib/plans/transition'
 
 export interface PlansShop {
@@ -21,37 +20,9 @@ export interface PlansShop {
 const LEGACY_NAMES: Record<string, string> = { free: 'Free (наследен лимит 10)', starter: 'Starter', pro: 'Pro (стар план)', business: 'Business (стар план)', unlimited: 'Unlimited' }
 
 export function PlansGrid({ shop = null, purchasable }: { shop?: PlansShop | null; purchasable: string[] }) {
-  const [busyPlan, setBusyPlan] = useState<string | null>(null)
-  const [error, setError] = useState('')
-
-  async function buy(planId: PlanId) {
-    if (!shop) return
-    setError('')
-    setBusyPlan(planId)
-    try {
-      const res = shop.hasSubscription
-        ? await fetch('/api/stripe/portal', { method: 'POST' })
-        : await fetch('/api/stripe/checkout', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ planId, interval: 'monthly', shopId: shop.id }),
-          })
-      const data = await res.json()
-      if (res.ok && data.url) {
-        if (!shop.hasSubscription) trackStripeCheckout(data.sessionId, { checkout_type: 'subscription', items: [{ item_id: 'seller_subscription' }] })
-        window.location.assign(data.url)
-        return
-      }
-      setError(data.error || 'Грешка при връзка със Stripe.')
-    } catch {
-      setError('Грешка при връзка със Stripe.')
-    }
-    setBusyPlan(null)
-  }
-
   const t = shop?.transition ?? null
   return (
     <>
-      {error && <p role="alert" className="mx-auto mb-4 max-w-xl rounded-lg border border-danger/20 bg-danger-soft px-4 py-2.5 text-center text-sm text-danger">{error}</p>}
       {shop && (
         <div className="mx-auto mb-8 max-w-3xl rounded-lg border border-line bg-subtle px-5 py-4 text-sm text-muted" data-testid="current-plan-note">
           <p>
@@ -99,12 +70,11 @@ export function PlansGrid({ shop = null, purchasable }: { shop?: PlansShop | nul
                   current ? (
                     <p className="flex h-11 items-center justify-center rounded-lg border border-line bg-subtle text-sm text-muted">Използваш този план</p>
                   ) : isFree ? (
-                    <Link href="/dashboard/settings" className={buttonClass('secondary', 'md', 'w-full')}>Управление на плана</Link>
+                    <Link href="/dashboard/subscription" className={buttonClass('secondary', 'md', 'w-full')}>Управление на плана</Link>
                   ) : canBuy ? (
-                    <button type="button" onClick={() => buy(plan.id)} disabled={busyPlan !== null}
-                      className={buttonClass(plan.highlight ? 'primary' : 'secondary', 'md', 'w-full')}>
-                      {busyPlan === plan.id ? 'Зареждане…' : shop.hasSubscription ? 'Управлявай абонамента' : `Премини на ${plan.name}`}
-                    </button>
+                    <Link href={`/dashboard/subscription?plan=${plan.id}`} className={buttonClass(plan.highlight ? 'primary' : 'secondary', 'md', 'w-full')}>
+                      {shop.hasSubscription ? `Смени на ${plan.name}` : `Премини на ${plan.name}`}
+                    </Link>
                   ) : (
                     <p aria-disabled="true" className="flex h-11 items-center justify-center rounded-lg border border-dashed border-line-strong text-sm text-muted">Предстои</p>
                   )

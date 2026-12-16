@@ -8,3 +8,12 @@ export async function syncListingCaches(listingId: string): Promise<void> {
     })
   } catch { /* best effort */ }
 }
+
+// The shop's public data was saved from the browser (settings page): rebuild the shop and listing pages.
+export async function syncShopCaches(): Promise<void> {
+  try {
+    await fetch('/api/listings/sync', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ shop: true }), keepalive: true,
+    })
+  } catch { /* best effort */ }
+}

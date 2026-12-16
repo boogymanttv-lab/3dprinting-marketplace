@@ -22,10 +22,14 @@ function load(file, modules = {}, env = {}) {
 
 const sandboxDb = load('lib/billing/sandbox-db',{}, {})
 const policy = load('lib/billing/policy', { './sandbox-db':sandboxDb })
-const connect = load('lib/billing/connect', { './policy':policy })
+const connect = load('lib/billing/connect', { './policy':policy, '../cache-sync':{ syncPublicListings: () => {} } })
 const checkout = load('lib/billing/checkout', { './policy':policy })
+const catalog = load('lib/plans/catalog')
+const prices = load('lib/billing/prices', { './policy':policy, '../plans/catalog':catalog })
+const subState = load('lib/billing/subscription-state', { './policy':policy, './prices':prices, '../cache-sync':{ syncPublicListings: () => {} } })
 const hooks = load('lib/billing/webhook', {
-  './policy':policy, './connect':connect, '../stripe':{}, stripe:{ default: Stripe }, '../plans/catalog':load('lib/plans/catalog'),
+  './policy':policy, './connect':connect, '../stripe':{}, stripe:{ default: Stripe }, './subscription-state':subState,
+  '../cache-sync':{ syncPublicListings: () => {} },
 })
 const metadata = { printingbg_ref: 'ref' }
 const ready = {
@@ -44,7 +48,7 @@ const paid = { id:order.session_id, livemode:false, metadata, mode:'payment', cu
 
 function query(data) {
   const q = { throwOnError: async () => ({data}), single: () => Object.assign(q,{data}) }
-  for (const method of ['select','eq','update','maybeSingle','insert']) q[method] = () => q
+  for (const method of ['select','eq','update','maybeSingle','insert','order','limit','not','in']) q[method] = () => q
   return q
 }
 
@@ -143,20 +147,37 @@ for (const [plan,amount] of [['pro',990],['business',2490]]) {
     const params = checkout.checkoutParams(b,'ref','http://localhost:3000')
     assert.equal(params.mode,'subscription')
     assert.equal(params.line_items[0].price,id)
-    const sub = {id:'sub',metadata,customer:b.customer,currency:'eur',livemode:false,status:'active',
-      items:{data:[{quantity:1,price,current_period_end:555}]},cancel_at_period_end:true,
-      latest_invoice:{id:'invoice',livemode:false,customer:b.customer,currency:'eur',total:amount,status:'paid',
-        amount_paid:amount,amount_remaining:0,lines:{data:[{period:{end:555},amount}]}}}
-    assert.equal(hooks.subscriptionSnapshot(b,sub).until,555)
-    assert.equal(hooks.subscriptionSnapshot(b,{...sub,status:'past_due'}).action,'delinquent')
-    assert.equal(hooks.subscriptionSnapshot(b,{...sub,status:'canceled'}).action,'cancel')
-    assert.throws(()=>hooks.subscriptionSnapshot(b,{...sub,customer:'wrong'}))
+    // 005H: the state comes from the re-read subscription; the right only from a PAID invoice line of a configured plan price
+    const env = { STRIPE_MODE:'sandbox', PRINTINGBG_SANDBOX_BUILD_PRICE:'price_build', PRINTINGBG_SANDBOX_PRO_PRICE:'price_pro', PRINTINGBG_SANDBOX_BUSINESS_PRICE:'price_business' }
+    const sb = {...b, kind:'subscription', user_id:'u', shop_id:'s', account_id:null, subscription:null}
+    const sub = {id:'sub_1',metadata,customer:b.customer,currency:'eur',livemode:false,status:'active',collection_method:'charge_automatically',
+      items:{has_more:false,data:[{id:'si_1',quantity:1,price,current_period_start:100,current_period_end:555}]},cancel_at_period_end:true,
+      cancel_at:555,canceled_at:null,ended_at:null,pending_update:null,latest_invoice:{id:'in_1',status:'paid'}}
+    const invoice = {id:'in_1',livemode:false,status:'paid',customer:b.customer,currency:'eur',total:amount,amount_paid:amount,amount_remaining:0,created:7,
+      parent:{subscription_details:{subscription:'sub_1'}},lines:{has_more:false,data:[{amount,currency:'eur',period:{start:100,end:555},pricing:{price_details:{price:id}}}]}}
+    const cover = subState.paidCoverage(env, invoice, b.customer, 'sub_1', false)
+    assert.deepEqual([cover.plan, cover.until, cover.invoice], [plan, 555, 'in_1'])
+    for (const patch of [{status:'open'},{amount_remaining:1},{customer:'other'},{livemode:true},{currency:'usd'},{parent:{subscription_details:{subscription:'sub_x'}}}]) {
+      assert.throws(()=>subState.paidCoverage(env,{...invoice,...patch},b.customer,'sub_1',false))
+    }
+    assert.equal(subState.paidCoverage(env,{...invoice,lines:{has_more:false,data:[{...invoice.lines.data[0],pricing:{price_details:{price:'price_unknown'}}}]}},b.customer,'sub_1',false),null,
+      'an invoice for an unknown price pays for no plan')
+    const st = subState.subscriptionState(env, sb, sub, cover, null, false, 1)
+    assert.deepEqual([st.status, st.price_plan, st.period_end, st.cancel_at_period_end, st.paid.plan], ['active', plan, 555, true, plan])
+    for (const patch of [{customer:'wrong'},{livemode:true},{metadata:{printingbg_ref:'other'}},{currency:'usd'},
+      {items:{has_more:false,data:[{...sub.items.data[0],quantity:2}]}},{items:{has_more:false,data:[{...sub.items.data[0],price:{...price,unit_amount:1}}]}}]) {
+      assert.throws(()=>subState.subscriptionState(env,sb,{...sub,...patch},cover,null,false,1))
+    }
+    // an unpaid upgrade is only "pending": the item keeps the old price, nothing in the state grants the higher plan
+    const pending = subState.subscriptionState(env, sb, {...sub, pending_update:{expires_at:999, subscription_items:[{price:{id:'price_business'}}]}}, cover, null, false, 2)
+    assert.deepEqual([pending.price_plan, pending.pending_plan, pending.paid.plan], [plan, 'business', plan])
   })
 }
 
 test('unauthorized portal request cannot create a Stripe session even with a supplied customer', async () => {
   const api = load('app/api/stripe/portal/route', {
     '@/lib/billing/policy':policy,
+    '@/lib/billing/lifecycle':{ currentSubscription: async () => null, subscriptionsAllowed: () => true },
     '@/lib/stripe':{billingResponse:f=>f(), authenticated:async()=>({
       admin:{from:()=>query(null)},user:{id:'stranger'},
     })},

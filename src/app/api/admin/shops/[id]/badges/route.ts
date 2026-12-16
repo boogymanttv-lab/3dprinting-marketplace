@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { syncPublicShops } from '@/lib/cache-sync'
 
 // Operators and super admins grant or withdraw the "Проверен" / "Топ" badges. The database trigger
 // (migration 021) rejects the same change from any non-service role, so owners can never self-assign.
@@ -21,5 +22,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { data, error } = await admin.from('shops').update({ [column]: body.value ? new Date().toISOString() : null }).eq('id', id).select('id').maybeSingle()
   if (error) return NextResponse.json({ error: 'Баджът не беше записан.' }, { status: 500 })
   if (!data) return NextResponse.json({ error: 'Магазинът не е намерен.' }, { status: 404 })
+  syncPublicShops() // badges are shown on public shop and listing pages
   return NextResponse.json({ success: true })
 }

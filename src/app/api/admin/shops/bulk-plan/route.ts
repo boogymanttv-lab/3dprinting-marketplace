@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { validatePlanInput, assignPlanToShops } from '@/lib/shop-plan'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 export const maxDuration = 60
 
@@ -36,5 +37,6 @@ export async function POST(request: Request) {
   const res = await assignPlanToShops(admin, eligible, v)
   if (res.error) return NextResponse.json({ error: res.error }, { status: 500 })
 
+  syncPublicListings()
   return NextResponse.json({ updated: eligible.length, skipped, hidden: res.hidden })
 }

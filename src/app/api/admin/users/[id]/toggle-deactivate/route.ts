@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -15,5 +16,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   })
   if (error?.code === '42501') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   if (error) return NextResponse.json({ error: 'Временно не можем да променим акаунта.' }, { status: 503 })
+  syncPublicListings() // the seller's shop and listings leave (or return to) the public pages
   return NextResponse.json({ success: true, deactivated })
 }

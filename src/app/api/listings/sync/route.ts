@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { syncPublicListings } from '@/lib/cache-sync'
+import { syncPublicListings, syncPublicShops } from '@/lib/cache-sync'
 
 // The seller's browser writes new and edited listings straight to the database. Right after a successful write it calls this
 // endpoint so the cached public pages are rebuilt now instead of when their interval expires. Only the owner of the listing
@@ -13,6 +13,12 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body = await request.json().catch(() => null)
+  // 005H: the seller saved the shop's public data (name, description, city, logo, banner) in the browser: rebuild the shop pages.
+  if (body?.shop === true) {
+    const { data: own } = await supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
+    if (!own) return NextResponse.json({ error: 'No shop' }, { status: 403 })
+    return NextResponse.json({ success: true, ...syncPublicShops() })
+  }
   const listingId = typeof body?.listingId === 'string' && UUID.test(body.listingId) ? body.listingId : null
   if (!listingId) return NextResponse.json({ error: 'Невалидна обява.' }, { status: 400 })
 

@@ -25,8 +25,8 @@ export function checkoutParams(draft: Draft, id: string, base: string): Stripe.C
       ...common, mode: 'subscription', customer: draft.customer,
       line_items: [{ price: draft.price_id, quantity: 1 }],
       subscription_data: { metadata },
-      success_url: base + (draft.shop_id ? '/dashboard/settings?upgraded=1&' : '/open-shop/success?') + suffix,
-      cancel_url: base + (draft.shop_id ? '/dashboard/settings?upgrade_cancelled=1' : '/plans?cancelled=1'),
+      success_url: base + (draft.shop_id ? '/dashboard/subscription?purchased=1&' : '/open-shop/success?') + suffix,
+      cancel_url: base + (draft.shop_id ? '/dashboard/subscription?purchase_cancelled=1' : '/plans?cancelled=1'),
     }
   }
   const item = draft.payload
@@ -42,7 +42,8 @@ export function checkoutParams(draft: Draft, id: string, base: string): Stripe.C
   }
 }
 
-export async function checkout({ admin, stripe, user, base, live }: Buyer, draft: Draft) {
+export async function checkout(buyer: Buyer, draft: Draft, retried = false): Promise<{ sessionId: string; url: string }> {
+  const { admin, stripe, user, base, live } = buyer
   const sessionPrefix = live ? 'cs_live_' : 'cs_test_'
   const table = () => admin.from('billing_checkouts')
   if (draft.kind !== 'subscription') {
@@ -56,6 +57,18 @@ export async function checkout({ admin, stripe, user, base, live }: Buyer, draft
     let query = table().select('*').eq('user_id', user.id).eq('kind', draft.kind).eq('state', 'pending')
     if (draft.attempt) query = query.eq('attempt', draft.attempt)
     const { data: prior } = await query.maybeSingle().throwOnError()
+    // 005H: the seller left Checkout for one plan and now picks another. The old session is closed at Stripe first (an open session
+    // could still be paid), then the old attempt is marked expired, and a new one is created once.
+    if (draft.kind === 'subscription' && prior && prior.price_id !== draft.price_id && !retried) {
+      if (prior.session_id) {
+        const old = await stripe.checkout.sessions.retrieve(prior.session_id)
+        check(old.livemode === Boolean(live) && old.metadata?.printingbg_ref === prior.id, 409)
+        if (old.status === 'open') await stripe.checkout.sessions.expire(old.id)
+        else check(old.status === 'expired', 409, 'Вече има започнато плащане. Провери състоянието му.')
+      }
+      await table().update({ state: 'expired' }).eq('id', prior.id).eq('state', 'pending').throwOnError()
+      return checkout(buyer, draft, true)
+    }
     const { isDeepStrictEqual } = await import('node:util')
     const payload = JSON.parse(JSON.stringify(draft.payload))
     if (draft.kind === 'subscription' && payload.slug) payload.slug = prior?.payload.slug

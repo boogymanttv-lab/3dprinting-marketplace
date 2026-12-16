@@ -31,21 +31,20 @@ export default async function PlansPage({
 
   const live = process.env.STRIPE_MODE === 'live'
   const cardStatus = cardPaymentStatus(process.env)
-  const pilot = !!myShop && !myShop.stripe_customer_id && livePilotAllows(process.env, 'SUBSCRIPTIONS', myShop.id)
+  const pilot = !!myShop && livePilotAllows(process.env, 'SUBSCRIPTIONS', myShop.id)
   const admin = myShop ? createAdminClient() : null
-  const liveShop = live && admin && myShop && user ? (await admin.from('shops')
+  // 005H: the paid right is the same in Sandbox and Live: billing_live_* written only from a paid Stripe invoice.
+  const paidShop = admin && myShop && user ? (await admin.from('shops')
     .select('billing_live_plan_id,billing_live_plan_until,stripe_live_subscription_id')
     .eq('id', myShop.id).eq('owner_id', user.id).maybeSingle()).data : null
-  const activeOffer = !!liveShop?.stripe_live_subscription_id
+  const activeOffer = !!paidShop?.stripe_live_subscription_id && !!paidShop.billing_live_plan_until && new Date(paidShop.billing_live_plan_until) > new Date()
   // Which paid plans can really be bought now. Live: only approved offers for the pilot shop; otherwise "Предстои".
-  const offers = live && admin && (pilot || activeOffer) && !myShop?.stripe_subscription_id
-    ? (await admin.from('billing_live_offers').select('id').eq('approved', true)).data ?? []
-    : []
+  const offers = live && admin && pilot ? (await admin.from('billing_live_offers').select('id').eq('approved', true)).data ?? [] : []
   const purchasable = new Set<string>(live ? offers.map(offer => offer.id).filter(id => id !== 'free') : PAID_PLAN_IDS)
 
   // The shop's own situation: today's real plan and limit, the final limit, and the grace period (from the database).
   const transition = admin && myShop ? await shopTransition(admin, myShop.id) : null
-  const currentPlanId = activeOffer ? liveShop!.billing_live_plan_id : myShop && isCatalogPlanId(myShop.plan_id) && myShop.plan_id === 'free' ? 'free'
+  const currentPlanId = activeOffer ? paidShop!.billing_live_plan_id : myShop && isCatalogPlanId(myShop.plan_id) && myShop.plan_id === 'free' ? 'free'
     : myShop && isCatalogPlanId(myShop.plan_id) && isPaidPlanId(myShop.plan_id) && myShop.stripe_subscription_id ? myShop.plan_id : null
   const legacyPlan = myShop && !currentPlanId ? myShop.plan_id : null
 
@@ -85,8 +84,8 @@ export default async function PlansPage({
             id: myShop.id,
             currentPlanId,
             legacyPlan,
-            hasSubscription: activeOffer || !!myShop.stripe_subscription_id,
-            expiresAt: activeOffer ? liveShop!.billing_live_plan_until : myShop.plan_expires_at,
+            hasSubscription: activeOffer,
+            expiresAt: activeOffer ? paidShop!.billing_live_plan_until : myShop.plan_expires_at,
             transition,
           } : null}
         />

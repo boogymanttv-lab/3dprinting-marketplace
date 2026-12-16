@@ -1,12 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { syncPublicListings } from '@/lib/cache-sync'
+import { catalogPlan } from '@/lib/plans/catalog'
 
 // Delivery of plan notifications (Mission 005G). The rows are created by the database (plan_notify, plan_notifications_schedule,
 // plan_transition_*) with a unique dedupe key, so a notification exists once no matter how often the scheduler or a webhook runs.
 // This module only renders and sends them: claim with a lease -> send -> record the result; transient errors are retried with back-off.
 
 export type PlanNotificationKind = 'grace_started' | 'grace_15d' | 'grace_7d' | 'grace_24h' | 'limit_applied' | 'listings_hidden' |
-  'upgrade_ok' | 'subscription_expiring' | 'payment_failed'
+  'upgrade_ok' | 'subscription_expiring' | 'payment_failed' | 'purchase_ok' | 'downgrade_scheduled' | 'downgrade_reminder' |
+  'payment_recovered' | 'subscription_canceled'
 
 export type PlanMail = { to: string; subject: string; html: string; text: string }
 export type PlanTransport = (message: PlanMail, idempotencyKey: string) => Promise<void>
@@ -23,6 +25,9 @@ const cap = (v: unknown) => (v === null || v === undefined ? 'без огран�
 export function renderPlanNotification(kind: PlanNotificationKind, payload: Record<string, unknown>): { subject: string; title: string; body: string; href: string } {
   const affected = num(payload.affected ?? 0)
   const left = num(payload.days_left ?? 0)
+  // 005H rows carry only plan_id: the name and the limit come from the catalog (one source of truth).
+  const plan = catalogPlan(String(payload.plan_id ?? ''))
+  if (plan) payload = { plan_name: plan.name, max_listings: plan.maxListings, ...payload }
   switch (kind) {
     case 'grace_started':
       return { subject: 'Предстоят промени в абонамента на магазина ти', title: 'Започна преходен период',
@@ -46,7 +51,22 @@ export function renderPlanNotification(kind: PlanNotificationKind, payload: Reco
         body: `Абонаментът ти ще приключи на ${date(payload.until)} и няма да се поднови. След това важи лимитът на безплатния план; обявите над него се скриват, не се изтриват.`, href: '/plans' }
     case 'payment_failed':
       return { subject: 'Плащането за абонамента не успя', title: 'Неуспешно плащане',
-        body: 'Не успяхме да получим плащането за абонамента ти. Обнови начина на плащане, за да запазиш плана си.', href: '/dashboard/settings' }
+        body: `Не успяхме да получим плащането за абонамента ти. Платеният ти период остава в сила${payload.until ? ` до ${date(payload.until)}` : ''}. Обнови начина на плащане или плати фактурата, за да запазиш плана си.`, href: '/dashboard/subscription' }
+    case 'purchase_ok':
+      return { subject: 'Абонаментът ти е активен', title: 'Благодарим за плащането',
+        body: `Планът ${String(payload.plan_name ?? '')} е активен до ${date(payload.until)} и се подновява автоматично всеки месец. Лимитът ти е ${cap(payload.max_listings)} активни обяви.`, href: '/dashboard/subscription' }
+    case 'downgrade_scheduled':
+      return { subject: 'Смяната на плана е насрочена', title: 'Насрочена смяна на плана',
+        body: `От ${date(payload.effective_at)} планът ти става ${String(payload.plan_name ?? '')} (${cap(payload.max_listings)} активни обяви). Дотогава запазваш всичко платено. Засегнати обяви: ${affected}. Можеш да избереш кои да останат активни или да откажеш смяната.`, href: '/dashboard/subscription' }
+    case 'downgrade_reminder':
+      return { subject: 'Планът ти се сменя след 3 дни', title: 'Предстои смяна на плана',
+        body: `На ${date(payload.effective_at)} планът ти става ${String(payload.plan_name ?? '')} с лимит ${cap(payload.max_listings)} активни обяви. Засегнати обяви: ${affected}. Обявите над лимита ще бъдат скрити, не изтрити.`, href: '/dashboard/subscription' }
+    case 'payment_recovered':
+      return { subject: 'Плащането е получено', title: 'Абонаментът е възстановен',
+        body: `Получихме плащането. Планът ${String(payload.plan_name ?? '')} е активен до ${date(payload.until)}.`, href: '/dashboard/subscription' }
+    case 'subscription_canceled':
+      return { subject: 'Абонаментът ти приключи', title: 'Абонаментът приключи',
+        body: `Платеният ти период приключи. Магазинът е на план Free (${cap(payload.max_listings ?? 3)} активни обяви); обявите над лимита са скрити, не изтрити. Можеш да избереш план отново по всяко време.`, href: '/plans' }
   }
 }
 

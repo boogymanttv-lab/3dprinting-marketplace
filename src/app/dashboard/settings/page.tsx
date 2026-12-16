@@ -12,6 +12,7 @@ import { Field as UiField, Input, Textarea } from '@/components/ui/Input'
 import { buttonClass } from '@/components/ui/Button'
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
 import { cn } from '@/lib/utils'
+import { syncShopCaches } from '@/lib/client-cache-sync'
 
 type Tab = 'profile' | 'shop' | 'company' | 'billing' | 'password'
 
@@ -64,7 +65,6 @@ export default function SettingsPage() {
     planName: string; priceMonthly: number; interval: 'monthly' | 'yearly' | null
     expiresAt: string | null; hasStripeCustomer: boolean
   } | null>(null)
-  const [portalLoading, setPortalLoading] = useState(false)
   const [connect, setConnect] = useState<{
     onboarded: boolean; chargesEnabled: boolean; payoutsEnabled: boolean; hasAccount: boolean
   } | null>(null)
@@ -163,6 +163,7 @@ export default function SettingsPage() {
       phone: shop.phone || null,
     }).eq('id', shopId)
 
+    if (!error) await syncShopCaches()
     setLoading(false)
     if (error) setError('Грешка при запазване.')
     else setSaved(true)
@@ -199,6 +200,7 @@ export default function SettingsPage() {
 
     const column = type === 'logo' ? 'logo_url' : 'banner_url'
     await supabase.from('shops').update({ [column]: publicUrl }).eq('id', shopId)
+    await syncShopCaches()
     setUrl(publicUrl)
     setUploading(false)
     setSaved(true)
@@ -208,6 +210,7 @@ export default function SettingsPage() {
     if (!shopId) return
     const column = type === 'logo' ? 'logo_url' : 'banner_url'
     await supabase.from('shops').update({ [column]: null }).eq('id', shopId)
+    await syncShopCaches()
     setUrl('')
   }
 
@@ -314,23 +317,6 @@ export default function SettingsPage() {
       setConnectError('Грешка при отваряне на Stripe.')
     }
     setConnectLoading(false)
-  }
-
-  async function openBillingPortal() {
-    setPortalLoading(true)
-    setError('')
-    try {
-      const res = await fetch('/api/stripe/portal', { method: 'POST' })
-      const data = await res.json()
-      if (data.url) {
-        window.location.href = data.url
-        return
-      }
-      setError(data.error || 'Грешка при отваряне на управлението на плащания.')
-    } catch {
-      setError('Грешка при отваряне на управлението на плащания.')
-    }
-    setPortalLoading(false)
   }
 
   const tabs: { key: Tab; icon: React.ReactNode; label: string; show?: boolean }[] = [
@@ -530,40 +516,9 @@ export default function SettingsPage() {
           <>
             <h2 className="flex items-center gap-2 text-lg font-semibold text-ink"><CreditCard size={16} /> Абонамент</h2>
 
-            <div className="rounded-xl border border-line bg-subtle p-4">
-              <div className="flex items-center justify-between mb-1">
-                <p className="text-lg font-semibold text-ink">{billing.planName}</p>
-                {billing.priceMonthly > 0 && (
-                  <p className="text-sm font-semibold text-ink tabular-nums">
-                    {billing.priceMonthly.toFixed(2)} €/мес.
-                  </p>
-                )}
-              </div>
-              {billing.priceMonthly === 0 ? (
-                <p className="text-xs text-muted">Безплатен план. Текущият ти лимит е наследен; новият лимит и преходният период се виждат в „Табло“ → „Предстоят промени в твоя абонамент“.</p>
-              ) : (
-                <>
-                  <p className="text-xs text-muted">Месечен абонамент</p>
-                  {billing.expiresAt && (
-                    <p className="text-xs mt-1 text-muted">
-                      Следващо подновяване: {new Date(billing.expiresAt).toLocaleDateString('bg-BG')}
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <Link href="/plans"
-                className={buttonClass('primary', 'md')}>
-                Смени план
-              </Link>
-              {billing.hasStripeCustomer && (
-                <button onClick={openBillingPortal} disabled={portalLoading}
-                  className={buttonClass('secondary', 'md')}>
-                  <ExternalLink size={15} /> {portalLoading ? 'Отваряне...' : 'Управление на плащания'}
-                </button>
-              )}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-subtle p-4">
+              <p className="text-sm text-muted">Планът, плащанията, фактурите и предстоящите промени са на страница „Абонамент“.</p>
+              <Link href="/dashboard/subscription" className={buttonClass('primary', 'md')}>Към абонамента</Link>
             </div>
 
             {/* Stripe Connect — плащания с карта от купувачи */}

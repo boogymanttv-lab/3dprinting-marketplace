@@ -2,7 +2,8 @@ import Stripe from 'stripe'
 import { billingResponse, billing, type BillingContext } from '../stripe'
 import { BillingError, check, liveSnapshotVersion, objectId, stripeEnv } from './policy'
 import { refreshMappedAccount } from './connect'
-import { catalogPlan } from '../plans/catalog'
+import { bindingById, syncSubscription, type SubscriptionBinding } from './subscription-state'
+import { syncPublicListings } from '../cache-sync'
 
 type Binding = {
   id: string; kind: 'order_payment' | 'subscription'
@@ -46,32 +47,10 @@ export function paymentSnapshot(b: Binding, session: Stripe.Checkout.Session, li
   return { action: 'pay', intent: pi.id, fee: b.fee, charge: objectId(pi.latest_charge) }
 }
 
-export function subscriptionSnapshot(b: Binding, sub: Stripe.Subscription, live = false): Snapshot {
-  const item = sub.items.data[0]
-  check(sub.livemode === live && sub.metadata.printingbg_ref === b.id && objectId(sub.customer) === b.customer &&
-    (!b.subscription || b.subscription === sub.id) && sub.currency === 'eur' &&
-    sub.items.data.length === 1 && !sub.items.has_more && item.quantity === 1 &&
-    item.price.id === b.price_id && item.price.livemode === live && item.price.unit_amount === b.amount &&
-    item.price.currency === 'eur' && item.price.recurring?.interval === 'month' && item.price.recurring.interval_count === 1)
-  const info = {
-    subscription: sub.id, customer: b.customer, price: b.price_id, status: sub.status,
-    cancel_at_end: sub.cancel_at_period_end, cancel_at: sub.cancel_at,
-  }
-  if (['canceled', 'incomplete_expired'].includes(sub.status)) return { ...info, action: 'cancel' }
-  const invoice = sub.latest_invoice
-  check(invoice && typeof invoice !== 'string' && invoice.livemode === live &&
-    objectId(invoice.customer) === b.customer && invoice.currency === 'eur' && invoice.total === b.amount)
-  const record = { ...info, object_id: invoice.id, invoice_status: invoice.status, paid: invoice.amount_paid }
-  if (sub.status !== 'active' || invoice.status !== 'paid') return { ...record, action: 'delinquent' }
-  check(invoice.amount_paid === b.amount && invoice.amount_remaining === 0 &&
-    invoice.lines.data.some(line => line.period.end === item.current_period_end && line.amount === b.amount))
-  return { ...record, action: 'activate', until: item.current_period_end }
-}
-
 async function binding(ctx: BillingContext, ref?: string) {
   if (!ref) return null
   const { data } = await ctx.admin.from('billing_checkouts').select(
-    'id,kind,account_id,session_id,amount,fee,price_id,customer,subscription,shop_id,plan_id',
+    'id,kind,account_id,session_id,amount,fee,price_id,customer,subscription,shop_id,plan_id,user_id,state',
   ).eq('id', ref).maybeSingle().throwOnError()
   if (!data) return null
   check(data.session_id, 503)
@@ -86,7 +65,7 @@ async function record(ctx: BillingContext, event: Stripe.Event, b: Binding, snap
   }).throwOnError()
 }
 
-async function reconcile(ctx: BillingContext, event: Stripe.Event, b: Binding, subId?: string) {
+async function reconcile(ctx: BillingContext, event: Stripe.Event, b: Binding) {
   check(b.account_id === (event.account ?? null))
   const session = await ctx.stripe.checkout.sessions.retrieve(b.session_id, {
     expand: ['payment_intent'],
@@ -96,44 +75,17 @@ async function reconcile(ctx: BillingContext, event: Stripe.Event, b: Binding, s
   if (b.kind !== 'subscription') {
     const snapshot = paymentSnapshot(b, session, ctx.live)
     if (snapshot.action === 'observe' && event.type === 'checkout.session.async_payment_failed') snapshot.action = 'failed'
-    return record(ctx, event, b, snapshot)
+    await record(ctx, event, b, snapshot)
+    // A paid card order consumes stock; an expired or failed one releases the reserved stock (005H cache synchronisation).
+    if (b.kind === 'order_payment' && ['pay', 'expired', 'failed'].includes(snapshot.action)) syncPublicListings()
+    return
   }
+  // Subscriptions (005H): the session only proves which subscription belongs to the checkout; the state is re-read from Stripe.
   check(session.mode === 'subscription' && objectId(session.customer) === b.customer)
   if (session.status === 'expired') return record(ctx, event, b, { action: 'expired' })
   const id = objectId(session.subscription)
-  if (!id || session.status !== 'complete') {
-    // Stripe may deliver an invoice before it closes Checkout. Request a retry.
-    check(!subId, 503)
-    return record(ctx, event, b, { action: 'observe' })
-  }
-  check(!subId || subId === id)
-  const sub = await ctx.stripe.subscriptions.retrieve(id, { expand: ['latest_invoice'] })
-  const snapshot = subscriptionSnapshot(b, sub, ctx.live)
-  if (snapshot.action === 'activate') check(session.payment_status === 'paid', 503)
-  await record(ctx, event, b, snapshot)
-  await notifySubscription(ctx, event, b, sub, snapshot)
-}
-
-// In-platform + e-mail notification for the seller (005G). Keyed by the Stripe event id (or the period end), so duplicate and late webhooks
-// never create a second one. A notification problem must never fail or block the billing record above, so errors are only logged.
-async function notifySubscription(ctx: BillingContext, event: Stripe.Event, b: Binding, sub: Stripe.Subscription, snapshot: Snapshot) {
-  if (!b.shop_id) return
-  try {
-    const plan = catalogPlan(b.plan_id)
-    const item = sub.items.data[0]
-    const until = item?.current_period_end ? new Date(item.current_period_end * 1000).toISOString() : null
-    let kind: 'upgrade_ok' | 'payment_failed' | 'subscription_expiring' | null = null
-    let key = ''
-    if (snapshot.action === 'activate' && event.type === 'invoice.paid') { kind = 'upgrade_ok'; key = `sub:ok:${b.id}` }  // once per subscription: renewals do not notify
-    else if (snapshot.action === 'delinquent' && (event.type === 'invoice.payment_failed' || event.type === 'customer.subscription.updated')) { kind = 'payment_failed'; key = `sub:fail:${b.id}:${event.id}` }
-    if (!kind && event.type === 'customer.subscription.updated' && sub.cancel_at_period_end && item) { kind = 'subscription_expiring'; key = `sub:exp:${b.id}:${item.current_period_end}` }
-    if (!kind) return
-    const { error } = await ctx.admin.rpc('plan_notify', { p_shop: b.shop_id, p_kind: kind, p_key: key,
-      p_payload: { plan_id: b.plan_id, plan_name: plan?.name ?? b.plan_id, max_listings: plan?.maxListings ?? null, until } })
-    if (error) console.error('[billing/webhook] plan notification skipped:', error.code)
-  } catch {
-    console.error('[billing/webhook] plan notification skipped')
-  }
+  if (!id || session.status !== 'complete') return record(ctx, event, b, { action: 'observe' })
+  return syncSubscription(ctx, b as unknown as SubscriptionBinding, id, { eventId: event.id, type: event.type, created: event.created })
 }
 
 // The fee belongs to the platform. Its originating charge belongs to the seller.
@@ -222,17 +174,26 @@ export async function handleEvent(ctx: BillingContext, event: Stripe.Event) {
     }
     case 'invoice.paid':
     case 'invoice.payment_failed':
+    case 'invoice.payment_action_required':
+    case 'customer.subscription.created':
     case 'customer.subscription.updated':
-    case 'customer.subscription.deleted': {
+    case 'customer.subscription.deleted':
+    case 'customer.subscription.pending_update_applied':
+    case 'customer.subscription.pending_update_expired':
+    case 'subscription_schedule.updated':
+    case 'subscription_schedule.released':
+    case 'subscription_schedule.canceled':
+    case 'subscription_schedule.completed': {
       check(!event.account)
-      const obj = event.data.object
-      const subId = obj.object === 'invoice' ? objectId(obj.parent?.subscription_details?.subscription) : obj.id
+      const obj = event.data.object as { object: string; id: string; parent?: { subscription_details?: { subscription?: string | { id: string } | null } | null } | null; subscription?: string | { id: string } | null }
+      const subId = obj.object === 'invoice' ? objectId(obj.parent?.subscription_details?.subscription)
+        : obj.object === 'subscription_schedule' ? objectId(obj.subscription) : obj.id
       if (!subId) return
       const sub = await stripe.subscriptions.retrieve(subId)
-      const b = await binding(ctx, sub.metadata.printingbg_ref)
+      const b = await bindingById(ctx, sub.metadata.printingbg_ref)
       if (!b) return
       check(b.kind === 'subscription')
-      return reconcile(ctx, event, b, subId)
+      return syncSubscription(ctx, b, subId, { eventId: event.id, type: event.type, created: event.created })
     }
     case 'charge.refunded':
       return adjustment(ctx, event, event.data.object.id, event.account)

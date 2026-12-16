@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { validatePlanInput, assignPlanToShops } from '@/lib/shop-plan'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 // Главният админ ръчно назначава план на магазин — без Stripe плащане
 // (напр. подарен/комплиментарен план), с период "от — до". При изтичане на
@@ -21,5 +22,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const res = await assignPlanToShops(admin, [id], v)
   if (res.error) return NextResponse.json({ error: res.error }, { status: 500 })
+  syncPublicListings() // a plan change may hide or allow listings
   return NextResponse.json({ success: true, hidden: res.hidden })
 }

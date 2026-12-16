@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
+import { syncPublicShops } from '@/lib/cache-sync'
 
 export async function POST(request: Request) {
   const supabase = await createClient()
@@ -62,5 +63,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
+  syncPublicShops() // the shop rating shown on public pages changed
   return NextResponse.json({ success: true })
 }

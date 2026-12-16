@@ -13,23 +13,20 @@ export async function POST(request: Request) {
     const plan = catalogPlan(planId)!
     const { data: shop } = await admin.from('shops')
       .select('*').eq('owner_id', user.id).maybeSingle().throwOnError()
-    check(shop ? shop.id === shopId && shop.is_active && !shopDraft : !shopId && shopDraft, 403)
+    // 005H: a subscription is bought for an existing shop (a new seller opens the shop on Free first), in Sandbox exactly as in Live.
+    check(shop && shop.id === shopId && shop.is_active && !shopDraft, 403, 'Първо отвори магазина.')
     if (live) {
-      check(shop && livePilotAllows(process.env, 'SUBSCRIPTIONS', shop.id), 403)
+      check(livePilotAllows(process.env, 'SUBSCRIPTIONS', shop.id), 403)
       check(!shop.stripe_subscription_id, 409, 'Първо сверете съществуващия абонамент.')
     }
-    const subscriptionId = live ? shop?.stripe_live_subscription_id : shop?.stripe_subscription_id
-    const customerId = live ? shop?.stripe_live_customer_id : shop?.stripe_customer_id
+    // One current subscription per user: a second purchase is refused (a change of plan goes through upgrade/downgrade instead).
+    const { data: currentSub } = await admin.from('billing_subscriptions').select('checkout_id').eq('user_id', user.id)
+      .not('status', 'in', '(canceled,incomplete_expired)').maybeSingle().throwOnError()
+    check(!currentSub, 409, 'Вече имаш абонамент. Смени плана от „Абонамент“.')
+    const subscriptionId = live ? shop.stripe_live_subscription_id : null
+    const customerId = shop.stripe_live_customer_id ?? null
     check(!subscriptionId, 409, 'Вече има абонамент.')
     const payload: Record<string, string> = {}
-    if (!shop) {
-      for (const field of ['name', 'slug', 'description', 'city', 'phone', 'company_name', 'eik', 'vat_number', 'company_address']) {
-        const value = shopDraft[field] ?? ''
-        check(typeof value === 'string' && value.length <= 3000)
-        payload[field] = value.trim()
-      }
-      check(payload.name && /^[a-z0-9_-]{1,150}$/.test(payload.slug))
-    }
     // One price id per paid plan, from the environment; they must all be different.
     const priceIds = Object.fromEntries(['build', 'pro', 'business'].map(id => [id, stripeEnv(process.env, id.toUpperCase() + '_PRICE')]))
     const priceId = priceIds[planId]
@@ -55,7 +52,7 @@ export async function POST(request: Request) {
     check(!current.has_more && current.data.every(s => ['canceled', 'incomplete_expired'].includes(s.status)), 409)
     return checkout(context, {
       kind: 'subscription', plan_id: planId, price_id: priceId, amount, payload,
-      shop_id: shop?.id ?? null, customer: customer.id,
+      shop_id: shop.id, customer: customer.id,
     })
   })
 }

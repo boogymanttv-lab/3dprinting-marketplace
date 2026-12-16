@@ -74,7 +74,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
       {
         label: 'Акаунт',
         items: [
-          { href: '/plans', label: 'Абонамент', icon: Layers, external: true },
+          { href: '/dashboard/subscription', label: 'Абонамент', icon: Layers },
           { href: '/dashboard/settings', label: 'Настройки', icon: Settings },
         ],
       },

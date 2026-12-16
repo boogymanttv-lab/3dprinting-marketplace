@@ -1,7 +1,6 @@
 'use client'
 
 import { trackAnalytics } from '@/lib/analytics'
-import { trackStripeCheckout } from '@/lib/analytics-checkout'
 
 import { useState, useEffect, useRef } from 'react'
 import { safeInternalPath, NEW_LISTING_PATH } from '@/lib/safe-redirect'
@@ -18,7 +17,6 @@ function OpenShopForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const planId = searchParams.get('plan')
-  const interval = 'monthly' as const // only monthly plans exist
   const cancelled = searchParams.get('cancelled') === '1'
   // Where to go after the shop exists: the first listing when the visitor came from "Нова обява".
   const nextPath = safeInternalPath(searchParams.get('next'), NEW_LISTING_PATH)
@@ -116,53 +114,9 @@ function OpenShopForm() {
     }
 
     const slug = slugify(form.name) + '-' + Math.random().toString(36).slice(2, 6)
-    const isPaidPlan = planId !== 'free'
 
-    // Платен план → изобщо не създаваме магазина още. Пращаме данните
-    // към Stripe Checkout и магазинът се създава едва след успешно плащане
-    // (webhook), за да няма никога "магазин на Free" зависнал след неуспешно плащане.
-    if (isPaidPlan) {
-      setSuccessState('redirecting')
-      try {
-        const res = await fetch('/api/stripe/checkout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            planId,
-            interval,
-            shopDraft: {
-              name: form.name,
-              slug,
-              description: form.description,
-              city: form.city,
-              phone: form.phone,
-              company_name: form.company_name,
-              eik: form.eik,
-              vat_number: form.vat_number,
-              company_address: form.company_address,
-            },
-          }),
-        })
-        const data = await res.json()
-        if (res.ok && data.url) {
-          trackStripeCheckout(data.sessionId, { checkout_type: 'subscription', items: [{ item_id: 'seller_subscription' }] })
-          window.location.assign(data.url)
-          return
-        }
-        setError(data.error || 'Грешка при свързване със Stripe.')
-        setSuccessState('idle')
-        submitting.current = false
-        setLoading(false)
-      } catch {
-        setError('Грешка при свързване със Stripe.')
-        setSuccessState('idle')
-        submitting.current = false
-        setLoading(false)
-      }
-      return
-    }
-
-    // Free план — създаваме магазина веднага, без Stripe
+    // 005H: the shop is always created first (on Free: 0 EUR, 3 listings). A paid plan is then bought for the existing shop, exactly as in
+    // Live; an abandoned payment simply leaves a working Free shop.
     const { error: shopError } = await supabase.from('shops').insert({
       owner_id: user.id,
       name: form.name,
@@ -174,7 +128,7 @@ function OpenShopForm() {
       eik: form.eik || null,
       vat_number: form.vat_number || null,
       company_address: form.company_address || null,
-      plan_id: planId,
+      plan_id: 'free',
     })
 
     if (shopError) {
@@ -195,6 +149,7 @@ function OpenShopForm() {
   }
 
   const card = 'mx-auto max-w-lg px-4 py-16 text-center'
+  const paidChoice = planId && planId !== 'free' && planLabel[planId] ? planId : null
 
   // ── Redirecting to Stripe ─────────────────────────────────────────
   if (successState === 'redirecting') {
@@ -213,9 +168,11 @@ function OpenShopForm() {
       <div className={card} role="status">
         <div className="mx-auto mb-6 inline-flex size-20 items-center justify-center rounded-full border border-success/30 bg-success-soft text-4xl text-success" aria-hidden="true">✓</div>
         <h1 className="text-2xl font-semibold text-ink">Твоят магазин е готов!</h1>
-        <p className="mt-2 mb-8 text-sm text-muted"><strong className="font-medium text-ink">{form.name}</strong> е създаден. Добави първата обява и започни да приемаш поръчки.</p>
+        <p className="mt-2 mb-8 text-sm text-muted"><strong className="font-medium text-ink">{form.name}</strong> е създаден{paidChoice ? ' на план Free' : ''}. {paidChoice ? `Остава да активираш план ${planLabel[paidChoice] ?? ''}.` : 'Добави първата обява и започни да приемаш поръчки.'}</p>
         <div className="flex flex-col justify-center gap-3 sm:flex-row">
-          <ButtonLink href={nextPath} size="lg">Добави първата си обява</ButtonLink>
+          {paidChoice
+            ? <ButtonLink href={`/dashboard/subscription?plan=${paidChoice}`} size="lg">Продължи към плащане</ButtonLink>
+            : <ButtonLink href={nextPath} size="lg">Добави първата си обява</ButtonLink>}
           <ButtonLink href="/dashboard" variant="secondary" size="lg">Към бизнес панела</ButtonLink>
         </div>
         {shopSlug && <p className="mt-6 text-xs text-muted">Публичен адрес: <Link href={`/stores/${shopSlug}`} className="underline underline-offset-2">/stores/{shopSlug}</Link></p>}

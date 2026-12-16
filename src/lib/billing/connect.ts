@@ -1,6 +1,7 @@
 import type Stripe from 'stripe'
 import type { BillingContext } from '../stripe'
 import { check, shopStripeField } from './policy'
+import { syncPublicListings } from '../cache-sync'
 
 export const connectApi = { apiVersion: '2026-11-18.endive' } as const
 const accountIncludes: Stripe.V2.Core.AccountRetrieveParams['include'] = [
@@ -45,6 +46,7 @@ export async function refreshAccount(
     [shopStripeField(live, 'connect_charges_enabled')]: ready,
     [shopStripeField(live, 'connect_payouts_enabled')]: payouts,
   }).eq('id', shopId).eq(shopStripeField(live, 'connect_account_id'), accountId).select('id').single().throwOnError()
+  syncPublicListings() // card payment availability is shown on the shop's public listings
   if (options?.requireFullDashboard) {
     check(compatible, 409, 'Stripe акаунтът не отговаря на настройките за Full Dashboard.')
   }
