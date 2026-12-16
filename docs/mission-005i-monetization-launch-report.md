@@ -1,6 +1,6 @@
 # Mission 005I — Monetization Launch (единен отчет)
 
-**ТЕКУЩ СТАТУС (2026-12-16): 005I-A, 005I-B и 005I-C са завършени; Gate 1, Gate 2 и Gate 3 стъпка 1 са ИЗПЪЛНЕНИ: миграция `005i-01` е в Production, а `dpl_2yjqiJoguqhGzTzoViM7bT7sQzGH` е промоутнат към `www` с изключени флагове; кроновете са регистрирани и тичат по график (404, както се очаква). Няма push, имейл или плащане. Следва решение за включване на `BILLING_LIFECYCLE`/`FINANCIAL_HEALTH` — вж. секция „C17“ най-долу.** Разделите 1–14 и B1–B12 са историческа записка към момента на съответната фаза; където противоречат на секцията 005I-C, важи 005I-C.
+**ТЕКУЩ СТАТУС (2026-12-16): 005I-A, 005I-B и 005I-C са завършени; Gate 1, Gate 2 и Gate 3 (стъпки 1 и 2) са ИЗПЪЛНЕНИ: миграция `005i-01` е в Production, `PRINTINGBG_BILLING_LIFECYCLE=true` е активен в `www` (`dpl_FiMUMX1nbRJeQU8PeKcUxwiRgGHL`), `reconcile`/`limits`/`notify` тичат на 15 мин с празни опашки, без промяна по данните, без Stripe писания и без имейли. Следва одобрение за `PRINTINGBG_FINANCIAL_HEALTH` — вж. секция „C18“. Няма push.** Разделите 1–14 и B1–B12 са историческа записка към момента на съответната фаза; където противоречат на секцията 005I-C, важи 005I-C.
 Легенда: **PASS** (потвърдено), **FAIL**, **BLOCKED**, **NOT TESTED**. Всеки ред е отбелязан като **ФАКТ** (проверен в тази фаза), **ПРЕДЛОЖЕНИЕ** или **ПРЕДПОЛОЖЕНИЕ** (непроверено).
 
 ## 1. Executive summary (историческо, към 005I-A)
@@ -524,3 +524,37 @@ Rollback: Instant Rollback към `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T` + `005i-rol
 2. След това `PRINTINGBG_FINANCIAL_HEALTH=true` по същия начин → дневният отчет `healthy`.
 3. `PLAN_NOTIFICATIONS`, `PAID_EMAIL`, `PLAN_TRANSITION`, плащания — остават изключени.
 Rollback на всяка стъпка: премахване на флага + повторно промоутване (липсващ флаг = 404), или `vercel promote dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`.
+
+
+## C18. Gate 3, стъпка 2 — активиране на `PRINTINGBG_BILLING_LIFECYCLE` (одобрена, 2026-12-16)
+
+**Baseline преди промяната (REAL, read-only):** `www` на `dpl_2yjqiJoguqhGzTzoViM7bT7sQzGH`; отпечатъкът на `profiles`, `shops`, `listings`, `orders`, `order_items`, `credit_transactions`, `billing_*`, `plan_notifications`, `billing_live_offers`, `plan_transition` — идентичен с този преди миграцията; 30 магазина `free`, 0 абонамента/checkouts, `started_at = null`; `paid-order-email`, `financial-health`, `plan-transition` на `www` — 404; `expire-plans` — 401. Safety флаговете (`_ENABLE_LIVE_SUBSCRIPTIONS/_CARD/_CONNECT/_CREDITS`, `_ENABLE_PAID_EMAIL`) са непроменени в Vercel (възраст 1 ден); `PLAN_NOTIFICATIONS`, `PLAN_TRANSITION`, `FINANCIAL_HEALTH` — не съществуват.
+
+**Действие:** добавена е единствено `PRINTINGBG_BILLING_LIFECYCLE=true` (Production, `vercel env add`). Нов dark deployment `vercel deploy --prod --skip-domain` → **`dpl_FiMUMX1nbRJeQU8PeKcUxwiRgGHL`** (Ready, Git `41150b3`+ отчет).
+
+**Dark валидация (REAL, `vercel curl` с грешен Bearer):** `billing-lifecycle?task=reconcile|limits|notify|bogus` и без task → **401** (преди: 404 — флагът е активен и gate затворен); `financial-health`, `paid-order-email`, `plan-transition` → **404**; `expire-plans` → **401**. PASS. Само след това: `vercel promote dpl_FiMUMX1nbRJeQU8PeKcUxwiRgGHL` → успешно; публични страници `/`, `/listings`, `/plans`, `/stores`, `/sitemap.xml` → **200**.
+
+**Планирани изпълнения (Vercel Logs на новия deployment, всичките на реалния график, UTC; няма наши заявки по това време):**
+
+| Задача | Изпълнения | Статус |
+|---|---|---|
+| reconcile (:07/:22/:37/:52) | 20:07:31, 20:22:31 | 200, 200 |
+| limits (:11/:26/:41/:56) | 20:11:23, 20:26:23 | 200, 200 |
+| notify (:03/:18/:33/:48) | 20:18:08, 20:33:08 | 200, 200 |
+| paid-order-email (на 5 мин) | 20:06:16 … 20:26:16 | 404 (флагът изключен — очаквано) |
+
+Грешки (`level:error`) в логовете на deployment-а: **0**. Изпълнението на `notify` в 20:03 не е видимо в логовете (не е доказано дали е пропуснато — Vercel crons са best effort без повторен опит); не засяга критерия (две последователни реални изпълнения от всяка задача са налице).
+
+**`billing_cron_runs` (REAL, Production, read-only):** `reconcile` runs=2, последен успех 20:22:32, неуспехи 0, статистика `claimed:0, checked:0, failed:0, throttled:false, recovered:0`; `limits` runs=2, последен успех 20:26:23, неуспехи 0, `hidden:0, reminders:0`. `notify` **не** записва ред по дизайн, докато `PLAN_NOTIFICATIONS` е изключен (доставката е изключена, няма работа за проследяване) — отговорът е 200 без действие.
+
+**Данни след активирането (REAL):** отпечатъкът (брой + MD5 на всеки ред) на всички изброени таблици — **идентичен** с този преди миграцията и преди активирането (потребители, магазини, обяви, поръчки, редове на поръчки, кредитни транзакции, абонаменти, checkouts, plan changes, известия, оферти, plan_transition). Политики 43, тригери 32, функции 114, таблици 38, таблици без RLS 0; гратисният период не е започнал. **PASS.**
+
+**Stripe:** при празна опашка `reconcile` излиза преди да създаде Stripe клиент (`claimed:0`, тествано и в Sandbox). Stripe Dashboard → Workbench → API requests (филтър POST/DELETE): последните записващи заявки са от 005I-B (21:00–21:01 EET); **нито една след промоцията**. GET заявките не са преглеждани (филтърът по подразбиране ги скрива) — **частично потвърдено**; косвено доказателство: `claimed:0` и кодов път без Stripe повиквания за `limits`/`notify`.
+
+**Resend:** Emails → най-новите писма са отпреди 1 ден; **нови писма няма**. `PLAN_NOTIFICATIONS` и `PAID_EMAIL` са изключени, опашките са празни. **PASS.**
+
+**Регресии:** публичните страници — 200; cron защитите — както по-горе. Основни потребителски функции (вход, поръчка, публикуване на обява) **не са тествани ръчно** в Production в тази стъпка (NOT TESTED) — кодът извън cron маршрутите не е променян спрямо Gate 2, а данните са непроменени.
+
+**Rollback (не е нужен):** премахване на `PRINTINGBG_BILLING_LIFECYCLE` + нов deployment/promote (липсващ флаг = 404), или `vercel promote dpl_2yjqiJoguqhGzTzoViM7bT7sQzGH` (флаг, ако е премахнат) / `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`.
+
+**Следващо одобрение — `PRINTINGBG_FINANCIAL_HEALTH=true`:** същата процедура (env → dark deployment → проверка: `financial-health` без/с грешен секрет → 401 вместо 404, останалото непроменено → promote). Очаквано: дневен крон 05:23 UTC връща `healthy` (празни опашки; `reconcile`/`limits` със скорошен успех; `notify` не е очакван, докато `PLAN_NOTIFICATIONS` е изключен). Ако искаш да видиш отчета по-рано от 05:23 UTC, с твое одобрение мога веднъж да го извикам ръчно — но това изисква `CRON_SECRET`, което не ползвам; затова отчетът се потвърждава от Vercel Logs на планираното изпълнение или от `/admin/health` след вход като super_admin. Рисковете са малки: DB-only, без Stripe/Resend, без запис освен ред в `billing_cron_runs`.
