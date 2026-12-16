@@ -285,7 +285,7 @@ Dashboard → Developers → Webhooks → `we_1UmxGyA0wL1SSeuBwTAEK9vH` (`…/ap
 
 1. **Resend**: resend.com → Domains → `3dprintingbg.com` = Verified (SPF и DKIM зелени); Settings/Billing → планът (Free = 100/ден, 3 000/месец) и Usage за месеца; API Keys → ключът има само Sending access.
 2. **Vercel Pro**: Dashboard → Usage (функции, Active CPU, извиквания) и Settings → Billing → **Spend Management**: включен ли е лимит и действие при достигане (pause). Прати ми числата/екранна снимка без лични данни. Не включвай нищо платено.
-3. **Maistorix**: влез в акаунта на Maistorix → Developers → Webhooks; намери destination със URL, съдържащ `3dprintingbg.com`. Запиши само ID (`we_…`), точния URL path, статус и брой събития. **Не изключвай и не трий.** Ако няма такъв — запиши „няма“.
+3. **Maistorix**: **COMPLETED — OWNER CONFIRMED.** Старата webhook дестинация на 3DPrintingBG в Maistorix е изтрита, потвърдено от собственика; не са правени допълнителни проверки или действия (не е проверявано от мен).
 
 Липсата на тези три не блокира Група 1–3.
 
@@ -314,7 +314,8 @@ Dashboard → Developers → Webhooks → `we_1UmxGyA0wL1SSeuBwTAEK9vH` (`…/ap
 | Webhook 12 → 20 | **NOT DONE** (отделно одобрение) |
 | Runtime права | NOT TESTED |
 | `PRINTINGBG_LIVE_BUILD_PRICE` във Vercel | **NOT DONE** |
-| Resend / Vercel usage / Maistorix | NOT TESTED (ръчно, т. B8) |
+| Maistorix | COMPLETED — OWNER CONFIRMED |
+| Resend / Vercel usage | NOT TESTED (ръчно, т. B8) |
 | Единствена локална промяна | `scripts/production-launch-readonly.mjs` (само четене; нови имена и Build проверка), `node --check` и реален run OK |
 | Deployment, push, Live мутации, SQL, flags, cron, имейли, плащания, grace | няма |
 
