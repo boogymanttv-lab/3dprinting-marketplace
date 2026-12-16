@@ -24,20 +24,19 @@ export default async function BlogIndexPage() {
     <div className="max-w-4xl mx-auto px-4 py-12">
       <div className="text-center mb-10">
         <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-3">Блог</h1>
-        <p className="text-sm md:text-base" style={{ color: 'var(--muted)' }}>
+        <p className="text-[15px] text-muted">
           Съвети, наръчници и идеи за света на 3D принтирането
         </p>
       </div>
 
       {posts.length === 0 ? (
-        <p className="text-center text-sm" style={{ color: 'var(--muted)' }}>Скоро ще има нови статии.</p>
+        <p className="text-center text-sm text-muted">Скоро ще има нови статии.</p>
       ) : (
         <div className="space-y-4">
           {posts.map(post => (
             <Link key={post.id} href={`/blog/${post.slug}`} style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
               <article
-                className="rounded-2xl border overflow-hidden transition-all hover:-translate-y-0.5 sm:flex"
-                style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
+                className="overflow-hidden rounded-xl border border-line bg-white transition-colors hover:border-line-strong sm:flex"
               >
                 {post.cover_url && (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -46,8 +45,8 @@ export default async function BlogIndexPage() {
                 )}
                 <div className="p-6">
                   <h2 className="text-lg font-bold mb-2">{post.title}</h2>
-                  <p className="text-sm leading-relaxed mb-3" style={{ color: 'var(--muted)' }}>{post.excerpt}</p>
-                  <p className="text-xs" style={{ color: 'var(--muted)' }}>
+                  <p className="mb-3 text-sm leading-relaxed text-muted">{post.excerpt}</p>
+                  <p className="text-xs text-muted">
                     {new Date(post.published_at).toLocaleDateString('bg-BG')} · {readMinutes(post.content)} мин. четене
                   </p>
                 </div>

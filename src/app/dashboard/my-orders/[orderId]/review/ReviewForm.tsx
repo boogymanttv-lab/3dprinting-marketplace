@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { Field, Textarea } from '@/components/ui/Input'
+import { Button } from '@/components/ui/Button'
 
 interface Props {
   orderId: string
@@ -48,96 +50,33 @@ export function ReviewForm({ orderId, shopId, listingId, listingTitle, shopName 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* Product being reviewed */}
-      <div className="rounded-xl p-4" style={{ background: 'var(--bg3)' }}>
-        <p className="text-xs mb-0.5" style={{ color: 'var(--muted)' }}>Ревюираш</p>
-        <p className="font-bold text-sm">{listingTitle}</p>
-        <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>от {shopName}</p>
+      <div className="rounded-lg bg-subtle p-4">
+        <p className="text-xs text-muted">Ревюираш</p>
+        <p className="mt-0.5 text-sm font-medium text-ink">{listingTitle}</p>
+        <p className="mt-0.5 text-xs text-muted">от {shopName}</p>
       </div>
 
-      {/* Star rating */}
-      <div>
-        <p className="text-sm font-semibold mb-3">Оценка *</p>
-        <div className="flex items-center gap-2">
+      <fieldset>
+        <legend className="mb-3 text-sm font-medium text-ink">Оценка <span aria-hidden="true">*</span></legend>
+        <div className="flex items-center gap-1">
           {stars.map(star => (
-            <button
-              key={star}
-              type="button"
-              onClick={() => setRating(star)}
-              onMouseEnter={() => setHovered(star)}
-              onMouseLeave={() => setHovered(0)}
-              className="text-4xl transition-transform hover:scale-110"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', lineHeight: 1 }}
-            >
-              <span style={{
-                color: star <= (hovered || rating) ? '#7A5A1E' : 'var(--bg3)',
-                filter: star <= (hovered || rating) ? 'none' : 'none',
-                transition: 'color 0.1s, filter 0.1s',
-              }}>★</span>
-            </button>
+            <button key={star} type="button" onClick={() => setRating(star)} onMouseEnter={() => setHovered(star)} onMouseLeave={() => setHovered(0)}
+              aria-label={`${star} от 5`} aria-pressed={rating === star}
+              className={`inline-flex size-10 items-center justify-center rounded-lg text-3xl leading-none transition-colors ${star <= (hovered || rating) ? 'text-gold' : 'text-line-strong'}`}>★</button>
           ))}
-          {(hovered || rating) > 0 && (
-            <span className="text-sm font-semibold ml-2" style={{ color: '#7A5A1E' }}>
-              {STAR_LABELS[hovered || rating]}
-            </span>
-          )}
+          {(hovered || rating) > 0 && <span className="ml-2 text-sm font-medium text-ink">{STAR_LABELS[hovered || rating]}</span>}
         </div>
-      </div>
+      </fieldset>
 
-      {/* Comment */}
-      <div>
-        <label className="text-sm font-semibold block mb-2">
-          Коментар <span style={{ color: 'var(--muted)', fontWeight: 400 }}>(по избор)</span>
-        </label>
-        <textarea
-          value={comment}
-          onChange={e => setComment(e.target.value)}
-          placeholder="Сподели опита си с продавача и продукта..."
-          rows={4}
-          maxLength={1000}
-          className="w-full rounded-xl px-4 py-3 text-sm outline-none resize-none"
-          style={{
-            background: 'var(--bg2)',
-            border: '1.5px solid var(--border)',
-            color: 'var(--text)',
-          }}
-          onFocus={e => { e.currentTarget.style.borderColor = 'var(--accent)' }}
-          onBlur={e => { e.currentTarget.style.borderColor = 'var(--border)' }}
-        />
-        <p className="text-xs mt-1 text-right" style={{ color: 'var(--muted)' }}>
-          {comment.length}/1000
-        </p>
-      </div>
+      <Field label="Коментар" hint={`${comment.length}/1000`}>
+        {f => <Textarea {...f} rows={4} maxLength={1000} value={comment} onChange={e => setComment(e.target.value)} placeholder="Сподели опита си с продавача и продукта." />}
+      </Field>
 
-      {error && (
-        <div className="rounded-xl p-3 text-sm font-semibold"
-          style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)' }}>
-          {error}
-        </div>
-      )}
+      {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
 
       <div className="flex gap-3">
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="flex-1 py-3 rounded-xl text-sm font-semibold"
-          style={{ border: '1.5px solid var(--border)', color: 'var(--muted)', background: 'transparent', cursor: 'pointer' }}
-        >
-          Отказ
-        </button>
-        <button
-          type="submit"
-          disabled={loading || rating === 0}
-          className="flex-1 py-3 rounded-xl text-sm font-bold"
-          style={{
-            background: rating > 0 ? 'var(--accent)' : 'var(--bg3)',
-            color: rating > 0 ? '#fff' : 'var(--muted)',
-            border: 'none',
-            cursor: rating > 0 ? 'pointer' : 'not-allowed',
-            opacity: loading ? 0.7 : 1,
-          }}
-        >
-          {loading ? 'Запазване...' : 'Публикувай ревю'}
-        </button>
+        <Button type="button" variant="secondary" size="lg" className="flex-1" onClick={() => router.back()}>Отказ</Button>
+        <Button type="submit" size="lg" className="flex-1" disabled={loading || rating === 0} loading={loading}>{loading ? 'Запазване…' : 'Публикувай ревю'}</Button>
       </div>
     </form>
   )

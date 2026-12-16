@@ -11,16 +11,16 @@ export default function TermsPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
       <Link href="/" className="inline-flex items-center gap-2 text-sm mb-6"
-        style={{ color: 'var(--muted)', textDecoration: 'none' }}>
+       >
         <ArrowLeft size={16} /> Начало
       </Link>
 
       <h1 className="text-3xl font-black mb-2">Общи условия</h1>
-      <p className="text-sm mb-8" style={{ color: 'var(--muted)' }}>
+      <p className="mb-8 text-sm text-muted">
         Последна актуализация: 7 август 2026 г.
       </p>
 
-      <div className="space-y-6 text-sm leading-relaxed" style={{ color: 'var(--text)' }}>
+      <div className="space-y-6 text-sm leading-relaxed text-ink">
         <section>
           <h2 className="text-lg font-bold mb-2">1. Общи разпоредби</h2>
           <p>
@@ -30,7 +30,7 @@ export default function TermsPage() {
             на филамент, 3D принтери, части, аксесоари и 3D принтирани изделия. Използвайки сайта, Вие
             се съгласявате с настоящите условия.
           </p>
-          <p className="mt-2 text-xs" style={{ color: 'var(--muted)' }}>
+          <p className="mt-2 text-xs text-muted">
             [Оператор на платформата: попълва се фирмено наименование, ЕИК и адрес на управление]
           </p>
         </section>
@@ -139,13 +139,13 @@ export default function TermsPage() {
           <h2 className="text-lg font-bold mb-2">12. Контакт</h2>
           <p>
             За въпроси относно настоящите Общи условия можете да се свържете с нас на:{' '}
-            <a href="mailto:wellecfx@gmail.com" style={{ color: 'var(--accent)' }}>wellecfx@gmail.com</a>
+            <a href="mailto:wellecfx@gmail.com" className="font-medium text-ink underline underline-offset-2">wellecfx@gmail.com</a>
           </p>
         </section>
 
-        <p className="text-xs pt-4 border-t" style={{ color: 'var(--muted)', borderColor: 'var(--border)' }}>
+        <p className="border-t border-line pt-4 text-xs text-muted">
           Вижте също нашата{' '}
-          <Link href="/privacy" style={{ color: 'var(--accent)' }}>Политика за поверителност</Link>.
+          <Link href="/privacy" className="font-medium text-ink underline underline-offset-2">Политика за поверителност</Link>.
         </p>
       </div>
     </div>

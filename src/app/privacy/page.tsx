@@ -11,23 +11,23 @@ export default function PrivacyPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
       <Link href="/" className="inline-flex items-center gap-2 text-sm mb-6"
-        style={{ color: 'var(--muted)', textDecoration: 'none' }}>
+       >
         <ArrowLeft size={16} /> Начало
       </Link>
 
       <h1 className="text-3xl font-black mb-2">Политика за поверителност</h1>
-      <p className="text-sm mb-8" style={{ color: 'var(--muted)' }}>
+      <p className="mb-8 text-sm text-muted">
         Последна актуализация: 31 юли 2026 г.
       </p>
 
-      <div className="space-y-6 text-sm leading-relaxed" style={{ color: 'var(--text)' }}>
+      <div className="space-y-6 text-sm leading-relaxed text-ink">
         <section>
           <h2 className="text-lg font-bold mb-2">1. Администратор на лични данни</h2>
           <p>
             3DPrintingBG обработва лични данни на потребителите на сайта 3dprintingbg.com в съответствие
             с Регламент (ЕС) 2016/679 (GDPR) и българското законодателство за защита на личните данни.
           </p>
-          <p className="mt-2 text-xs" style={{ color: 'var(--muted)' }}>
+          <p className="mt-2 text-xs text-muted">
             //[Оператор: попълва се фирмено наименование, ЕИК и адрес на управление]
           </p>
         </section>
@@ -107,7 +107,7 @@ export default function PrivacyPage() {
             Можете да откажете или да оттеглите съгласието си чрез „Настройки на бисквитките“ в долната
             част на всяка страница. Оттеглянето спира бъдещото измерване и изтрива аналитичните бисквитки
             на сайта в този браузър. Научете повече от{' '}
-            <a href="https://policies.google.com/technologies/partner-sites?hl=bg" style={{ color: 'var(--accent)' }}>
+            <a href="https://policies.google.com/technologies/partner-sites?hl=bg" className="font-medium text-ink underline underline-offset-2">
               информацията на Google за данните от сайтове, които използват неговите услуги
             </a>.
           </p>
@@ -141,17 +141,17 @@ export default function PrivacyPage() {
           <h2 className="text-lg font-bold mb-2">9. Контакт</h2>
           <p>
             За въпроси относно тази политика или за упражняване на права по GDPR, пишете ни на:{' '}
-            <a href="mailto:wellecfx@gmail.com" style={{ color: 'var(--accent)' }}>wellecfx@gmail.com</a>
+            <a href="mailto:wellecfx@gmail.com" className="font-medium text-ink underline underline-offset-2">wellecfx@gmail.com</a>
           </p>
-          <p className="mt-2 text-xs" style={{ color: 'var(--muted)' }}>
+          <p className="mt-2 text-xs text-muted">
             Имате право да подадете жалба и до Комисията за защита на личните данни (КЗЛД), ако считате,
             че обработката на данните Ви нарушава приложимото законодателство.
           </p>
         </section>
 
-        <p className="text-xs pt-4 border-t" style={{ color: 'var(--muted)', borderColor: 'var(--border)' }}>
+        <p className="border-t border-line pt-4 text-xs text-muted">
           Вижте също нашите{' '}
-          <Link href="/terms" style={{ color: 'var(--accent)' }}>Общи условия</Link>.
+          <Link href="/terms" className="font-medium text-ink underline underline-offset-2">Общи условия</Link>.
         </p>
       </div>
     </div>

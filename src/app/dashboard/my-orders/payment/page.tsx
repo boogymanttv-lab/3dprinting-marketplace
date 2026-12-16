@@ -1,3 +1,4 @@
+import { buttonClass } from '@/components/ui/Button'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -31,12 +32,12 @@ export default async function PaymentResult({ searchParams }: { searchParams: Pr
 
   return (
     <div className="max-w-2xl">
-      <section className="rounded-2xl border p-6 sm:p-8" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-        <h1 className="text-2xl font-black mb-4">{title}</h1>
+      <section className="rounded-xl border border-line bg-white p-6 sm:p-8">
+        <h1 className="mb-4 text-2xl font-semibold text-ink">{title}</h1>
         {success && order ? (
-          <dl className="grid grid-cols-2 gap-3 mb-6 text-sm">
-            <dt>Поръчка</dt><dd className="font-bold">{orderNumber(order.id)}</dd>
-            <dt>Платена сума</dt><dd className="font-bold">{formatPrice(order.total_amount,'EUR')}</dd>
+          <dl className="mb-6 grid grid-cols-2 gap-3 text-sm [&>dt]:text-muted [&>dd]:font-medium [&>dd]:text-ink">
+            <dt>Поръчка</dt><dd>{orderNumber(order.id)}</dd>
+            <dt>Платена сума</dt><dd>{formatPrice(order.total_amount,'EUR')}</dd>
             <dt>Начин на плащане</dt><dd>Карта</dd>
             <dt>Статус на плащането</dt><dd>Потвърдено</dd>
             <dt>Статус на поръчката</dt><dd>{ORDER_STATUS_LABELS[order.status as OrderStatus]}</dd>
@@ -46,11 +47,11 @@ export default async function PaymentResult({ searchParams }: { searchParams: Pr
           : 'За тази сесия няма потвърдено плащане в твоя профил.'}</p>}
         <div className="flex flex-wrap gap-3 items-center">
           {waiting && <OrderRefresh result />}
-          <Link className={success ? 'btn-primary' : 'text-sm font-bold'} href={success && order
+          <Link className={success ? buttonClass('primary', 'md') : buttonClass('secondary', 'md')} href={success && order
             ? '/dashboard/my-orders?order=' + order.id + '#order-' + order.id : '/dashboard/my-orders'}>
             {success ? 'Подробности за поръчката' : 'Моите поръчки'}
           </Link>
-          <Link className="text-sm font-bold" href="/">Продължи да пазаруваш</Link>
+          <Link className={buttonClass('ghost', 'md')} href="/">Продължи да пазаруваш</Link>
         </div>
       </section>
     </div>

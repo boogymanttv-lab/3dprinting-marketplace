@@ -60,7 +60,7 @@ export default function FaqPage() {
 
       <div className="text-center mb-10">
         <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-3">Често задавани въпроси</h1>
-        <p className="text-sm md:text-base" style={{ color: 'var(--muted)' }}>
+        <p className="text-[15px] text-muted">
           Всичко, което трябва да знаеш за пазаруване и продажба в 3DPrintingBG
         </p>
       </div>
@@ -69,14 +69,13 @@ export default function FaqPage() {
         {FAQ_ITEMS.map((item, i) => (
           <details
             key={i}
-            className="rounded-2xl border p-5 group"
-            style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
+            className="group rounded-xl border border-line bg-white p-5"
           >
-            <summary className="text-sm font-bold cursor-pointer list-none flex items-center justify-between gap-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-ink">
               {item.q}
-              <span className="text-lg flex-shrink-0" style={{ color: 'var(--accent)' }}>+</span>
+              <span className="shrink-0 text-lg text-gold" aria-hidden="true">+</span>
             </summary>
-            <p className="text-sm leading-relaxed mt-3" style={{ color: 'var(--muted)' }}>{item.a}</p>
+            <p className="mt-3 text-sm leading-relaxed text-muted">{item.a}</p>
           </details>
         ))}
       </div>

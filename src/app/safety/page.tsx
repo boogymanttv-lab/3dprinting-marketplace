@@ -43,23 +43,23 @@ export default function SafetyPage() {
     <div className="max-w-3xl mx-auto px-4 py-12">
       <div className="text-center mb-10">
         <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-3">Пазарувай безопасно</h1>
-        <p className="text-sm md:text-base" style={{ color: 'var(--muted)' }}>
+        <p className="text-[15px] text-muted">
           Как да разпознаеш измамите и да защитиш парите и данните си
         </p>
       </div>
 
       {/* What is phishing */}
-      <section className="rounded-2xl border p-6 mb-8" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+      <section className="mb-8 rounded-xl border border-line bg-white p-6">
         <h2 className="text-lg font-bold mb-3">Какво е фишинг?</h2>
-        <p className="text-sm leading-relaxed mb-3" style={{ color: 'var(--muted)' }}>
+        <p className="mb-3 text-sm leading-relaxed text-muted">
           Фишингът е често срещана измама, целяща да те подмами да споделиш личните си данни — парола,
           данни от лична карта или банкова информация (номер на карта и кодове за сигурност).
         </p>
-        <p className="text-sm leading-relaxed mb-3" style={{ color: 'var(--muted)' }}>
+        <p className="mb-3 text-sm leading-relaxed text-muted">
           Обикновено измамата се осъществява във Viber, WhatsApp или Telegram чрез съобщения, съдържащи линк.
           Измамникът ще настоява да кликнеш върху линка и да въведеш личните си данни, включително номер на банкова карта.
         </p>
-        <p className="text-sm leading-relaxed font-semibold" style={{ color: 'var(--text)' }}>
+        <p className="text-sm leading-relaxed font-medium text-ink">
           Ако въведеш данните си, те ще бъдат използвани, за да ти откраднат пари.
         </p>
       </section>
@@ -68,20 +68,18 @@ export default function SafetyPage() {
       <h2 className="text-xl font-black mb-5 text-center">Как действа схемата — стъпка по стъпка</h2>
       <div className="space-y-4 mb-10">
         {SCAM_STEPS.map(step => (
-          <div key={step.n} className="rounded-2xl border p-6" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+          <div key={step.n} className="rounded-xl border border-line bg-white p-6">
             <div className="flex items-start gap-4">
               <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-lg font-black flex-shrink-0"
-                style={{ background: 'rgba(122,90,30,0.12)', color: 'var(--accent)' }}
+                className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-gold-soft text-lg font-semibold text-ink"
               >
                 {step.n}
               </div>
               <div>
                 <h3 className="text-base font-bold mb-2">{step.title}</h3>
-                <p className="text-sm leading-relaxed mb-3" style={{ color: 'var(--muted)' }}>{step.text}</p>
+                <p className="mb-3 text-sm leading-relaxed text-muted">{step.text}</p>
                 <p
-                  className="text-sm leading-relaxed font-semibold rounded-lg px-4 py-3"
-                  style={{ background: 'rgba(122,90,30,0.08)', color: 'var(--accent)', border: '1px solid rgba(122,90,30,0.2)' }}
+                  className="rounded-lg border border-gold/25 bg-gold-soft px-4 py-3 text-sm leading-relaxed font-medium text-ink"
                 >
                   {step.warn}
                 </p>
@@ -101,8 +99,8 @@ export default function SafetyPage() {
         </h2>
         <ul className="space-y-3">
           {RULES.map((rule, i) => (
-            <li key={i} className="text-sm leading-relaxed flex items-start gap-2.5" style={{ color: 'var(--text)' }}>
-              <span className="flex-shrink-0 mt-0.5" style={{ color: 'var(--danger)' }}>●</span>
+            <li key={i} className="flex items-start gap-2.5 text-sm leading-relaxed text-ink">
+              <span className="mt-0.5 shrink-0 text-danger" aria-hidden="true">●</span>
               {rule}
             </li>
           ))}
@@ -110,14 +108,14 @@ export default function SafetyPage() {
       </section>
 
       {/* How payments work here */}
-      <section className="rounded-2xl border p-6 mb-10" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+      <section className="mb-10 rounded-xl border border-line bg-white p-6">
         <h2 className="text-lg font-bold mb-3">Как работят плащанията в 3DPrintingBG</h2>
-        <p className="text-sm leading-relaxed mb-3" style={{ color: 'var(--muted)' }}>
+        <p className="mb-3 text-sm leading-relaxed text-muted">
           Когато плащаш с карта през сайта, данните на картата ти се обработват директно от Stripe —
           един от най-големите и сигурни платежни оператори в света. Ние никога не виждаме и не съхраняваме
           номера на картата ти.
         </p>
-        <p className="text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
+        <p className="text-sm leading-relaxed text-muted">
           Продавачът получава парите по своята сметка, а ти получаваш потвърждение на поръчката по имейл.
           Всичко се случва в сайта — без външни линкове, без съобщения с "линкове за плащане".
         </p>
@@ -125,17 +123,16 @@ export default function SafetyPage() {
 
       {/* Report CTA */}
       <div className="text-center">
-        <p className="text-sm mb-4" style={{ color: 'var(--muted)' }}>
+        <p className="mb-4 text-sm text-muted">
           Видя ли нещо подозрително? Пиши ни веднага:
         </p>
         <a
           href="mailto:wellecfx@gmail.com?subject=Сигнал за подозрителна активност"
-          className="inline-block px-6 py-3 rounded-xl font-bold text-sm"
-          style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+          className="inline-flex h-11 items-center rounded-lg bg-ink px-6 text-sm font-semibold text-white hover:bg-ink/90"
         >
           Докладвай проблем
         </a>
-        <p className="text-xs mt-6" style={{ color: 'var(--muted)' }}>
+        <p className="mt-6 text-xs text-muted">
           <Link href="/faq" className="hover:underline">Виж и често задаваните въпроси →</Link>
         </p>
       </div>
