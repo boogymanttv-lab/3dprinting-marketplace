@@ -17,11 +17,14 @@ async function authorize(id: string) {
   return { user }
 }
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+const ids = (value: unknown) => (Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [])
+  .filter((v): v is string => typeof v === 'string' && UUID.test(v))
+
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const auth = await authorize(id)
   if (auth.error) return auth.error
-  const { data, error } = await createAdminClient().rpc('admin_listing_purge_plan', { p_actor: auth.user.id, p_listing: id })
+  const { data, error } = await createAdminClient().rpc('admin_listing_purge_plan', { p_actor: auth.user.id, p_listing: id, p_test_accounts: ids(new URL(request.url).searchParams.get('test')) })
   if (error) {
     console.error('[admin/listings/purge:plan]', error.message)
     return NextResponse.json({ error: 'Прегледът не можа да се подготви.' }, { status: 500 })
@@ -36,7 +39,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (auth.error) return auth.error
   const body = await request.json().catch(() => null)
   const confirm = typeof body?.confirm === 'string' ? body.confirm : ''
-  const { data, error } = await createAdminClient().rpc('admin_listing_purge', { p_actor: auth.user.id, p_listing: id, p_confirm: confirm })
+  const { data, error } = await createAdminClient().rpc('admin_listing_purge', { p_actor: auth.user.id, p_listing: id, p_confirm: confirm, p_test_accounts: ids(body?.testAccounts) })
   if (error) {
     // P0001 = blocked or wrong confirmation (message is ours, safe to show); everything else stays generic.
     const blocked = error.code === 'P0001' || error.code === 'P0002'

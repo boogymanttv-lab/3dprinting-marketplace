@@ -29,6 +29,7 @@ type PurgePlan = {
   listing: { id: string; title: string; price: number; currency: string }
   will_delete: { orders: unknown[]; order_items: number; order_status_notifications: number; order_notifications: number; conversations: unknown[]; messages: number; reviews: unknown[]; request_offers: number; favorites: number }
   kept_but_detached: { service_orders: number }
+  other_accounts: { id: string; email_masked: string; declared_test: boolean }[]
   confirmation: string
   blockers: string[]
 }
@@ -62,20 +63,21 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
   }
 
   // Окончателно почистване на потвърдена тестова обява (само super_admin): преглед на всичко засегнато, после изрично потвърждение.
-  const [purge, setPurge] = useState<{ id: string; plan: PurgePlan | null; error: string | null; typed: string; busy: boolean } | null>(null)
+  const [purge, setPurge] = useState<{ id: string; plan: PurgePlan | null; error: string | null; typed: string; busy: boolean; test: string[] } | null>(null)
 
-  async function openPurge(id: string) {
-    setPurge({ id, plan: null, error: null, typed: '', busy: true })
-    const response = await fetch(`/api/admin/listings/${id}/purge`).catch(() => null)
+  async function loadPurge(id: string, test: string[]) {
+    setPurge({ id, plan: null, error: null, typed: '', busy: true, test })
+    const response = await fetch(`/api/admin/listings/${id}/purge${test.length ? `?test=${test.join(',')}` : ''}`).catch(() => null)
     const body = await response?.json().catch(() => null)
-    setPurge({ id, plan: response?.ok ? body : null, error: response?.ok ? null : (body?.error ?? 'Прегледът не се зареди.'), typed: '', busy: false })
+    setPurge({ id, plan: response?.ok ? body : null, error: response?.ok ? null : (body?.error ?? 'Прегледът не се зареди.'), typed: '', busy: false, test })
   }
+  const openPurge = (id: string) => loadPurge(id, [])
 
   async function runPurge() {
     if (!purge?.plan) return
     setPurge({ ...purge, busy: true, error: null })
     const response = await fetch(`/api/admin/listings/${purge.id}/purge`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: purge.typed }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: purge.typed, testAccounts: purge.test }),
     }).catch(() => null)
     const body = await response?.json().catch(() => null)
     if (response?.ok) { setPurge(null); alert('Обявата и тестовите ѝ зависимости са изтрити окончателно.'); router.refresh(); return }
@@ -183,6 +185,19 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
                   <li>ревюта: {purge.plan.will_delete.reviews.length}, оферти: {purge.plan.will_delete.request_offers}, любими: {purge.plan.will_delete.favorites}</li>
                 </ul>
                 <p className="mt-2 text-xs text-muted">Остават непроменени (само се отделят от обявата): поръчки за услуги — {purge.plan.kept_but_detached.service_orders}.</p>
+                {purge.plan.other_accounts.length > 0 && (
+                  <fieldset className="mt-4 rounded-lg border border-line p-3 text-sm">
+                    <legend className="px-1 text-xs font-semibold text-ink">Други акаунти в тези записи</legend>
+                    {purge.plan.other_accounts.map(a => (
+                      <label key={a.id} className="flex items-start gap-2 py-1 text-ink">
+                        <input type="checkbox" className="mt-1" checked={purge.test.includes(a.id)} disabled={purge.busy}
+                          onChange={e => loadPurge(purge.id, e.target.checked ? [...purge.test, a.id] : purge.test.filter(x => x !== a.id))} />
+                        <span>{a.email_masked} — потвърждавам, че това е <strong>мой тестов акаунт</strong></span>
+                      </label>
+                    ))}
+                    <p className="mt-1 text-xs text-muted">Без изрична декларация записите на други акаунти блокират изтриването.</p>
+                  </fieldset>
+                )}
                 {purge.plan.blockers.length > 0 ? (
                   <div role="alert" className="mt-4 rounded-lg border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
                     <p className="font-semibold">Изтриването е блокирано:</p>

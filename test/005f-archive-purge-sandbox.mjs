@@ -17,7 +17,7 @@ const one = async (sql, p) => (await q(sql, p)).rows[0]
 await c.query('begin')
 try {
   await c.query(`select set_config('printingbg.supabase_project_ref','gyzjiwuaczfjrkztwjzm',true)`)
-  await c.query(load('005f-01-listing-archive.sql')); await c.query(load('005f-02-purge-test-listing.sql'))
+  await c.query(load('005f-01-listing-archive.sql')); await c.query('drop function if exists public.admin_listing_purge_plan(uuid,uuid); drop function if exists public.admin_listing_purge(uuid,uuid,text)'); await c.query(load('005f-02-purge-test-listing.sql'))
 
   const biz = await one(`select s.id shop, s.owner_id owner from shops s where s.plan_id='business' limit 1`)
   const free = await one(`select s.id shop, s.owner_id owner from shops s join plans p on p.id=s.plan_id where p.max_listings=3 and (select count(*) from listings l where l.shop_id=s.id and l.is_active and not l.is_request_order)=3 limit 1`)
@@ -62,30 +62,43 @@ try {
   const unrelated = (await one(`select (select count(*) from orders)::int o, (select count(*) from listings)::int l, (select count(*) from messages)::int m`))
   const sa = (await one(`select id from profiles where id <> $1 and id <> $2 and role <> 'super_admin' limit 1`, [biz.owner, other.id])).id
   await c.query(`update profiles set role='super_admin' where id=$1`, [sa])
-  const plan = async (as, id = listing) => { const r = await q(`select public.admin_listing_purge_plan($1,$2) p`, [as, id]); if (r.err) console.log("PLAN ERR", r.err); return r.rows[0]?.p }
+  const plan = async (as, id = listing, test = []) => { const r = await q(`select public.admin_listing_purge_plan($1,$2,$3) p`, [as, id, test]); if (r.err) console.log("PLAN ERR", r.err); return r.rows[0]?.p }
 
   const p = await plan(sa)
   ok(p?.found && p.blockers.length === 0 && p.will_delete.orders.length === 1 && p.will_delete.conversations.length === 1 && p.will_delete.messages === 1 && p.will_delete.favorites === 1, 'preview lists the order, conversation, message and favourite and has no blockers')
-  ok((await q(`select public.admin_listing_purge_plan($1,$2)`, [other.id, listing])).err?.includes('super_admin'), 'a non-super_admin actor cannot even preview')
+  ok((await q(`select public.admin_listing_purge_plan($1,$2,$3)`, [other.id, listing, []])).err?.includes('super_admin'), 'a non-super_admin actor cannot even preview')
   await c.query(`update profiles set role='operator' where id=$1`, [biz.owner])
-  ok((await q(`select public.admin_listing_purge_plan($1,$2)`, [biz.owner, listing])).err?.includes('super_admin'), 'operator cannot preview or purge')
-  ok((await q(`select public.admin_listing_purge($1,$2,'ИЗТРИЙ x')`, [biz.owner, listing])).err?.includes('super_admin'), 'operator cannot purge')
-  ok((await q(`select public.admin_listing_purge($1,$2,'грешно')`, [sa, listing])).err?.includes('потвърждението'), 'wrong confirmation text is rejected')
+  ok((await q(`select public.admin_listing_purge_plan($1,$2,$3)`, [biz.owner, listing, []])).err?.includes('super_admin'), 'operator cannot preview or purge')
+  ok((await q(`select public.admin_listing_purge($1,$2,'ИЗТРИЙ x',$3)`, [biz.owner, listing, []])).err?.includes('super_admin'), 'operator cannot purge')
+  ok((await q(`select public.admin_listing_purge($1,$2,'грешно',$3)`, [sa, listing, []])).err?.includes('потвърждението'), 'wrong confirmation text is rejected')
   ok((await one(`select count(*)::int n from listings where id=$1`, [listing])).n === 1, 'nothing was deleted by the rejected calls')
 
   // roles
-  for (const r of ['anon', 'authenticated']) { await setRole(r, sa); ok((await q(`select public.admin_listing_purge($1,$2,'x')`, [sa, listing])).err?.includes('permission denied'), `${r} cannot execute the purge function`); ok((await q(`select public.admin_listing_purge_plan($1,$2)`, [sa, listing])).err?.includes('permission denied'), `${r} cannot execute the preview function`); ok(!!(await q(`select * from listing_purge_log`)).err, `${r} cannot read the purge log`); await setRole(null) }
+  for (const r of ['anon', 'authenticated']) { await setRole(r, sa); ok((await q(`select public.admin_listing_purge($1,$2,'x',$3)`, [sa, listing, []])).err?.includes('permission denied'), `${r} cannot execute the purge function`); ok((await q(`select public.admin_listing_purge_plan($1,$2,$3)`, [sa, listing, []])).err?.includes('permission denied'), `${r} cannot execute the preview function`); ok(!!(await q(`select * from listing_purge_log`)).err, `${r} cannot read the purge log`); await setRole(null) }
 
   // blockers (each added, checked, then removed)
-  const blocked = async (label, setup, fragment) => { await c.query('savepoint b'); await setup(); const r = await plan(sa); ok(r.blockers.some(b => b.includes(fragment)), `blocker: ${label}`); const e = await q(`select public.admin_listing_purge($1,$2,$3)`, [sa, listing, r.confirmation]); ok(!!e.err, `purge refuses: ${label}`); await c.query('rollback to savepoint b') }
+  const blocked = async (label, setup, fragment) => { await c.query('savepoint b'); await setup(); const r = await plan(sa); ok(r.blockers.some(b => b.includes(fragment)), `blocker: ${label}`); const e = await q(`select public.admin_listing_purge($1,$2,$3,$4)`, [sa, listing, r.confirmation, []]); ok(!!e.err, `purge refuses: ${label}`); await c.query('rollback to savepoint b') }
   await blocked('foreign order', async () => { await mkOrder(other.id) }, 'чужди поръчки')
   await blocked('card/Stripe order', async () => { await mkOrder(biz.owner, 'card', { pi: 'pi_test_x' }) }, 'картово')
   await blocked('billing checkout', async () => { await c.query('alter table billing_checkouts disable trigger user'); await c.query(`insert into billing_checkouts (kind, user_id, shop_id, account_id, amount, payload, stock_listing_id, stock_units) values ('order_payment', $1, $3, 'acct_x', 500, '{}', $2, 1)`, [biz.owner, listing, biz.shop]) }, 'billing')
   await blocked('foreign conversation', async () => { await c.query(`insert into conversations (listing_id, shop_id, buyer_id) values ($1,$2,$3)`, [listing, biz.shop, other.id]) }, 'разговори')
   await blocked('credit entry on the listing', async () => { await c.query(`insert into credit_transactions (user_id, amount, type, description, ref) values ($1,1,'purchase','t',$2)`, [biz.owner, listing]) }, 'кредитни')
 
+  // declared test accounts: a foreign order is allowed ONLY for an account explicitly declared, and only if it is cash/in-person
+  await c.query('savepoint d'); await mkOrder(other.id)
+  const undeclared = await plan(sa)
+  ok(undeclared.blockers.length > 0 && undeclared.other_accounts.length === 1 && undeclared.other_accounts[0].declared_test === false && undeclared.other_accounts[0].email_masked.includes('***'), 'preview lists the other account (masked) as not declared and blocks')
+  const declared = await plan(sa, listing, [other.id])
+  ok(declared.blockers.length === 0 && declared.other_accounts[0].declared_test === true, 'declaring that account as a test account lifts the blocker')
+  const third = (await one(`select id from profiles where id not in ($1,$2,$3) limit 1`, [biz.owner, other.id, sa])).id
+  ok((await plan(sa, listing, [third])).blockers.length > 0, 'declaring an unrelated account changes nothing')
+  ok((await q(`select public.admin_listing_purge($1,$2,$3,$4)`, [sa, listing, undeclared.confirmation, []])).err?.includes('блокирано'), 'purge without the declaration is refused')
+  await mkOrder(other.id, 'card', { pi: 'pi_test_y' })
+  ok((await plan(sa, listing, [other.id])).blockers.some(b => b.includes('картово')), 'a declared test account still cannot cover a card/Stripe order')
+  await c.query('rollback to savepoint d')
+
   // the real purge
-  const res = await one(`select public.admin_listing_purge($1,$2,$3) r`, [sa, listing, p.confirmation])
+  const res = await one(`select public.admin_listing_purge($1,$2,$3,$4) r`, [sa, listing, p.confirmation, []])
   ok(res?.r?.deleted === true, 'purge with the exact confirmation succeeds')
   const left = await one(`select (select count(*) from listings where id=$1)::int l, (select count(*) from orders where id=$2)::int o, (select count(*) from order_items where order_id=$2)::int oi, (select count(*) from conversations where id=$3)::int cv, (select count(*) from messages where conversation_id=$3)::int m, (select count(*) from favorites where listing_id=$1)::int f`, [listing, ownOrder, conv.id])
   ok(Object.values(left).every(v => v === 0), 'listing, order, items, conversation, messages and favourites are gone')

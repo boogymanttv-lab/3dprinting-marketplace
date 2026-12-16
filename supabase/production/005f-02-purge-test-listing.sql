@@ -6,6 +6,8 @@
 -- Safety rules enforced inside the database (not only in the UI):
 --   * the actor must be an active super_admin;
 --   * a preview (admin_listing_purge_plan) lists every affected record and every blocker, deleting nothing;
+--   * records of other accounts block the purge unless the super_admin explicitly declares those accounts as their own TEST accounts
+--     (p_test_accounts, shown in the preview with masked e-mails; the declaration is stored in the audit snapshot);
 --   * the purge refuses when ANY blocker exists: Stripe/billing checkouts, card or Stripe-paid orders, credit entries that reference
 --     the listing or its orders, orders/conversations/reviews/requests belonging to someone other than the shop owner, orders that
 --     also contain other listings, accepted request offers;
@@ -38,7 +40,7 @@ alter table public.listing_purge_log enable row level security;
 revoke all on public.listing_purge_log from public, anon, authenticated;
 grant select, insert on public.listing_purge_log to service_role;
 
-create or replace function public.admin_listing_purge_plan(p_actor uuid, p_listing uuid)
+create or replace function public.admin_listing_purge_plan(p_actor uuid, p_listing uuid, p_test_accounts uuid[] default '{}')
 returns jsonb
 language plpgsql
 security definer
@@ -48,7 +50,7 @@ declare
   l record; owner uuid; b text[] := '{}';
   order_ids uuid[]; conv_ids uuid[]; offer_ids uuid[]; review_ids uuid[];
   o_list jsonb; c_list jsonb; r_list jsonb; f_list jsonb;
-  n_items int; n_msgs int; n_fav int; n_notif int; n_notif2 int; n_receipts int; n_service int;
+  parties jsonb; n_items int; n_msgs int; n_fav int; n_notif int; n_notif2 int; n_receipts int; n_service int;
 begin
   if not exists(select 1 from public.profiles where id = p_actor and role = 'super_admin' and coalesce(is_deactivated, false) = false) then
     raise exception 'Only an active super_admin can use this procedure' using errcode = '42501';
@@ -67,7 +69,7 @@ begin
     select id as x from public.orders where listing_id = p_listing
     union select order_id from public.order_items where listing_id = p_listing) q;
 
-  if exists(select 1 from public.orders where id = any(order_ids) and buyer_id is distinct from owner) then
+  if exists(select 1 from public.orders where id = any(order_ids) and buyer_id is distinct from owner and not (buyer_id = any(p_test_accounts))) then
     b := array_append(b, 'Има поръчки на други потребители (чужди поръчки).'::text);
   end if;
   if exists(select 1 from public.orders where id = any(order_ids) and shop_id is distinct from l.shop_id) then
@@ -84,12 +86,12 @@ begin
   end if;
 
   select coalesce(array_agg(id), '{}') into conv_ids from public.conversations where listing_id = p_listing;
-  if exists(select 1 from public.conversations where id = any(conv_ids) and buyer_id is distinct from owner) then
+  if exists(select 1 from public.conversations where id = any(conv_ids) and buyer_id is distinct from owner and not (buyer_id = any(p_test_accounts))) then
     b := array_append(b, 'Има разговори с други потребители.'::text);
   end if;
 
   select coalesce(array_agg(id), '{}') into review_ids from public.reviews where listing_id = p_listing or order_id = any(order_ids);
-  if exists(select 1 from public.reviews where id = any(review_ids) and reviewer_id is distinct from owner) then
+  if exists(select 1 from public.reviews where id = any(review_ids) and reviewer_id is distinct from owner and not (reviewer_id = any(p_test_accounts))) then
     b := array_append(b, 'Има ревюта от други потребители.'::text);
   end if;
 
@@ -97,13 +99,22 @@ begin
   if exists(select 1 from public.requests where accepted_offer_id = any(offer_ids)) then
     b := array_append(b, 'Има приета оферта, свързана с обявата.'::text);
   end if;
-  if exists(select 1 from public.request_offers o join public.requests r on r.id = o.request_id where o.id = any(offer_ids) and r.buyer_id is distinct from owner) then
+  if exists(select 1 from public.request_offers o join public.requests r on r.id = o.request_id where o.id = any(offer_ids) and r.buyer_id is distinct from owner and not (r.buyer_id = any(p_test_accounts))) then
     b := array_append(b, 'Има оферти по чужди заявки.'::text);
   end if;
 
   select coalesce(jsonb_agg(jsonb_build_object('id', id, 'status', status, 'total_amount', total_amount, 'payment_method', payment_method, 'buyer_is_owner', buyer_id is not distinct from owner, 'created_at', created_at) order by created_at), '[]') into o_list from public.orders where id = any(order_ids);
   select coalesce(jsonb_agg(jsonb_build_object('id', id, 'buyer_is_owner', buyer_id is not distinct from owner, 'created_at', created_at) order by created_at), '[]') into c_list from public.conversations where id = any(conv_ids);
   select coalesce(jsonb_agg(jsonb_build_object('id', id, 'rating', rating, 'reviewer_is_owner', reviewer_id is not distinct from owner)), '[]') into r_list from public.reviews where id = any(review_ids);
+  -- every account other than the shop owner that appears in the records (so the super_admin can see who they are and,
+  -- explicitly, declare an account a TEST account of their own; undeclared accounts always block)
+  select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'email_masked', left(coalesce(pr.email, ''), 2) || '***' || coalesce(substring(pr.email from '@.*$'), ''), 'declared_test', u.id = any(p_test_accounts))), '[]') into parties
+    from (select buyer_id as id from public.orders where id = any(order_ids)
+          union select buyer_id from public.conversations where id = any(conv_ids)
+          union select reviewer_id from public.reviews where id = any(review_ids)
+          union select r.buyer_id from public.request_offers o join public.requests r on r.id = o.request_id where o.id = any(offer_ids)) u
+    left join public.profiles pr on pr.id = u.id
+    where u.id is not null and u.id is distinct from owner;
   select count(*) into n_items from public.order_items where order_id = any(order_ids);
   select count(*) into n_msgs from public.messages where conversation_id = any(conv_ids);
   select count(*) into n_fav from public.favorites where listing_id = p_listing;
@@ -118,12 +129,13 @@ begin
     'will_delete', jsonb_build_object('listing', 1, 'orders', o_list, 'order_items', n_items, 'order_status_notifications', n_notif, 'order_notifications', n_notif2, 'offline_order_receipts', n_receipts,
       'conversations', c_list, 'messages', n_msgs, 'reviews', r_list, 'request_offers', coalesce(array_length(offer_ids, 1), 0), 'favorites', n_fav),
     'kept_but_detached', jsonb_build_object('service_orders', n_service),
+    'other_accounts', parties,
     'confirmation', 'ИЗТРИЙ ' || left(p_listing::text, 8),
     'blockers', to_jsonb(b)
   );
 end $$;
 
-create or replace function public.admin_listing_purge(p_actor uuid, p_listing uuid, p_confirm text)
+create or replace function public.admin_listing_purge(p_actor uuid, p_listing uuid, p_confirm text, p_test_accounts uuid[] default '{}')
 returns jsonb
 language plpgsql
 security definer
@@ -133,7 +145,7 @@ declare
   plan jsonb; order_ids uuid[]; conv_ids uuid[]; deleted jsonb; n int;
 begin
   perform 1 from public.listings where id = p_listing for update;
-  plan := public.admin_listing_purge_plan(p_actor, p_listing);
+  plan := public.admin_listing_purge_plan(p_actor, p_listing, p_test_accounts);
   if not coalesce((plan->>'found')::boolean, false) then raise exception 'Обявата не е намерена.' using errcode = 'P0002'; end if;
   if jsonb_array_length(plan->'blockers') > 0 then
     raise exception 'Изтриването е блокирано: %', plan->'blockers' using errcode = 'P0001';
@@ -167,16 +179,16 @@ begin
   return jsonb_build_object('deleted', true, 'plan', plan);
 end $$;
 
-revoke all on function public.admin_listing_purge_plan(uuid, uuid) from public, anon, authenticated;
-revoke all on function public.admin_listing_purge(uuid, uuid, text) from public, anon, authenticated;
-grant execute on function public.admin_listing_purge_plan(uuid, uuid) to service_role;
-grant execute on function public.admin_listing_purge(uuid, uuid, text) to service_role;
+revoke all on function public.admin_listing_purge_plan(uuid, uuid, uuid[]) from public, anon, authenticated;
+revoke all on function public.admin_listing_purge(uuid, uuid, text, uuid[]) from public, anon, authenticated;
+grant execute on function public.admin_listing_purge_plan(uuid, uuid, uuid[]) to service_role;
+grant execute on function public.admin_listing_purge(uuid, uuid, text, uuid[]) to service_role;
 
 do $$
 begin
-  if has_function_privilege('authenticated', 'public.admin_listing_purge(uuid,uuid,text)', 'EXECUTE')
-    or has_function_privilege('anon', 'public.admin_listing_purge(uuid,uuid,text)', 'EXECUTE')
-    or not has_function_privilege('service_role', 'public.admin_listing_purge(uuid,uuid,text)', 'EXECUTE')
+  if has_function_privilege('authenticated', 'public.admin_listing_purge(uuid,uuid,text,uuid[])', 'EXECUTE')
+    or has_function_privilege('anon', 'public.admin_listing_purge(uuid,uuid,text,uuid[])', 'EXECUTE')
+    or not has_function_privilege('service_role', 'public.admin_listing_purge(uuid,uuid,text,uuid[])', 'EXECUTE')
     or has_table_privilege('authenticated', 'public.listing_purge_log', 'SELECT') or has_table_privilege('anon', 'public.listing_purge_log', 'SELECT') then
     raise exception 'Post-check failed: purge privileges';
   end if;
@@ -184,4 +196,4 @@ end $$;
 notify pgrst,'reload schema';
 commit;
 -- Rollback (nothing is deleted by this file; keep listing_purge_log if any purge ran):
---   drop function public.admin_listing_purge(uuid,uuid,text); drop function public.admin_listing_purge_plan(uuid,uuid);
+--   drop function public.admin_listing_purge(uuid,uuid,text,uuid[]); drop function public.admin_listing_purge_plan(uuid,uuid,uuid[]);
