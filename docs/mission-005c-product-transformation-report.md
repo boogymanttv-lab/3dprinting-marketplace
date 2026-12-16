@@ -12,23 +12,25 @@
 - **Модерация на колоните:** `supabase/proposals/005c-protect-moderation-columns.sql` е само скица (тригерът е коментиран): RLS политиката на собственика позволява директен запис в `moderation_*` (стар проблем); за промяната е нужно продуктово решение. RLS и ограниченията на админа не са отслабвани.
 - **Данни:** `test/fixtures/005c-seo-sandbox-seed.mjs` (само Sandbox, предпазител по хост).
 
+- **Единна система за известия:** `src/lib/notifications.ts` + `/account/notifications`. Каналът е изведен само от реални записи (непрочетени съобщения, потвърдени плащания, нови поръчки за отговор, обяви за редакция, оферти по заявки на купувача); няма нови таблици и няма примерни данни. Броячът в менюто и профила идват от същия източник.
+- **Защита на `moderation_*` (миграция 018, само Sandbox):** тригер `guard_listing_moderation` (същият модел като `guard_listing_entitlements`) забранява на собственик да променя `moderation_status/note`, `flagged_by/at` и да активира маркирана обява или да вмъкне маркирана. Service role (админ и модераторски маршрути) не е засегнат; RLS политиките не са променени. Нов маршрут `POST /api/admin/listings/[id]/approve` (модератор+) публикува обявата; редакцията от продавача вече не чисти флага — обявата остава скрита до одобрение. Тест `test/005c-moderation-sandbox.mjs`: 15/15 (роли authenticated/service, всичко в транзакции с rollback).
+- **`offer_count` (миграция 017, приложена само в Sandbox):** след преглед на сигурността (SECURITY DEFINER, `search_path=''`, квалифицирани имена, без EXECUTE за API ролите, RLS непроменена) е приложена с пренасяне на съществуващите броячи (4 заявки с 0 → 1). Реален тест `test/005c-offer-count-sandbox.mjs`: 6 паралелни INSERT от автентикирани производители, паралелни DELETE, блокирани директни UPDATE/DELETE, консистентност на цялата таблица — 11/11; PGlite тестът минава (9/9). Броят на офертите остава скрит в публичния интерфейс, докато миграцията не бъде одобрена за Production.
+- **ESLint:** 16 грешки → 0 (останали 10 предупреждения). Поправките са без промяна на поведението (`useSyncExternalStore` за стойности от браузъра, подредба на ефекти, типографски кавички).
+- **Довършени страници:** информационни (`safety`, `faq`, `privacy`, `terms`), блог списък, форма за отзиви, резултат от плащане, админ таблица „Модерация“ с бутон „Одобри“.
+
 ## 2. Матрица на страниците
 
-**Изцяло преработена** (нова структура и композиция):
-Продуктова страница; поръчка (`OrderForm`) и количка; нова и редакция на обява; обяви, поръчки, статистика, отзиви, плащания и заявки/оферти на производителя; настройки; съобщения; любими; профил на купувача и „Моите поръчки“; магазини (списък и публична страница); планове; вход, регистрация, забравена парола; публични заявки (списък, детайл с оферти, нова заявка); отваряне на магазин (стъпки и екрани за успех).
+**Изцяло преработена:** продуктова страница; поръчка (`OrderForm`) и количка; нова и редакция на обява; обяви, поръчки, статистика, отзиви, плащания и заявки/оферти на производителя; настройки; съобщения; любими; известия; профил на купувача и „Моите поръчки“; форма за отзив и резултат от плащане; магазини (списък и публична страница); планове; вход, регистрация, забравена парола; публични заявки (списък, детайл, нова); отваряне на магазин; админ табло и таблица „Модерация“.
 
-**Частично преработена:**
-Категории и градове (нов хирo, чипове, карти; съдържание и SEO без промяна); админ таблото (нови карти и опашка „изисква внимание“, общ хедър на всички админ страници, таблици с токени).
+**Частично преработена:** категории и градове (нов хиро, чипове, карти; съдържание и SEO непроменени); информационни страници `safety`, `faq`, `privacy`, `terms` и блог списък (токени и типографика, съдържанието е непроменено).
 
-**Само визуално адаптирана:**
-Админ таблици и форми (потребители, магазини, обяви, поръчки, услуги, планове, промо, имейл, блог) — структурата е същата, сменени са контейнери, заглавия и заглавни редове; в тях остават отделни `var(--…)` стилове. Настройки: ~11 стари `var(--…)` в зоните за качване и копиране на URL.
+**Само визуално адаптирана:** админ таблици и форми (потребители, магазини, обяви, поръчки, услуги, планове, промо, имейл, блог) — нов хедър, контейнери и заглавни редове; вътрешността е стара. Настройки: ~11 стари `var(--…)` (зони за качване, копиране на URL).
 
-**Все още непокътната:**
-`ReviewForm`, `dashboard/my-orders/payment`, `safety`, `faq`, `privacy`, `terms`, публичният `blog`, `SearchBar`; отделна страница за известия не съществува (има само `OrderNotifications`). **Редизайнът НЕ е завършен** — тези страници трябва да се адаптират в следваща итерация.
+**Все още непокътната / неревизирана:** детайл на блог статия (`/blog/[slug]`), `SearchBar`, `help` и `how-it-works` (не съдържат стари стилове, но не са преработвани), отделни форми в `AdminListingEditForm`, `EmailComposer`, `PromoManager`, `ServicesAdmin`, `PlansAdmin`, `BlogAdmin`. **Редизайнът не е напълно завършен.**
 
-## 3. Известен проблем: `offer_count`
+## 3. `offer_count` (поправен в Sandbox)
 
-Тригерът, който поддържа `requests.offer_count`, се изпълнява с права на потребителя и затова при оферта от магазин се блокира от RLS върху `requests` — броят остава 0. Затова броят не се показва нигде в публичен интерфейс. Поправката е във файла-предложение (раздел 1); не е прилагана в Sandbox или Production без одобрение.
+Причина: тригерът `increment_request_offer_count()` беше SECURITY INVOKER и при оферта от магазин RLS върху `requests` блокираше UPDATE — броят оставаше 0 при реална оферта (потвърдено в Sandbox: 4 заявки с 1 оферта и брой 0). Поправка: миграция `017_offer_count_security_definer.sql` (раздел 1), приложена само в Sandbox и тествана с реални паралелни операции. За Production е нужно отделно одобрение; до тогава броят се скрива.
 
 ## 4. Наследени данни и статуси
 
@@ -36,9 +38,9 @@
 
 ## 5. SEO & Indexing Remediation
 
-**Данни от Google Search Console (15.12.2026):** 97 индексирани, 322 неиндексирани, 419 открити. Достъп до GSC в тази сесия няма; за точно разграничаване на URL адресите са нужни експорти (CSV/Excel) на отчетите „Страници“ по причина — моля за еднократно предоставяне. Липсващите данни не са замествани с предположения.
+**Данни от Google Search Console (15.12.2026):** 97 индексирани, 322 неиндексирани, 419 открити. Експортите на деветте отчета вече са предоставени и всичките 322 адреса са проверени поотделно (раздел 6 и `docs/mission-005c-gsc-url-audit.csv`).
 
-### Анализ на причините (какво може да се установи без GSC)
+### Анализ на причините (общ преглед; поименната проверка е в раздел 6)
 
 | Причина (бр.) | Вероятен произход | Проверено / поправено |
 | --- | --- | --- |
@@ -55,7 +57,7 @@
 - `sitemap.xml`: 45 URL; **всичките 45** върнаха HTTP 200, self-canonical и без `noindex`. Съдържа само публични страници; няма `/cart`, `/login`, `/register`, `/dashboard`, `/admin`, `/api`.
 - `/cart`, `/login`, `/register`: `noindex, nofollow`. `/dashboard` и `/open-shop` пренасочват анонимни посетители към вход (307), без индексиране.
 - Структурирани данни: Organization и WebSite (корен), Product/Offer само за реални обяви (Mission 002), BreadcrumbList. Не се добавят рейтинги или цени, които не се виждат на страницата.
-- Тестове: `SEO_TEST_ORIGIN=http://localhost:3105 SEO_CANONICAL_ORIGIN=http://127.0.0.1:3300 node --test tests/seo.test.mjs` → 13 теста, **11 успешни, 2 неуспешни**. Част „Варна“ вече минава (fixture `test/fixtures/005c-seo-sandbox-seed.mjs`, само Sandbox, с предпазител по хост). Двата неуспеха са само от липсващите в Sandbox категории `uslugi` и `printirati-izdeliq` (+ подкатегории): Sandbox service role няма INSERT върху `public.categories`, а привилегии не са променяни. Тестовете не са отслабвани; в Production категориите съществуват.
+- Тестове: `SEO_TEST_ORIGIN=http://localhost:3105 SEO_CANONICAL_ORIGIN=http://127.0.0.1:3300 node --test tests/seo.test.mjs` → 13 теста, **13 успешни**. Двата предишни неуспеха са решени със Sandbox fixtures (`test/fixtures/005c-seo-sandbox-seed.mjs`, `test/fixtures/005c-seo-sandbox-categories.mjs`; само Sandbox, предпазител по проект), без промяна на тестовете и без разширяване на права.
 
 ### Допълнителни проверки в тази фаза
 
@@ -66,13 +68,24 @@
 - **`blog_posts`:** в Sandbox таблицата съществува и е празна; `/blog` връща 200 с `noindex, follow`. PGRST205 от Mission 002 идва вероятно от среда без приложена миграция `016_blog.sql`. Да се провери само за четене в Production: `select to_regclass('public.blog_posts')`. Нищо не е прилагано.
 - **Преработените страници** запазиха metadata, canonical и JSON-LD (категории, градове, продукт, магазини) — променен е само изгледът.
 
+### Производителност (оптимизиран build, Sandbox данни)
+
+Измерено с Lighthouse (мобилен профил по подразбиране, симулирано ограничаване) върху `next build` + `next start` на локален порт: това са **лабораторни** стойности — не са реални потребителски данни (CrUX/GSC Core Web Vitals не са налични в тази сесия и не са измисляни).
+
+| Страница | Perf | A11y | SEO | FCP | LCP | TBT | CLS |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `/` | 100 | 100 | 100 | 0,9 s | 0,9 s | 50 ms | 0 |
+| `/listings` | 100 | 99 | 100 | 0,8 s | 0,8 s | 50 ms | 0 |
+| обява | 100 | 100 | 100 | 0,9 s | 0,9 s | 30 ms | 0 |
+| `/stores` | 100 | 100 | 100 | 0,8 s | 0,8 s | 50 ms | 0 |
+| `/category/printers` | 100 | 98 | 100 | 0,8 s | 0,8 s | 50 ms | 0 |
+
+Ограничение: локален сървър без мрежова латентност и CDN, малко Sandbox данни — реалните стойности (INP, LCP при реални устройства) ще се различават. Единствената бележка е `heading-order` на картите (h3 директно под h1 на списъците) — леко, не е поправяно. Реалните Core Web Vitals трябва да се четат от GSC/CrUX след публикуване.
+
 ### Оставащо за SEO
 
-- **Core Web Vitals / производителност:** не са измервани. Dev сървърът не дава надеждни лабораторни данни; има успешен Sandbox production build, но не и Lighthouse/CrUX измерване. Да се направи върху production build и да се отдели лабораторно от полево (GSC/CrUX).
-- **GSC експорти** (по причина): нужни за точно разграничаване на URL; не блокират останалата работа.
-- **Категориите за 2-та теста:** нужно решение за привилегии или одобрен seed в Sandbox.
-- План за повторно валидиране в GSC: (1) изпращане на sitemap; (2) „Validate fix“ за „Duplicate without user-selected canonical“ и „Alternate page with proper canonical“; (3) URL Inspection за `/`, `/listings`, `/stores`, `/category/*`; (4) повторен преглед след 2–4 седмици. Индексиране и позиции не се гарантират.
-
+- Живо URL Inspection, повторно подаване на sitemap и „Validate fix“ — след отделно одобрено публикуване. Индексиране и позиции не се гарантират.
+- Измерване на реални Core Web Vitals (полеви данни) след публикуване.
 
 ## 6. GSC — действителни 322 URL адреса (допълнение)
 
@@ -111,29 +124,67 @@
 
 | Проверка | Резултат |
 | --- | --- |
-| `npx tsc --noEmit` | чисто (без шума от `.next` LayoutRoutes) |
-| ESLint върху променените файлове | 3 стари правила `react-hooks` (setState в effect на `register` и `edit`; променливи преди декларация в `messages`) — не са коригирани, логиката е непроменена; грешката за компонент в render в `reviews` е поправена |
+| `npx tsc --noEmit` | чисто |
+| ESLint (`src`) | 0 грешки, 10 предупреждения |
 | `node --test tests/*.test.mjs` | 67 теста: 59 успешни, 0 неуспешни, 8 пропуснати |
-| `tests/seo.test.mjs` (локален сървър, Sandbox) | 13 теста: 11 успешни, 2 неуспешни (липсващи категории в Sandbox, виж раздел 5) |
+| `tests/seo.test.mjs` (локален сървър, Sandbox) | **13/13** |
 | `test/004c20-listing-removal.ts` | 22/22 |
 | `test/005c-listing-status.ts` | 7/7 |
 | `test/005c-offer-count.ts` (PGlite) | 9/9 |
-| Sandbox production build | успешен (`next build` със Sandbox env; предпазител срещу Production променливи) |
-| Мобилен overflow (375px), 24 страници (администратор) | всички OK след поправката на началната страница; страници на производител (`/dashboard/listings`, `orders`, `requests`, `reviews`) показват в този профил екран с плановете, затова оформлението им е проверено при 1440px |
-| Браузър, 1440px (администратор и производител) | планове, регистрация, продукт, заявки, количка, магазини, настройки, нова и редакция на обява, админ табло и потребители — без грешки |
+| `test/005c-offer-count-sandbox.mjs` (Sandbox, реален паралелизъм и RLS) | 11/11 |
+| `test/005c-moderation-sandbox.mjs` (Sandbox, ролеви тестове) | 15/15 |
+| Sandbox production build (`next build`) | успешен |
+| Lighthouse върху оптимизиран build | Perf 100 / SEO 100 / A11y 98–100 (лабораторно, раздел 5) |
+| Мобилен overflow (375px), 24 страници като администратор | OK (след поправката на началната страница) |
+| Браузър като администратор (desktop и mobile) | табло, потребители, модерация (бутон „Одобри“), известия, нови форми — без грешки |
 
-**Не е проверено:** купувач в браузър за съобщения, любими, „Моите поръчки“ и завършване на поръчка; отваряне на магазин като нов потребител; всички менюта на админа по ролите (модератор/оператор); Lighthouse/Core Web Vitals.
+**Не е проверено в реален браузър:** сесии на купувач и производител. Данните за вход на тестовите акаунти не бяха достъпни за този процес (четенето им беше отказано от защитата), затова страниците на купувача и производителя са проверени само чрез компилация, тестове и по-ранните прегледи при 1440px. Нужни са: влизане в панела на браузъра от собственика или изрично разрешение, за да се завършат проверките на съобщения, любими, „Моите поръчки“, поръчка, настройки и известия.
 
 ## 8. Git
 
-Локални commit-и след `2d895ee` (най-старият първи): `46df7cf` доклад; `ce320d0` продуктова страница; `17e74c4` заявки/оферти (производител); `3a70029` доклад; `310a825` блокиране на кредитно зареждане; `d6092fb` модерация и SQL предложение; `72e3093` Sandbox seed; `6f04fe8` пагинация; `70697c0` количка и OrderForm; `0d09176` съобщения и любими; `02bb5a0` отзиви и плащания; `f596932` магазини; `bb01dd2` настройки; `225caf4` нова обява; `fcad3d9` редакция на обява; `d6dfcc4`, `dae8ae3`, `63071a7` публични заявки; `2af6a0a` корекция на отзиви; `a0450af` отваряне на магазин; `d8b6381` категории и градове; `10aadf6` админ; `e125950` мобилен overflow; commit-и по GSC: невалидни стари категории → 404 и `rel=nofollow` на съобщенията; `/shops` → `/stores`; GSC одит CSV. Пълният списък: `git log --oneline 2d895ee..HEAD`.
+HEAD преди commit-а на доклада: `94b4038`. Всичко е локално.
+
+- 46df7cf docs: 005C interim report with page matrix and SEO remediation section
+- ce320d0 feat(005C): product page recomposed with specs, sticky buy card and seller card
+- 17e74c4 feat(005C): maker requests and offers redesigned
+- 3a70029 docs: 005C report update (product page, maker requests, test results)
+- 310a825 feat(005C): block new credit top-ups at the API, keep legacy balances and webhooks
+- d6092fb fix(005C): archiving no longer clears moderation flag; offer_count SQL proposal tested on PGlite
+- 72e3093 test(005C): sandbox seed for Varna shop; category seed documented as blocked by privileges
+- 6f04fe8 fix(005C): map old 15-per-page home catalog pages to the new 24-per-page /listings pages
+- 70697c0 feat(005C): cart and order form redesigned with shared delivery fields; out-of-stock listings cannot be ordered
+- 0d09176 feat(005C): messages inbox and favorites redesigned
+- 02bb5a0 feat(005C): reviews and payments pages redesigned
+- f596932 feat(005C): stores and makers list with server-side filter form
+- bb01dd2 feat(005C): settings page with section navigation, shared fields and dialogs
+- 225caf4 feat(005C): new listing form with sections and live preview
+- fcad3d9 feat(005C): edit listing form with sections, visibility switch and moderation notice
+- d6dfcc4 feat(005C): public requests list redesigned (no unreliable offer counts)
+- dae8ae3 feat(005C): request detail with sticky offers panel and offer form
+- 63071a7 feat(005C): new request form with sections and how-it-works panel
+- 2af6a0a fix(005C): reviews stars component at module level
+- a0450af feat(005C): open-shop wizard and success states with design tokens
+- d8b6381 feat(005C): category and city pages recomposed (metadata and JSON-LD unchanged)
+- 10aadf6 feat(005C): admin dashboard with attention queue, shared headers and token tables
+- e125950 fix(005C): home hero single-column grid removes 12px mobile overflow
+- f07633b docs: 005C consolidated report update
+- c5b7353 fix(005C): malformed legacy category links answer 404 directly; message link nofollow
+- 98dca69 fix(005C): /shops permanently redirects to /stores
+- a1ff8c7 docs: 005C GSC 322-URL audit dataset and report section
+- c84c452 feat(005C): info pages, blog list, review form and payment result with design tokens
+- bae4098 feat(005C): unified notification feed from real records (messages, payments, orders, moderation, offers)
+- 0cfb878 feat(005C): offer_count SECURITY DEFINER migration 017 applied to Sandbox; real parallel/RLS test
+- 706be03 feat(005C): moderation columns protected by trigger (migration 018, Sandbox), admin approve route, owner edit keeps flag
+- 067c82a test(005C): Sandbox fixtures for categories and cities; SEO tests 13/13 without weakening assertions
+- 53220f3 fix(005C): ESLint errors resolved (hooks purity, escaped quotes) without behavior change
+- 94b4038 test(005C): point PGlite offer_count test at migration 017
 
 ## 9. Оставащи проблеми и решения за собственика
 
-1. Страниците от „Все още непокътната“ (раздел 2) — следваща итерация.
-2. Прилагане на `offer_count` миграцията в Sandbox → Production: след одобрение на SQL.
-3. Решение за защита на `moderation_*` колоните (скицата е в `supabase/proposals`).
-4. Категории в Sandbox за двата SEO теста: привилегия или одобрен seed.
-5. GSC експорти и измерване на Core Web Vitals върху production build.
-6. Проверка само за четене на `blog_posts` в Production.
-7. Преглед на 3-те стари ESLint правила `react-hooks` в `register`, `edit`, `messages`.
+1. Реални браузърни проверки с купувач и производител (виж раздел 7).
+2. Неревизирани страници от матрицата (блог статия, `SearchBar`, админ форми).
+3. Миграции 017 (offer_count) и 018 (защита на модерацията) са приложени само в Sandbox; за Production е нужно отделно одобрение. След 018 редакцията на маркирана обява не я публикува — модератор я одобрява от „Модерация“.
+4. Решения: дали `/become-seller` да сочи към `/plans`; дали `/shop/velium-lab` да сочи към `/stores/velium-lab-t3v0`; 404 или 410 за изтрити адреси.
+5. Проверка само за четене на `blog_posts` в Production (`select to_regclass('public.blog_posts')`).
+6. След публикуване: sitemap, URL Inspection, „Validate fix“ и реални Core Web Vitals от GSC/CrUX.
+7. Леки: `heading-order` на картите; 10 ESLint предупреждения.
