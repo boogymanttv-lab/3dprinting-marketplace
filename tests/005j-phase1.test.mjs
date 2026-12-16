@@ -70,6 +70,8 @@ test('Phase 1 SQL: column privileges, my_shop, listings policy, GPSR, legal docu
   await db.exec(readFileSync(new URL('../supabase/production/005j-00-foundation.sql', import.meta.url), 'utf8'))
   const sql = readFileSync(new URL('../supabase/production/005j-01-public-access.sql', import.meta.url), 'utf8')
   await db.exec(sql); await db.exec(sql) // idempotent
+  const sql2 = readFileSync(new URL('../supabase/production/005j-02-owner-id-protection.sql', import.meta.url), 'utf8')
+  await db.exec(sql2); await db.exec(sql2) // idempotent
 
   const must = async (role, uid, q, re) => as(role, uid, async () => assert.rejects(db.query(q), re ?? /permission denied/, `${role}: ${q}`))
   const can = async (role, uid, q) => as(role, uid, async () => (await rows(q)))
@@ -78,7 +80,10 @@ test('Phase 1 SQL: column privileges, my_shop, listings policy, GPSR, legal docu
     await must('anon', null, `select ${col} from shops`)
   }
   await must('anon', null, 'select owner_id from shops')
-  assert.equal((await can('authenticated', b, 'select owner_id from shops')).length, 2, 'authenticated keeps owner_id (18 RLS policies need it) — documented trade-off')
+  await must('authenticated', b, 'select owner_id from shops') // withdrawn from every browser role (005j-02)
+  assert.equal((await one("select count(*)::int c from pg_policies where schemaname='public' and tablename<>'shops' and (qual ~ 'owner_id' or with_check ~ 'owner_id')")).c, 0, 'no policy reads shops.owner_id as the caller')
+  // seller/buyer visibility through the rewritten policies (orders/conversations/order_items/request_offers)
+  for (const tb of ['orders', 'conversations', 'messages']) await can('authenticated', b, `select count(*) from ${tb}`)
   assert.equal((await can('anon', null, 'select id,name,slug,city,phone,eik,stripe_connect_charges_enabled from shops')).length, 2, 'public columns stay readable')
   // the anonymous catalog still works through the rewritten owner policy
   assert.equal((await can('anon', null, 'select l.id, s.name from listings l join shops s on s.id=l.shop_id')).length, 1, 'anon reads listings joined with public shop columns')
@@ -116,4 +121,6 @@ test('Phase 1 SQL: column privileges, my_shop, listings policy, GPSR, legal docu
   // Production guard
   await db.exec("set printingbg.supabase_project_ref='gyzjiwuaczfjrkztwjzm'")
   await assert.rejects(db.exec(sql), /not approved for Production/)
+  await db.exec('rollback')
+  await assert.rejects(db.exec(sql2), /not approved for Production/)
 })
