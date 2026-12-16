@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 
 export async function POST(request: Request) {
@@ -20,10 +19,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Оценката трябва да е между 1 и 5' }, { status: 400 })
   }
 
-  // Verify the order belongs to this user and is completed
+  // Verify the order belongs to this user and is completed, and that the shop and listing
+  // being reviewed really are part of that order (never trust ids sent by the client).
   const { data: order } = await supabase
     .from('orders')
-    .select('id')
+    .select('id, shop_id, order_items(listing_id)')
     .eq('id', orderId)
     .eq('buyer_id', user.id)
     .eq('status', 'completed')
@@ -31,6 +31,10 @@ export async function POST(request: Request) {
 
   if (!order) {
     return NextResponse.json({ error: 'Поръчката не е намерена или не е завършена' }, { status: 403 })
+  }
+  const orderListingIds = ((order.order_items ?? []) as { listing_id: string | null }[]).map(item => item.listing_id)
+  if (order.shop_id !== shopId || !orderListingIds.includes(listingId)) {
+    return NextResponse.json({ error: 'Ревюто не съответства на поръчката' }, { status: 400 })
   }
 
   // Check for duplicate
@@ -44,10 +48,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Вече имаш ревю за тази поръчка' }, { status: 409 })
   }
 
-  // Insert review — use admin client to bypass RLS safely
-  // (ownership already verified above)
-  const admin = createAdminClient()
-  const { error } = await admin.from('reviews').insert({
+  // Insert as the buyer: the INSERT policy on public.reviews enforces reviewer and completed order.
+  const { error } = await supabase.from('reviews').insert({
     order_id: orderId,
     shop_id: shopId,
     listing_id: listingId,
