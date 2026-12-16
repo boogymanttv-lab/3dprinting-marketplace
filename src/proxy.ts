@@ -39,6 +39,14 @@ const BLOCK_HTML = `<!DOCTYPE html>
   </body>
 </html>`
 
+const RETIRE_SERVICE_WORKER = `self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  await self.registration.unregister()
+  for (const key of await caches.keys()) await caches.delete(key)
+  for (const client of await self.clients.matchAll({ type: 'window' })) client.navigate(client.url)
+})()))
+`
+
 export async function proxy(request: NextRequest) {
   const host = request.headers.get('host') ?? ''
 
@@ -46,6 +54,12 @@ export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith('/api/cron/')) return NextResponse.next()
 
   if (DUPLICATE_HOSTS.has(host)) {
+    // A browser that registered the old service worker on this host checks /sw.js for updates; a redirect there is an error for it
+    // ("An unknown error occurred when fetching the script"). Answer with a worker that removes itself and its caches, once, and reloads
+    // the open tabs (which then follow the normal redirect to the canonical host).
+    if (request.nextUrl.pathname === '/sw.js') {
+      return new NextResponse(RETIRE_SERVICE_WORKER, { status: 200, headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache, max-age=0' } })
+    }
     const url = new URL(request.url)
     url.host = CANONICAL_HOST
     url.protocol = 'https'
