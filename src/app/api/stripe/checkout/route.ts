@@ -45,8 +45,15 @@ export async function POST(request: Request) {
       .eq('user_id', user.id).eq('kind', 'subscription').order('created_at', { ascending: false })
       .limit(1).maybeSingle().throwOnError()
     check(!customerId || customerId === previous?.customer, 409)
+    // Sandbox E2E only (never Live: sandboxSettings refuses live keys): the new customer gets its own Stripe Test Clock, so renewals,
+    // failed renewals and the end of a period can be reproduced by advancing the clock.
+    const clock = !live && !previous && process.env.STRIPE_MODE === 'sandbox' && process.env.PRINTINGBG_SANDBOX_TEST_CLOCK === 'true'
+      ? await stripe.testHelpers.testClocks.create({ frozen_time: Math.floor(Date.now() / 1000), name: 'e2e-' + user.id.slice(0, 8) },
+        { idempotencyKey: 'clock-' + user.id })
+      : null
     const customer = previous ? await stripe.customers.retrieve(previous.customer) :
-      await stripe.customers.create({ metadata: { printingbg_user: user.id } }, { idempotencyKey: 'buyer-' + user.id })
+      await stripe.customers.create({ metadata: { printingbg_user: user.id }, ...(clock ? { test_clock: clock.id } : {}) },
+        { idempotencyKey: (clock ? 'buyer-clock-' : 'buyer-') + user.id })
     check(!customer.deleted && customer.livemode === live && customer.metadata.printingbg_user === user.id, 403)
     const current = await stripe.subscriptions.list({ customer: customer.id, status: 'all', limit: 100 })
     check(!current.has_more && current.data.every(s => ['canceled', 'incomplete_expired'].includes(s.status)), 409)

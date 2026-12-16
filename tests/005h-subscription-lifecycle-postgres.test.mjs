@@ -141,17 +141,18 @@ test('005H subscription lifecycle on a Production-faithful PostgreSQL baseline',
   const up3 = await quote('upgrade', 'business', 'price_biz')
   await claim(up3)
   r = await apply(c1, { price: 'price_biz', price_plan: 'business', latest_invoice: 'in_up3', latest_invoice_status: 'paid',
-    paid: paidInvoice('in_up3', 2000, 'business', end1) }, 'invoice.paid')
+    paid: paidInvoice('in_up3', 1000, 'business', end1) }, 'invoice.paid') // same second as in_1 (Stripe test clock)
   assert.equal(r.plan, 'business')
   await result(up3, 'applied', 'in_up3')
   assert.equal((await change(up3)).state, 'applied')
   assert.equal((await shopRow()).p, 'business')
   assert.equal(await cap(), null, 'Business = unlimited')
+  assert.ok((await kinds()).includes('upgrade_ok'), 'the upgrade notice follows the paid right')
   assert.equal((await subRow('sub_1')).paid_until.getTime(), end1 * 1000, 'an upgrade does not move the period')
   // an old invoice delivered late cannot take the plan back
   await apply(c1, { paid: paidInvoice('in_1', 1000, 'build', end1) }, 'invoice.paid')
   assert.equal((await shopRow()).p, 'business', 'an older paid invoice never replaces a newer one')
-  current.paid = paidInvoice('in_up3', 2000, 'business', end1)
+  current.paid = paidInvoice('in_up3', 1000, 'business', end1)
   for (let i = 8; i < 30; i++) await mk('L' + i)
   assert.equal(await active(), 30)
 

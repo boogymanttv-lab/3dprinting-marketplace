@@ -1,7 +1,7 @@
 import type Stripe from 'stripe'
 import type { BillingContext } from '../stripe'
 import { check, objectId } from './policy'
-import { catalogAmount, planForPrice, type PaidPlanId } from './prices'
+import { catalogAmount, PLAN_RANK, planForPrice, type PaidPlanId } from './prices'
 import { syncPublicListings } from '../cache-sync'
 
 // Mission 005H. The subscription state of the app is always rebuilt from Stripe objects the server has just re-read (never from a webhook
@@ -98,10 +98,12 @@ export async function syncSubscription(ctx: BillingContext, b: SubscriptionBindi
   const observedMs = Date.now()
   const sub = await stripe.subscriptions.retrieve(subId, { expand: ['latest_invoice', 'schedule'] })
   const paidInvoices = await stripe.invoices.list({ subscription: subId, status: 'paid', limit: 5 })
+  // the invoice that pays for the latest period end; for the same end the newer one, and at the same second the higher plan (an upgrade)
   let paid: PaidCoverage | null = null
-  for (const inv of [...paidInvoices.data].sort((x, y) => y.created - x.created)) {
-    paid = paidCoverage(process.env, inv, b.customer!, subId, Boolean(live))
-    if (paid) break
+  for (const inv of paidInvoices.data) {
+    const c = paidCoverage(process.env, inv, b.customer!, subId, Boolean(live))
+    if (c && (!paid || c.until > paid.until || (c.until === paid.until && (c.created > paid.created ||
+      (c.created === paid.created && PLAN_RANK[c.plan] > PLAN_RANK[paid.plan]))))) paid = c
   }
   const schedule = sub.schedule && typeof sub.schedule !== 'string' ? sub.schedule : sub.schedule ? await stripe.subscriptionSchedules.retrieve(sub.schedule) : null
   const data = subscriptionState(process.env, b, sub, paid, schedule, Boolean(live), observedMs)

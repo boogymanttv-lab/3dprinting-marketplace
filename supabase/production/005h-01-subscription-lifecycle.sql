@@ -359,7 +359,10 @@ begin
   -- rights: only from a paid invoice, only forward (a late or older invoice never replaces a newer one, never shortens the term)
   if paid is not null then
     v_until := to_timestamp((paid->>'until')::bigint); v_created := (paid->>'created')::bigint; v_plan := paid->>'plan';
-    if s.paid_until is null or v_until > s.paid_until or (v_until = s.paid_until and v_created > s.paid_invoice_created) then
+    -- same period end, another invoice: only an upgrade is paid in the middle of a period (downgrades start a new period), so the newer
+    -- invoice wins and, at the same second, the higher plan.
+    if s.paid_until is null or v_until > s.paid_until or (v_until = s.paid_until and s.paid_invoice is distinct from paid->>'invoice'
+        and (v_created > s.paid_invoice_created or (v_created = s.paid_invoice_created and public.billing_plan_rank(v_plan) > public.billing_plan_rank(s.plan_id)))) then
       update public.billing_subscriptions set plan_id = v_plan, paid_until = greatest(v_until, coalesce(s.paid_until, v_until)),
         paid_invoice = paid->>'invoice', paid_invoice_created = v_created, updated_at = now()
         where checkout_id = b.id returning * into s;
@@ -403,8 +406,6 @@ begin
       update public.billing_plan_changes set state = 'applied', updated_at = now() where id = ch.id;
       update public.billing_subscriptions set pending_plan_id = case when pending_plan_id = ch.to_plan then null else pending_plan_id end
         where checkout_id = b.id returning * into s;
-      perform public.plan_notify(b.shop_id, 'upgrade_ok', 'change:ok:' || ch.id, jsonb_build_object('plan_id', ch.to_plan,
-        'max_listings', (select max_listings from public.billing_live_offers where id = ch.to_plan), 'until', s.paid_until));
     elsif ch.kind = 'upgrade' and ch.state = 'pending_payment' and fresh and s.pending_plan_id is null and s.price_plan_id is distinct from ch.to_plan then
       update public.billing_plan_changes set state = 'failed', updated_at = now(), error = coalesce(error, 'payment not completed') where id = ch.id;
     elsif ch.kind = 'upgrade' and ended then
@@ -419,6 +420,10 @@ begin
   -- notifications (deduplicated by key; inside the same transaction as the state they describe)
   if prev.plan_id is null and s.plan_id is not null then
     perform public.plan_notify(b.shop_id, 'purchase_ok', 'sub:purchase:' || b.id, jsonb_build_object('plan_id', s.plan_id,
+      'max_listings', (select max_listings from public.billing_live_offers where id = s.plan_id), 'until', s.paid_until));
+  end if;
+  if existed and prev.plan_id is not null and s.plan_id is not null and public.billing_plan_rank(s.plan_id) > public.billing_plan_rank(prev.plan_id) then
+    perform public.plan_notify(b.shop_id, 'upgrade_ok', 'upgrade:' || s.paid_invoice, jsonb_build_object('plan_id', s.plan_id,
       'max_listings', (select max_listings from public.billing_live_offers where id = s.plan_id), 'until', s.paid_until));
   end if;
   if fresh and s.status in ('past_due','unpaid') and p_type in ('invoice.payment_failed','reconcile') and s.latest_invoice is not null then
