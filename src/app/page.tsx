@@ -1,5 +1,6 @@
 import { HomeAdFrame } from '@/components/ads/HomeAdFrame'
 import { unstable_cache } from 'next/cache'
+import { LISTINGS_TAG, SHOPS_TAG } from '@/lib/cache-sync'
 import { notFound, permanentRedirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
@@ -48,7 +49,7 @@ const getFeatured = unstable_cache(async () => {
     .limit(FEATURED_COUNT)
   if (error) throw new Error('Unable to load featured listings', { cause: error })
   return (data ?? []) as unknown as Listing[]
-}, ['home-featured'], { revalidate: 60 })
+}, ['home-featured'], { revalidate: 60, tags: [LISTINGS_TAG, SHOPS_TAG] })
 
 const getHeroStats = unstable_cache(async () => {
   const admin = createAdminClient()
@@ -58,7 +59,7 @@ const getHeroStats = unstable_cache(async () => {
   ])
   const cityNames = [...new Set((cityRows ?? []).map(r => r.city?.trim().toLowerCase()).filter((c): c is string => Boolean(c)))]
   return { shopCount: shopCount ?? 0, cityCount: cityNames.length }
-}, ['home-stats-v3'], { revalidate: 300 })
+}, ['home-stats-v3'], { revalidate: 300, tags: [SHOPS_TAG] })
 
 // Real shops with products and the latest open requests. A failure only hides these sections.
 const getShowcase = unstable_cache(async () => {
@@ -96,7 +97,7 @@ const getShowcase = unstable_cache(async () => {
   const makers = (withProducts.length >= 3 ? withProducts : ranked).slice(0, 3)
 
   return { makers, requests: (requests.data ?? []) as unknown as OpenRequest[] }
-}, ['home-showcase-v2'], { revalidate: 60 })
+}, ['home-showcase-v2'], { revalidate: 60, tags: [LISTINGS_TAG, SHOPS_TAG] })
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<RawParams> }) {
   const params = await searchParams

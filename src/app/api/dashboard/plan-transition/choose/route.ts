@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { shopTransition } from '@/lib/plans/transition'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -27,5 +28,6 @@ export async function POST(request: Request) {
     if (!known) console.error('[plan-transition/choose]', error.message)
     return NextResponse.json({ error: known ? error.message.replace('Duplicate listing in selection', 'Обява е избрана два пъти.') : 'Изборът не беше запазен.' }, { status: known ? 400 : 500 })
   }
+  syncPublicListings()
   return NextResponse.json({ success: true, chosen: ids.length })
 }

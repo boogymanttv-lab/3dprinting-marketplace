@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 // 005F: окончателно почистване на потвърдена ТЕСТОВА обява и тестовите ѝ зависимости. Само super_admin
 // (проверява се тук и повторно в базата). GET = преглед на всичко засегнато и на блокерите, нищо не се изтрива.
@@ -46,5 +47,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!blocked) console.error('[admin/listings/purge]', error.message)
     return NextResponse.json({ error: blocked ? error.message : 'Изтриването не беше изпълнено.' }, { status: blocked ? 409 : 500 })
   }
+  syncPublicListings({ listingId: id })
   return NextResponse.json({ success: true, deleted: data?.deleted === true })
 }

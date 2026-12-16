@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 // Archive / restore a listing of the caller's own shop.
 //  - archive: is_active=false + archived_at (hidden, history kept; frees an active slot). Moderation columns are never touched.
@@ -55,6 +56,7 @@ export async function POST(
     return NextResponse.json({ error: 'Обявата не беше обновена.' }, { status: 409 })
   }
 
+  syncPublicListings({ listingId: id })
   const referer = req.headers.get('referer') || `${base0}/dashboard/listings`
   return NextResponse.redirect(new URL(referer, base0), { status: 303 })
 }

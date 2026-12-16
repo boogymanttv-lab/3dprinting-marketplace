@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { sendPlanChanged } from '@/lib/email'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 // Прилага лимита на обявите на текущия план на магазина:
 // - най-новите `max_listings` активни обяви остават активни,
@@ -38,6 +39,8 @@ export async function applyPlanLimitAndNotify(
     if (toHide.length > 0) {
       await admin.from('listings').update({ is_active: false, hidden_reason: 'plan_limit', hidden_at: new Date().toISOString() }).in('id', toHide)
       hiddenCount = toHide.length
+      syncPublicListings()
+      syncPublicListings()
     }
   }
 

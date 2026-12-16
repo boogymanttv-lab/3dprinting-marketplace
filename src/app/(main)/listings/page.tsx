@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { unstable_cache } from 'next/cache'
+import { LISTINGS_TAG, SHOPS_TAG } from '@/lib/cache-sync'
 import { notFound, redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { ArrowRight, PencilRuler, X } from 'lucide-react'
@@ -61,7 +62,7 @@ const getFacets = unstable_cache(async (): Promise<CatalogFacets> => {
   const conditions = (Object.keys(CATALOG_CONDITIONS) as CatalogCondition[]).filter(condition => rows.some(row => row.condition === condition))
   const maxPrice = rows.length ? Math.max(...rows.map(row => Number(row.price) || 0)) : null
   return { materials, cities, conditions, maxPrice }
-}, ['catalog-facets'], { revalidate: 300 })
+}, ['catalog-facets'], { revalidate: 300, tags: [LISTINGS_TAG, SHOPS_TAG] })
 
 function catalogQuery(filters: CatalogFilters, categoryIds: string[], cityName: string | null, head = false) {
   let query = createAdminClient().from('listings')
@@ -82,7 +83,7 @@ const getCount = unstable_cache(async (filters: CatalogFilters, categoryIds: str
   const { count, error } = await catalogQuery(filters, categoryIds, cityName, true)
   if (error) throw new Error('Unable to count the public catalog', { cause: error })
   return count ?? 0
-}, ['catalog-count'], { revalidate: 60 })
+}, ['catalog-count'], { revalidate: 60, tags: [LISTINGS_TAG, SHOPS_TAG] })
 
 const getResults = unstable_cache(async (filters: CatalogFilters, categoryIds: string[], cityName: string | null, page: number) => {
   const base = () => catalogQuery(filters, categoryIds, cityName)
@@ -100,7 +101,7 @@ const getResults = unstable_cache(async (filters: CatalogFilters, categoryIds: s
   if (error?.code === 'PGRST103') return null
   if (error) throw new Error('Unable to load the public catalog', { cause: error })
   return { listings: (data ?? []) as unknown as Listing[], count: count ?? 0 }
-}, ['catalog-results'], { revalidate: 60 })
+}, ['catalog-results'], { revalidate: 60, tags: [LISTINGS_TAG, SHOPS_TAG] })
 
 export default async function CatalogPage({ searchParams }: { searchParams: Promise<RawParams> }) {
   const raw = await searchParams

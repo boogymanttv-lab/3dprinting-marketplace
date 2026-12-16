@@ -4,6 +4,7 @@ import { trackAnalytics } from '@/lib/analytics'
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import { syncListingCaches } from '@/lib/client-cache-sync'
 import { createClient } from '@/lib/supabase/client'
 import { X, Plus, Check } from 'lucide-react'
 import { Field, Input, Select, Textarea } from '@/components/ui/Input'
@@ -183,7 +184,9 @@ export default function NewListingPage() {
       body: JSON.stringify({ urls: [`${window.location.origin}/listings/${listing.id}`] }),
     }).catch(() => {})
 
+    await syncListingCaches(listing.id)
     router.push(`/listings/${listing.id}?new=1`)
+    router.refresh() // drop the browser's own copies of pages visited earlier
   }
 
   const price = parseFloat(form.price)

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 // Moderator or higher approves a listing that was returned for editing: the flag is cleared and the listing is
 // published again. This is the only way a flagged listing becomes active (owners are blocked by migration 018).
@@ -16,5 +17,6 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     .eq('id', id).eq('moderation_status', 'flagged').select('id').maybeSingle()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!data) return NextResponse.json({ error: 'Обявата не е за преглед.' }, { status: 404 })
+  syncPublicListings({ listingId: id })
   return NextResponse.json({ success: true })
 }

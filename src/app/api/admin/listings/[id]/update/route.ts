@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -28,5 +29,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { error } = await admin.from('listings').update(update).eq('id', id)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
+  syncPublicListings({ listingId: id })
   return NextResponse.json({ success: true })
 }

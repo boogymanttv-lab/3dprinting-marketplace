@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { removeListing } from '@/lib/listing-removal'
 import { NextResponse } from 'next/server'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 export async function POST(
   _req: Request,
@@ -32,6 +33,7 @@ export async function POST(
     outcome = 'error'
   }
 
+  syncPublicListings({ listingId: id })
   const target = new URL('/dashboard/listings', base)
   target.searchParams.set('removed', outcome)
   return NextResponse.redirect(target, { status: 303 })

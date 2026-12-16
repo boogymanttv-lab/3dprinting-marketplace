@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { applyPlanLimitAndNotify } from '@/lib/plan-limits'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 export const maxDuration = 60
 
@@ -36,6 +37,7 @@ export async function GET(request: Request) {
   // Резервно изтичане на промоции на обяви (основният начин е pg_cron всяка минута)
   const nowIso = new Date().toISOString()
   await admin.from('listings').update({ promo_rank: 0 }).gt('promo_rank', 0).lt('promo_until', nowIso)
+  syncPublicListings() // plan expiry may hide listings; promo ranks change the order of the lists
   await admin.from('service_orders').update({ status: 'done' })
     .eq('status', 'active').lt('ends_at', nowIso)
 

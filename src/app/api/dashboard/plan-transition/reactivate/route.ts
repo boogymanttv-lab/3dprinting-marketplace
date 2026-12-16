@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 // Re-activates the listings that were hidden because of the plan limit, as many as the current plan allows (newest first, the seller's
 // choices first). Never touches listings the seller archived or a moderator returned. Idempotent.
@@ -15,5 +16,6 @@ export async function POST() {
     console.error('[plan-transition/reactivate]', error.message)
     return NextResponse.json({ error: 'Обявите не бяха активирани.' }, { status: 500 })
   }
+  syncPublicListings()
   return NextResponse.json({ success: true, reactivated: data })
 }

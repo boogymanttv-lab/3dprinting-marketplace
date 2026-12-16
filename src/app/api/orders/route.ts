@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { sendOrderConfirmation } from '@/lib/email'
 import { NextResponse } from 'next/server'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 interface IncomingItem {
   listing_id: string
@@ -158,5 +159,6 @@ export async function POST(request: Request) {
     }
   }
 
+  syncPublicListings() // stock changed
   return NextResponse.json({ order: { id: orderId } })
 }

@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/States'
 import { CornerShopBadge } from '@/components/shops/ShopBadge'
 import { SearchImpression } from '@/components/analytics/CatalogAnalytics'
 import { unstable_cache } from 'next/cache'
+import { LISTINGS_TAG, SHOPS_TAG } from '@/lib/cache-sync'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { cn } from '@/lib/utils'
 
@@ -28,7 +29,7 @@ const getMakerShopIds = unstable_cache(async () => {
   ])
   if (services.error || offers.error) throw new Error('Unable to load maker activity', { cause: services.error ?? offers.error })
   return [...new Set([...(services.data ?? []), ...(offers.data ?? [])].map(row => row.shop_id))]
-}, ['maker-shop-ids'], { revalidate: 300 })
+}, ['maker-shop-ids'], { revalidate: 300, tags: [LISTINGS_TAG, SHOPS_TAG] })
 
 export const revalidate = 60
 

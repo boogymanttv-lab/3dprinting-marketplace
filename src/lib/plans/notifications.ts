@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { syncPublicListings } from '@/lib/cache-sync'
 
 // Delivery of plan notifications (Mission 005G). The rows are created by the database (plan_notify, plan_notifications_schedule,
 // plan_transition_*) with a unique dedupe key, so a notification exists once no matter how often the scheduler or a webhook runs.
@@ -104,6 +105,7 @@ export async function runPlanTransitionCycle(db: SupabaseClient, options: { tran
   const phase = (await db.rpc('plan_transition_phase').throwOnError()).data as string
   const reminders = phase === 'grace' ? (await db.rpc('plan_notifications_schedule').throwOnError()).data as number : 0
   const applied = phase === 'enforced' ? (await db.rpc('plan_transition_apply_all').throwOnError()).data : null
+  if (phase === 'enforced') syncPublicListings() // the limit may have just hidden listings
   // Delivery only where it is allowed: Sandbox with a test transport, or Live with the notification flag on. Otherwise rows simply wait.
   const canSend = process.env.STRIPE_MODE === 'sandbox' ? Boolean(options.transport) : process.env.STRIPE_MODE === 'live' && process.env.PRINTINGBG_PLAN_NOTIFICATIONS === 'true'
   const delivery = canSend ? await drainPlanNotifications(db, options) : null

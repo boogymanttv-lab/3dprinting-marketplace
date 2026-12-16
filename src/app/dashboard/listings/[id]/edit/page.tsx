@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter, useParams } from 'next/navigation'
+import { syncListingCaches } from '@/lib/client-cache-sync'
 import { createClient } from '@/lib/supabase/client'
 import { X, Plus } from 'lucide-react'
 import { Field, Input, Select, Textarea } from '@/components/ui/Input'
@@ -192,7 +193,9 @@ export default function EditListingPage() {
       return
     }
 
+    await syncListingCaches(id)
     router.push('/dashboard/listings')
+    router.refresh()
   }
 
   if (fetchLoading) return <div className="max-w-3xl py-10 text-center text-sm text-muted" role="status">Зареждане…</div>
