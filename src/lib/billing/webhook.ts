@@ -2,11 +2,12 @@ import Stripe from 'stripe'
 import { billingResponse, billing, type BillingContext } from '../stripe'
 import { BillingError, check, liveSnapshotVersion, objectId, stripeEnv } from './policy'
 import { refreshMappedAccount } from './connect'
+import { catalogPlan } from '../plans/catalog'
 
 type Binding = {
   id: string; kind: 'order_payment' | 'subscription'
   account_id: string | null; session_id: string; amount: number; fee: number
-  price_id: string | null; customer: string | null; subscription: string | null
+  price_id: string | null; customer: string | null; subscription: string | null; shop_id?: string | null; plan_id?: string | null
 }
 
 type Snapshot = Record<string, unknown> & { action: string }
@@ -70,7 +71,7 @@ export function subscriptionSnapshot(b: Binding, sub: Stripe.Subscription, live 
 async function binding(ctx: BillingContext, ref?: string) {
   if (!ref) return null
   const { data } = await ctx.admin.from('billing_checkouts').select(
-    'id,kind,account_id,session_id,amount,fee,price_id,customer,subscription',
+    'id,kind,account_id,session_id,amount,fee,price_id,customer,subscription,shop_id,plan_id',
   ).eq('id', ref).maybeSingle().throwOnError()
   if (!data) return null
   check(data.session_id, 503)
@@ -110,6 +111,29 @@ async function reconcile(ctx: BillingContext, event: Stripe.Event, b: Binding, s
   const snapshot = subscriptionSnapshot(b, sub, ctx.live)
   if (snapshot.action === 'activate') check(session.payment_status === 'paid', 503)
   await record(ctx, event, b, snapshot)
+  await notifySubscription(ctx, event, b, sub, snapshot)
+}
+
+// In-platform + e-mail notification for the seller (005G). Keyed by the Stripe event id (or the period end), so duplicate and late webhooks
+// never create a second one. A notification problem must never fail or block the billing record above, so errors are only logged.
+async function notifySubscription(ctx: BillingContext, event: Stripe.Event, b: Binding, sub: Stripe.Subscription, snapshot: Snapshot) {
+  if (!b.shop_id) return
+  try {
+    const plan = catalogPlan(b.plan_id)
+    const item = sub.items.data[0]
+    const until = item?.current_period_end ? new Date(item.current_period_end * 1000).toISOString() : null
+    let kind: 'upgrade_ok' | 'payment_failed' | 'subscription_expiring' | null = null
+    let key = ''
+    if (snapshot.action === 'activate' && event.type === 'invoice.paid') { kind = 'upgrade_ok'; key = `sub:ok:${b.id}` }  // once per subscription: renewals do not notify
+    else if (snapshot.action === 'delinquent' && (event.type === 'invoice.payment_failed' || event.type === 'customer.subscription.updated')) { kind = 'payment_failed'; key = `sub:fail:${b.id}:${event.id}` }
+    if (!kind && event.type === 'customer.subscription.updated' && sub.cancel_at_period_end && item) { kind = 'subscription_expiring'; key = `sub:exp:${b.id}:${item.current_period_end}` }
+    if (!kind) return
+    const { error } = await ctx.admin.rpc('plan_notify', { p_shop: b.shop_id, p_kind: kind, p_key: key,
+      p_payload: { plan_id: b.plan_id, plan_name: plan?.name ?? b.plan_id, max_listings: plan?.maxListings ?? null, until } })
+    if (error) console.error('[billing/webhook] plan notification skipped:', error.code)
+  } catch {
+    console.error('[billing/webhook] plan notification skipped')
+  }
 }
 
 // The fee belongs to the platform. Its originating charge belongs to the seller.
