@@ -5,7 +5,7 @@ import { ListingStatus } from '@/components/listings/ListingStatus'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Flag, Pencil, Trash2, ExternalLink } from 'lucide-react'
+import { CheckCircle2, Flag, Pencil, Trash2, ExternalLink } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
 import { LISTING_CONFIRMATION, LISTING_REMOVAL_MESSAGES } from '@/lib/listing-removal'
 import type { UserRole } from '@/types'
@@ -42,6 +42,13 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
     setLoadingId(null)
     setFlagModalId(null)
     setNote('')
+    router.refresh()
+  }
+
+  async function approve(id: string) {
+    setLoadingId(id)
+    await fetch(`/api/admin/listings/${id}/approve`, { method: 'POST' }).catch(() => null)
+    setLoadingId(null)
     router.refresh()
   }
 
@@ -90,6 +97,10 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
                         className="p-1.5 rounded-lg" style={{ background: 'var(--bg3)', color: 'var(--text)' }}>
                         <ExternalLink size={14} />
                       </Link>
+                      {l.moderation_status === 'flagged' && (
+                        <button onClick={() => approve(l.id)} title="Одобри и публикувай" aria-label="Одобри и публикувай" disabled={loadingId === l.id}
+                          className="rounded-lg bg-success-soft p-1.5 text-success disabled:opacity-50"><CheckCircle2 size={14} /></button>
+                      )}
                       <button onClick={() => { setFlagModalId(l.id); setNote('') }} title="Върни за редакция"
                         disabled={loadingId === l.id}
                         className="p-1.5 rounded-lg" style={{ background: 'rgba(234,179,8,0.1)', color: 'var(--warning)', border: 'none', cursor: 'pointer' }}>

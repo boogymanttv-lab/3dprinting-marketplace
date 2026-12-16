@@ -186,9 +186,8 @@ export default function EditListingPage() {
         city: form.city || null,
         tags,
         images: allImages,
-        is_active: form.is_active,
-        // Редакция от продавача след флаг = проблемът е адресиран
-        ...(isFlagged ? { moderation_status: 'active', moderation_note: null, flagged_by: null, flagged_at: null } : {}),
+        // A flagged listing stays hidden until a moderator approves it; the database rejects owner changes to the flag.
+        ...(isFlagged ? {} : { is_active: form.is_active }),
       })
       .eq('id', id)
       .eq('shop_id', shop.id)
@@ -215,7 +214,7 @@ export default function EditListingPage() {
         <div role="alert" className="mb-6 rounded-xl border border-warning/25 bg-warning-soft p-4 text-sm text-warning">
           <p className="font-medium">Обявата е свалена от модератор и чака редакция.</p>
           {moderationNote && <p className="mt-1">Причина: {moderationNote}</p>}
-          <p className="mt-1">Нанеси нужните промени и запази — обявата ще бъде маркирана отново като редовна.</p>
+          <p className="mt-1">Нанеси нужните промени и запази. Обявата остава скрита, докато екипът я прегледа и одобри.</p>
         </div>
       )}
 
@@ -310,9 +309,9 @@ export default function EditListingPage() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p id="active-label" className="text-sm font-medium text-ink">Активна обява</p>
-                <p className="text-[13px] text-muted">{form.is_active ? 'Показва се в каталога.' : 'Скрита от каталога.'}</p>
+                <p className="text-[13px] text-muted">{isFlagged ? 'Скрита до одобрение от екипа.' : form.is_active ? 'Показва се в каталога.' : 'Скрита от каталога.'}</p>
               </div>
-              <button type="button" role="switch" aria-checked={form.is_active} aria-labelledby="active-label"
+              <button type="button" role="switch" disabled={isFlagged} aria-checked={form.is_active} aria-labelledby="active-label"
                 onClick={() => setForm(f => ({ ...f, is_active: !f.is_active }))}
                 className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${form.is_active ? 'bg-ink' : 'bg-line-strong'}`}>
                 <span className={`absolute top-0.5 size-5 rounded-full bg-white transition-all ${form.is_active ? 'left-[22px]' : 'left-0.5'}`} />
