@@ -56,7 +56,8 @@ export function WeeklyChart({ points, title }: { points: WeekPoint[]; title: str
         <span>{label(points[points.length - 1].start)}</span>
       </div>
       {total === 0 && <p className="mt-3 text-sm text-muted">Няма поръчки през този период.</p>}
-      <table className="sr-only">
+      <div className="sr-only">
+      <table>
         <caption>{title}</caption>
         <thead><tr><th scope="col">Седмица от</th><th scope="col">Поръчки</th><th scope="col">Сума</th></tr></thead>
         <tbody>
@@ -65,6 +66,7 @@ export function WeeklyChart({ points, title }: { points: WeekPoint[]; title: str
           ))}
         </tbody>
       </table>
+      </div>
     </figure>
   )
 }
