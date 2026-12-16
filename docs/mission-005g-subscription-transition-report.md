@@ -337,3 +337,14 @@ Sandbox (`acct_1UhCsLPRwYpkvvAO`): проверих за дубликати и �
 5. Нищо не е пушнато, deploy-нато или записвано в Production; чака се отделно одобрение за publish.
 
 Git HEAD: `0eda086` (комитът на поправката); следва комитът на този доклад.
+
+## 20. Dark deployment на поправката на кеша (одобрено, 2026-12-16)
+
+Без promotion, без SQL, без промяна на feature флаговете (всички Live флагове остават `false`).
+
+| | |
+|---|---|
+| **Нов deployment** | **`dpl_9vQFs5jeCKhSGPZzMGuYYbvuWFsV`** — `https://3dprinting-marketplace-j8szlt3ro-boogy1.vercel.app`, **Ready**, без домейн; от Git `98a88ec` (чисто дърво) |
+| Production (www) | още `dpl_8BBt6RudEQzmbEfsYQDAmNsxv5th` — **promotion не е правен** |
+| **Rollback** | `vercel promote dpl_8BBt6RudEQzmbEfsYQDAmNsxv5th` (текущият, потвърден Ready); оттам още назад `dpl_4HknLEoujjJHYFF6M4EiiNwMFcpb`. Без SQL операции: поправката не променя базата |
+| Проверка | Deployment Protection връща 302 за новия адрес (не е отслабвана); www връща 200. Реалното поведение на CDN се проверява след promotion с `test/005g-cache-sandbox.mjs`-подобна проверка върху www (виж ограниченията в т. 19) |
