@@ -74,6 +74,11 @@ export function PlansAdmin({ plans }: { plans: AdminPlanRow[] }) {
   }
 
   return (
+    <>
+    <p role="note" className="mb-4 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3 text-sm text-ink">
+      Това са <strong>наследените (legacy) планове</strong> — историческите права на съществуващите магазини. Предлаганите планове (Free 3, Build 10, Build Pro 25, Business без лимит)
+      се определят в каталога на кода и в таблицата с офертите, а не тук. Промяна на лимит тук скрива обяви веднага в засегнатите магазини.
+    </p>
     <div className="grid md:grid-cols-2 gap-4">
       {plans.map(p => {
         const d = drafts[p.id]
@@ -155,5 +160,6 @@ export function PlansAdmin({ plans }: { plans: AdminPlanRow[] }) {
         )
       })}
     </div>
+    </>
   )
 }

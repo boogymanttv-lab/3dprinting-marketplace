@@ -18,7 +18,7 @@ function OpenShopForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const planId = searchParams.get('plan')
-  const interval = (searchParams.get('interval') === 'yearly' ? 'yearly' : 'monthly') as 'monthly' | 'yearly'
+  const interval = 'monthly' as const // only monthly plans exist
   const cancelled = searchParams.get('cancelled') === '1'
   // Where to go after the shop exists: the first listing when the visitor came from "Нова обява".
   const nextPath = safeInternalPath(searchParams.get('next'), NEW_LISTING_PATH)
