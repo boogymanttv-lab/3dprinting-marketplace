@@ -266,7 +266,9 @@ Dashboard (Live, акаунт `acct_1UmJusA0wL1SSeuB`) → Product catalog:
 
 Rollback: Build цената не може да се изтрие след употреба; тук е неизползвана → архивирай цената, после продукта. Името на Pro се връща на „3DPrintingBG Pro“.
 
-## B4. Група 2 — платформен webhook (ИСКА ОТДЕЛНО ОДОБРЕНИЕ; не е изпълнена)
+## B4. Група 2 — платформен webhook (ИЗПЪЛНЕНА, потвърдена)
+
+**Актуално (ФАКТ):** изпълнена на 2026-12-16 след отделно одобрение на собственика, през Dashboard (Edit destination → All events, само отметка на осемте събития). Signing secret не е отварян, показван или променян. След записа API показва за `we_1UmxGyA0wL1SSeuBwTAEK9vH`: status enabled, API `2026-11-18.endive`, URL `…/api/stripe/live/platform`, **20 събития** = 12 стари + осемте нови (точно множеството от заданието). Connected `we_1UmxJmA0wL1SSeuBkX5M1sw2` (11 събития) и thin `ed_61Vw…` (8) — непроменени. Portal — непроменен.
 
 Dashboard → Developers → Webhooks → `we_1UmxGyA0wL1SSeuBwTAEK9vH` (`…/api/stripe/live/platform`) → Update details/Select events. **Само добавяне** на:
 
@@ -318,7 +320,7 @@ Dashboard → Developers → Webhooks → `we_1UmxGyA0wL1SSeuBwTAEK9vH` (`…/ap
 | Build 4,99 € създаден | **DONE** `prod_Vp1Ut8iFrYqEh9` / `price_1UnNRbA0wL1SSeuBN02SE9Ay` |
 | Build Pro преименуван | **DONE** (ID-та непроменени) |
 | Business потвърден | PASS (ФАКТ, непроменен) |
-| Webhook 12 → 20 | **NOT DONE** (отделно одобрение) |
+| Webhook 12 → 20 | **DONE**, проверено през API |
 | Runtime права | NOT TESTED |
 | `PRINTINGBG_LIVE_BUILD_PRICE` във Vercel | **NOT DONE** |
 | Maistorix | COMPLETED — OWNER CONFIRMED |
@@ -332,4 +334,4 @@ Git: HEAD при предаване виж по-долу; remote `ef0b550`; Prod
 
 Собственикът избира: (а) сам изпълнява B3 и праща `prod_…`/`price_…` на Build; или (б) одобрява да изпълня B3 през Dashboard в built-in браузъра (ще е нужно той да е влязъл с акаунта; пароли не въвеждам). После отделни одобрения за B4 и B6. След тях се дописват реалните ID-та и „след“ състоянието тук.
 
-**Статус към момента: Група 1 DONE. Остават Група 2 (webhook) и Група 3 (Vercel env), всяка с отделно одобрение. Финален статус READY FOR 005I-C — след тях.**
+**Статус към момента: Група 1 и 2 DONE. Остава Група 3 (Vercel env) с отделно одобрение. Финален статус READY FOR 005I-C — след тях.**
