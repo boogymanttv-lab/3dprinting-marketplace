@@ -25,7 +25,7 @@ const policy = load('lib/billing/policy', { './sandbox-db':sandboxDb })
 const connect = load('lib/billing/connect', { './policy':policy })
 const checkout = load('lib/billing/checkout', { './policy':policy })
 const hooks = load('lib/billing/webhook', {
-  './policy':policy, './connect':connect, '../stripe':{}, stripe:{ default: Stripe },
+  './policy':policy, './connect':connect, '../stripe':{}, stripe:{ default: Stripe }, '../plans/catalog':load('lib/plans/catalog'),
 })
 const metadata = { printingbg_ref: 'ref' }
 const ready = {
@@ -92,6 +92,7 @@ test('server price, quantity, fee rounding and direct charge account survive cli
   const api = load('app/api/stripe/order-checkout/route', {
     '@/lib/stripe':{authenticated:async()=>context,billingResponse:f=>f()},
     '@/lib/billing/policy':policy,'@/lib/billing/checkout':checkout,'@/lib/billing/connect':connect,
+    '@/lib/plans/catalog':load('lib/plans/catalog'),
   })
   const result = await api.POST({json:async()=>({listingId:'listing',attempt:randomUUID(),shopId:'other',price:1,fee:0,
     quantity:2,phone:'private',deliveryType:'in_person'})})

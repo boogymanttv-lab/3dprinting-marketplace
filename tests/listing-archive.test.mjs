@@ -15,7 +15,7 @@ test('archiving never touches the moderation columns', () => {
 
 test('a moderator-returned listing can never be published by the seller through the toggle', () => {
   const toggle = read('src/app/api/listings/[id]/toggle-active/route.ts')
-  const flaggedBranch = toggle.slice(toggle.indexOf("listing.moderation_status === 'flagged'"), toggle.indexOf('// Активиране'))
+  const flaggedBranch = toggle.slice(toggle.indexOf("listing.moderation_status === 'flagged'"), toggle.indexOf('const update = listing.is_active'))
   assert.match(flaggedBranch, /archived_at: null/)
   assert.doesNotMatch(flaggedBranch, /is_active: true/)
 })
