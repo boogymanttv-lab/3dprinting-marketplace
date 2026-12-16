@@ -43,6 +43,8 @@ function SubscriptionPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  // a Stripe payment page is opened by the seller's own click: browsers block windows opened after a request
+  const [payLink, setPayLink] = useState<string | null>(null)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [purchase, setPurchase] = useState<string | null>(null)
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -95,7 +97,7 @@ function SubscriptionPage() {
   }
 
   async function choose(overview: SubscriptionOverview, plan: string) {
-    setError(''); setNotice('')
+    setError(''); setNotice(''); setPayLink(null)
     if (!overview.actionsEnabled || !overview.approved.includes(plan)) { setError('Плащанията за абонаменти още не са включени.'); return }
     if (!overview.subscription || ['canceled', 'incomplete_expired'].includes(overview.subscription.status)) { setPurchase(plan); return }
     if (overview.subscription.plan === plan) return
@@ -120,7 +122,7 @@ function SubscriptionPage() {
       setPreview(null)
       if (r.state === 'pending_payment' && r.payUrl) {
         setNotice('Банката ти изисква потвърждение или картата не беше приета. Отвори страницата на Stripe и завърши плащането. Дотогава планът ти остава непроменен.')
-        window.open(r.payUrl, '_blank', 'noopener')
+        setPayLink(r.payUrl)
       } else if (r.state === 'failed') setError(r.error || 'Плащането не беше прието. Планът ти остава непроменен.')
       else if (r.state === 'applied') setNotice('Плащането е потвърдено. Новият план е активен.')
       else if (r.state === 'scheduled') setNotice('Смяната е насрочена за края на платения период.')
@@ -133,7 +135,7 @@ function SubscriptionPage() {
   }
 
   async function pay() {
-    await run('pay', async () => { const r = await post('pay'); window.open(r.url, '_blank', 'noopener'); setNotice('След плащането се върни тук: статусът се обновява автоматично.') })
+    await run('pay', async () => { const r = await post('pay'); setPayLink(r.url); setNotice('Отвори страницата на Stripe и плати. След плащането се върни тук: статусът се обновява автоматично.') })
   }
 
   async function portal() {
@@ -168,7 +170,11 @@ function SubscriptionPage() {
     <div className="max-w-4xl">
       <DashboardHeader title="Абонамент" description="Планът на магазина, плащанията и предстоящите промени." />
 
-      {notice && <p role="status" className="mb-4 rounded-lg border border-line bg-subtle px-4 py-3 text-sm text-ink">{notice}</p>}
+      {notice && <div role="status" className="mb-4 rounded-lg border border-line bg-subtle px-4 py-3 text-sm text-ink">
+        <p>{notice}</p>
+        {payLink && <a href={payLink} target="_blank" rel="noopener noreferrer" onClick={() => setPayLink(null)}
+          className="mt-3 inline-flex h-10 items-center rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:opacity-90">Плати на страницата на Stripe</a>}
+      </div>}
       {error && <p role="alert" className="mb-4 rounded-lg border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
       {disabledNote && <p className="mb-4 rounded-lg border border-dashed border-line-strong px-4 py-3 text-sm text-muted">{disabledNote}</p>}
 

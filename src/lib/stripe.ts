@@ -45,6 +45,11 @@ export async function billingResponse(action: () => Promise<object>) {
   try {
     return NextResponse.json(await action(), { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
+    // operators need the cause of a refused or failed billing request (status, message, where); no secret is part of these
+    const where = error instanceof Error ? (error.stack ?? '').split('\n').slice(1, 3).map(l => l.trim()).join(' | ') : ''
+    if (!(error instanceof BillingError) || error.status >= 500) {
+      console.error('[billing]', error instanceof BillingError ? error.status : 'error', error instanceof Error ? error.message.slice(0, 200) : 'failed', where.slice(0, 300))
+    }
     if (error instanceof BillingError) return NextResponse.json({ error: error.message }, { status: error.status })
     return NextResponse.json({ error: 'Платежната услуга е временно недостъпна.' }, { status: 503 })
   }
