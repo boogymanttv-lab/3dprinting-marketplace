@@ -192,6 +192,7 @@ export function SearchBar({ defaultValue = '', autoFocus, onNavigate, size = 'md
                     {/* Thumbnail */}
                     <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center bg-subtle">
                       {listing.images?.[0]
+                        // eslint-disable-next-line @next/next/no-img-element -- 36px thumbnail from an already-optimized listing image
                         ? <img src={listing.images[0]} alt="" className="w-full h-full object-cover" />
                         : null
                       }

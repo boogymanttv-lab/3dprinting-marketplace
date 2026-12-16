@@ -120,10 +120,10 @@ export function ServicesAdmin({ services, orders }: { services: AdminServiceRow[
             className="text-sm px-3 py-2 rounded-lg outline-none" style={{ ...inputStyle, minWidth: 220 }} />
           <input type="number" required min={1} placeholder="кредити" value={grant.amount}
             onChange={e => setGrant(g => ({ ...g, amount: e.target.value }))}
-            className="text-sm px-3 py-2 rounded-lg outline-none w-28" style={inputStyle} />
+            className="text-sm px-3 py-2 rounded-lg outline-none w-28 bg-subtle border border-line text-ink" />
           <input placeholder="бележка (по избор)" value={grant.note}
             onChange={e => setGrant(g => ({ ...g, note: e.target.value }))}
-            className="text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
+            className="text-sm px-3 py-2 rounded-lg outline-none bg-subtle border border-line text-ink" />
           <button type="submit" disabled={busy} className="text-sm font-bold px-4 py-2 rounded-xl bg-ink text-white hover:bg-ink/90">Добави</button>
         </form>
       </section>
@@ -140,7 +140,7 @@ export function ServicesAdmin({ services, orders }: { services: AdminServiceRow[
                   <td className="px-4 py-2.5 whitespace-nowrap">
                     <input type="number" min={1} value={prices[s.code] ?? String(s.price_credits)}
                       onChange={e => setPrices(p => ({ ...p, [s.code]: e.target.value }))}
-                      className="text-sm px-2 py-1 rounded-lg outline-none w-24" style={inputStyle} /> кр.
+                      className="text-sm px-2 py-1 rounded-lg outline-none w-24 bg-subtle border border-line text-ink" /> кр.
                     <span className="text-xs ml-2 text-muted">
                       ({((parseInt(prices[s.code] ?? String(s.price_credits), 10) || 0) / 100).toFixed(2)} €)
                     </span>

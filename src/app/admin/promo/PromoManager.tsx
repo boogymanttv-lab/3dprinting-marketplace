@@ -24,8 +24,6 @@ export function PromoManager({ rows, plans }: { rows: PromoRow[]; plans: { id: s
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
-
-  const inputStyle = { background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' }
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm(f => ({ ...f, [k]: e.target.value }))
 
@@ -67,34 +65,34 @@ export function PromoManager({ rows, plans }: { rows: PromoRow[]; plans: { id: s
         <div className="grid grid-cols-2 gap-3">
           <label className="text-xs text-muted">
             <span className="block mb-1">План</span>
-            <select value={form.plan_id} onChange={set('plan_id')} className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle}>
+            <select value={form.plan_id} onChange={set('plan_id')} className="w-full text-sm px-3 py-2 rounded-lg outline-none bg-subtle border border-line text-ink">
               {plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
           <label className="text-xs text-muted">
             <span className="block mb-1">Безплатни дни</span>
             <input type="number" min={1} max={365} value={form.days} onChange={set('days')}
-              className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
+              className="w-full text-sm px-3 py-2 rounded-lg outline-none bg-subtle border border-line text-ink" />
           </label>
           <label className="text-xs text-muted">
             <span className="block mb-1">Макс. регистрации (по избор)</span>
             <input type="number" min={1} value={form.max_uses} onChange={set('max_uses')} placeholder="без лимит"
-              className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
+              className="w-full text-sm px-3 py-2 rounded-lg outline-none bg-subtle border border-line text-ink" />
           </label>
           <label className="text-xs text-muted">
             <span className="block mb-1">Линкът важи до (по избор)</span>
             <input type="date" value={form.valid_until} onChange={set('valid_until')}
-              className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
+              className="w-full text-sm px-3 py-2 rounded-lg outline-none bg-subtle border border-line text-ink" />
           </label>
           <label className="text-xs text-muted">
             <span className="block mb-1">Код (по избор, иначе се генерира)</span>
             <input value={form.code} onChange={set('code')} placeholder="напр. FIVERR30" maxLength={20}
-              className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
+              className="w-full text-sm px-3 py-2 rounded-lg outline-none bg-subtle border border-line text-ink" />
           </label>
           <label className="text-xs text-muted">
             <span className="block mb-1">Бележка (по избор)</span>
             <input value={form.note} onChange={set('note')} placeholder="за кого/къде е"
-              className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
+              className="w-full text-sm px-3 py-2 rounded-lg outline-none bg-subtle border border-line text-ink" />
           </label>
         </div>
         {error && <p className="text-xs text-danger">{error}</p>}

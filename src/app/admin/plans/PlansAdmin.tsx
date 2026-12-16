@@ -45,7 +45,6 @@ export function PlansAdmin({ plans }: { plans: AdminPlanRow[] }) {
   const [msg, setMsg] = useState<{ id: string; ok: boolean; text: string } | null>(null)
 
   const inputStyle = { background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' }
-  const label = { color: 'var(--muted)' }
 
   function set(id: string, patch: Partial<Draft>) {
     setDrafts(d => ({ ...d, [id]: { ...d[id], ...patch } }))
@@ -84,36 +83,36 @@ export function PlansAdmin({ plans }: { plans: AdminPlanRow[] }) {
         return (
           <div key={p.id} className="rounded-2xl border p-5 space-y-3 bg-white border-line">
             <div className="flex items-center justify-between gap-2">
-              <p className="font-bold">{p.name} <span className="text-xs font-normal" style={label}>({p.id})</span></p>
+              <p className="font-bold">{p.name} <span className="text-xs font-normal text-muted">({p.id})</span></p>
               <span className="text-xs px-2.5 py-1 rounded-full bg-subtle text-muted">
                 {p.shops} {p.shops === 1 ? 'магазин' : 'магазина'}
               </span>
             </div>
 
-            <label className="block text-xs" style={label}>
+            <label className="block text-xs text-muted">
               <span className="block mb-1">Име</span>
               <input value={d.name} onChange={e => set(p.id, { name: e.target.value })} maxLength={40}
-                className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
+                className="w-full text-sm px-3 py-2 rounded-lg outline-none bg-subtle border border-line text-ink" />
             </label>
 
             <div className="grid grid-cols-3 gap-2">
-              <label className="block text-xs" style={label}>
+              <label className="block text-xs text-muted">
                 <span className="block mb-1">Месечно (€)</span>
                 <input value={d.price_monthly} onChange={e => set(p.id, { price_monthly: e.target.value })} disabled={isFree}
                   inputMode="decimal" className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={{ ...inputStyle, opacity: isFree ? 0.5 : 1 }} />
               </label>
-              <label className="block text-xs" style={label}>
+              <label className="block text-xs text-muted">
                 <span className="block mb-1">Годишно (€)</span>
                 <input value={d.price_yearly} onChange={e => set(p.id, { price_yearly: e.target.value })} disabled={isFree}
                   inputMode="decimal" className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={{ ...inputStyle, opacity: isFree ? 0.5 : 1 }} />
               </label>
-              <label className="block text-xs" style={label}>
+              <label className="block text-xs text-muted">
                 <span className="block mb-1">Макс. обяви</span>
                 <input value={d.max_listings} onChange={e => set(p.id, { max_listings: e.target.value })}
-                  inputMode="numeric" placeholder="∞" className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
+                  inputMode="numeric" placeholder="∞" className="w-full text-sm px-3 py-2 rounded-lg outline-none bg-subtle border border-line text-ink" />
               </label>
             </div>
-            <p className="text-xs" style={label}>Празно поле за обяви = без лимит.</p>
+            <p className="text-xs text-muted">Празно поле за обяви = без лимит.</p>
 
             {!isFree && (!p.has_stripe_monthly || !p.has_stripe_yearly) && (
               <p className="text-xs text-warning">
@@ -122,16 +121,16 @@ export function PlansAdmin({ plans }: { plans: AdminPlanRow[] }) {
               </p>
             )}
 
-            <label className="block text-xs" style={label}>
+            <label className="block text-xs text-muted">
               <span className="block mb-1">Кратко описание</span>
               <input value={d.description} onChange={e => set(p.id, { description: e.target.value })} maxLength={200}
-                className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
+                className="w-full text-sm px-3 py-2 rounded-lg outline-none bg-subtle border border-line text-ink" />
             </label>
 
-            <label className="block text-xs" style={label}>
+            <label className="block text-xs text-muted">
               <span className="block mb-1">Предимства (по едно на ред)</span>
               <textarea value={d.features} onChange={e => set(p.id, { features: e.target.value })} rows={4}
-                className="w-full text-sm px-3 py-2 rounded-lg outline-none resize-y" style={inputStyle} />
+                className="w-full text-sm px-3 py-2 rounded-lg outline-none resize-y bg-subtle border border-line text-ink" />
             </label>
 
             {lowered && p.shops > 0 && (

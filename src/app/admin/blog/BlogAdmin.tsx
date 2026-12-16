@@ -37,9 +37,6 @@ export function BlogAdmin({ posts }: { posts: PostRow[] }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
-  const inputStyle = { background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' }
-  const labelStyle = { color: 'var(--muted)' }
-
   function edit(p: PostRow) {
     setMsg(null)
     setForm({
@@ -95,47 +92,47 @@ export function BlogAdmin({ posts }: { posts: PostRow[] }) {
         <div className="rounded-2xl border p-5 space-y-4 bg-white border-gold">
           <p className="font-bold">{form.id ? 'Редакция на статия' : 'Нова статия'}</p>
 
-          <label className="block text-xs" style={labelStyle}>
+          <label className="block text-xs text-muted">
             <span className="block mb-1.5">Заглавие *</span>
             <input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} maxLength={200}
-              className="w-full text-sm px-3 py-2.5 rounded-lg outline-none" style={inputStyle} />
+              className="w-full text-sm px-3 py-2.5 rounded-lg outline-none bg-subtle border border-line text-ink" />
           </label>
 
-          <label className="block text-xs" style={labelStyle}>
+          <label className="block text-xs text-muted">
             <span className="block mb-1.5">Адрес (slug) — остави празно, за да се генерира от заглавието</span>
             <input value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })} maxLength={80}
               placeholder="napr-kak-da-izbera-printer"
-              className="w-full text-sm px-3 py-2.5 rounded-lg outline-none" style={inputStyle} />
+              className="w-full text-sm px-3 py-2.5 rounded-lg outline-none bg-subtle border border-line text-ink" />
           </label>
 
-          <label className="block text-xs" style={labelStyle}>
+          <label className="block text-xs text-muted">
             <span className="block mb-1.5">Кратко описание (за Google и за списъка) *  <span>{form.excerpt.length}/160 препоръчително</span></span>
             <textarea value={form.excerpt} onChange={e => setForm({ ...form, excerpt: e.target.value })} rows={2} maxLength={400}
-              className="w-full text-sm px-3 py-2.5 rounded-lg outline-none resize-y" style={inputStyle} />
+              className="w-full text-sm px-3 py-2.5 rounded-lg outline-none resize-y bg-subtle border border-line text-ink" />
           </label>
 
-          <label className="block text-xs" style={labelStyle}>
+          <label className="block text-xs text-muted">
             <span className="block mb-1.5">Снимка (линк https://..., по желание)</span>
             <input value={form.cover_url} onChange={e => setForm({ ...form, cover_url: e.target.value })}
-              className="w-full text-sm px-3 py-2.5 rounded-lg outline-none" style={inputStyle} />
+              className="w-full text-sm px-3 py-2.5 rounded-lg outline-none bg-subtle border border-line text-ink" />
           </label>
 
-          <label className="block text-xs" style={labelStyle}>
+          <label className="block text-xs text-muted">
             <span className="block mb-1.5">Съдържание *</span>
             <textarea value={form.content} onChange={e => setForm({ ...form, content: e.target.value })} rows={20}
-              className="w-full text-sm px-3 py-2.5 rounded-lg outline-none resize-y font-mono" style={inputStyle} />
+              className="w-full text-sm px-3 py-2.5 rounded-lg outline-none resize-y font-mono bg-subtle border border-line text-ink" />
           </label>
-          <p className="text-xs" style={labelStyle}>
+          <p className="text-xs text-muted">
             Формат: <code>## Заглавие</code>, <code>### Подзаглавие</code>, ред с <code>- </code> за списък, <code>1. </code> за номериран списък,
             празен ред между абзаците, <code>**удебелено**</code>, <code>[текст](/stores)</code> за линк. Добавяй вътрешни линкове към
             категории и магазини — помага за SEO.
           </p>
 
           <div className="flex gap-4 flex-wrap items-end">
-            <label className="block text-xs" style={labelStyle}>
+            <label className="block text-xs text-muted">
               <span className="block mb-1.5">Дата на публикуване</span>
               <input type="date" value={form.published_at} onChange={e => setForm({ ...form, published_at: e.target.value })}
-                className="text-sm px-3 py-2.5 rounded-lg outline-none" style={inputStyle} />
+                className="text-sm px-3 py-2.5 rounded-lg outline-none bg-subtle border border-line text-ink" />
             </label>
             <label className="flex items-center gap-2 text-sm pb-2.5 cursor-pointer">
               <input type="checkbox" className="accent-orange-500" checked={form.is_published}
@@ -158,12 +155,12 @@ export function BlogAdmin({ posts }: { posts: PostRow[] }) {
       )}
 
       <div className="rounded-2xl border divide-y overflow-hidden bg-white border-line">
-        {posts.length === 0 && <p className="p-5 text-sm" style={labelStyle}>Още няма статии.</p>}
+        {posts.length === 0 && <p className="p-5 text-sm text-muted">Още няма статии.</p>}
         {posts.map(p => (
           <div key={p.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm flex-wrap">
             <div className="min-w-0">
               <p className="font-semibold truncate">{p.title}</p>
-              <p className="text-xs" style={labelStyle}>
+              <p className="text-xs text-muted">
                 /blog/{p.slug} · {new Date(p.published_at).toLocaleDateString('bg-BG')} ·{' '}
                 <span style={{ color: p.is_published ? 'var(--success)' : 'var(--warning)' }}>{p.is_published ? 'Публикувана' : 'Чернова'}</span>
               </p>

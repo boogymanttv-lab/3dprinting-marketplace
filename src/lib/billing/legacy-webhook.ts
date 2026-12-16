@@ -167,6 +167,7 @@ export function legacyWebhook(request: Request) {
 }
 
 // Single-account mode: old Maistorix destination is decommissioned. Return 410 so Stripe stops retrying.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- signature kept for the route and tests
 export function legacySignatureOnly(_request: Request) {
   return billingResponse(async () => {
     check(false, 410, 'Endpoint деактивиран.')

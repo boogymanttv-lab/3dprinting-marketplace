@@ -14,7 +14,6 @@ export function EmailComposer({ allCount, sellersCount, buyersCount }: Props) {
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
 
   const count = audience === 'all' ? allCount : audience === 'sellers' ? sellersCount : buyersCount
-  const inputStyle = { background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' }
 
   async function send(target: 'test' | AudienceKey) {
     setResult(null)
@@ -69,13 +68,13 @@ export function EmailComposer({ allCount, sellersCount, buyersCount }: Props) {
       <div>
         <label className="text-xs font-semibold block mb-2 text-muted">Тема</label>
         <input value={subject} onChange={e => setSubject(e.target.value)} maxLength={150}
-          className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle} />
+          className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none bg-subtle border border-line text-ink" />
       </div>
 
       <div>
         <label className="text-xs font-semibold block mb-2 text-muted">Съобщение</label>
         <textarea value={message} onChange={e => setMessage(e.target.value)} rows={9}
-          className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none resize-y" style={inputStyle} />
+          className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none resize-y bg-subtle border border-line text-ink" />
       </div>
 
       {result && (

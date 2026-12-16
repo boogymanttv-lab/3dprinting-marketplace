@@ -101,6 +101,7 @@ function MessagesContent() {
 
       loadConversations(data.user.id, shop?.id)
     })
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, [])
 
   function loadMessages(convId: string) {
@@ -135,6 +136,7 @@ function MessagesContent() {
       .subscribe()
 
     return () => { supabase.removeChannel(channel) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the active conversation changes
   }, [activeConv?.id])
 
   async function sendMessage(e: React.FormEvent) {

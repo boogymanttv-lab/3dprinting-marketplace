@@ -39,8 +39,6 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-
-  const inputStyle = { background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' }
   const update = (field: string) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setForm(f => ({ ...f, [field]: e.target.value }))
@@ -96,6 +94,7 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
           <div className="grid grid-cols-4 gap-3">
             {listing.images.map((src, i) => (
               <div key={i} className="aspect-square rounded-xl overflow-hidden border border-line">
+                {/* eslint-disable-next-line @next/next/no-img-element -- admin preview of an arbitrary remote image; no optimizer needed */}
                 <img src={src} alt="" className="w-full h-full object-cover" />
               </div>
             ))}
@@ -107,32 +106,32 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
         <div className="rounded-2xl border p-5 space-y-4 bg-white border-line">
           <div>
             <label className="text-sm block mb-1.5 text-muted">Заглавие *</label>
-            <input className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
+            <input className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none bg-subtle border border-line text-ink"
               value={form.title} onChange={update('title')} />
           </div>
 
           <div>
             <label className="text-sm block mb-1.5 text-muted">Описание</label>
-            <textarea className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none resize-none" style={inputStyle}
+            <textarea className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none resize-none bg-subtle border border-line text-ink"
               value={form.description} onChange={update('description')} rows={4} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-sm block mb-1.5 text-muted">Цена (€) *</label>
-              <input type="number" min="0.01" step="0.01" className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
+              <input type="number" min="0.01" step="0.01" className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none bg-subtle border border-line text-ink"
                 value={form.price} onChange={update('price')} />
             </div>
             <div>
               <label className="text-sm block mb-1.5 text-muted">Количество</label>
-              <input type="number" min="1" className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
+              <input type="number" min="1" className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none bg-subtle border border-line text-ink"
                 value={form.quantity} onChange={update('quantity')} />
             </div>
           </div>
 
           <div>
             <label className="text-sm block mb-1.5 text-muted">Материал</label>
-            <select className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none appearance-none" style={inputStyle}
+            <select className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none appearance-none bg-subtle border border-line text-ink"
               value={form.material} onChange={e => setForm(f => ({ ...f, material: e.target.value as MaterialType | '' }))}>
               <option value="">— Не е приложимо / друго —</option>
               {(Object.keys(MATERIAL_LABELS) as MaterialType[]).map(m => (
@@ -143,7 +142,7 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
 
           <div>
             <label className="text-sm block mb-1.5 text-muted">Категория</label>
-            <select className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none appearance-none" style={inputStyle}
+            <select className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none appearance-none bg-subtle border border-line text-ink"
               value={form.category_id} onChange={update('category_id')}>
               <option value="">— Без категория —</option>
               {categories.map(c => (
@@ -154,7 +153,7 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
 
           <div>
             <label className="text-sm block mb-1.5 text-muted">Град</label>
-            <input className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
+            <input className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none bg-subtle border border-line text-ink"
               value={form.city} onChange={update('city')} />
           </div>
 

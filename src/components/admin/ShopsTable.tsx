@@ -69,8 +69,6 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
     router.refresh()
   }
 
-  const dateStyle = { background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' }
-
   // ── Масов избор ──
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [bulk, setBulk] = useState({ plan_id: 'free', starts_at: new Date().toISOString().slice(0, 10), expires_at: '' })
@@ -126,7 +124,7 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
               <label className="text-xs text-muted">
                 <span className="block mb-1">План</span>
                 <select value={bulk.plan_id} onChange={e => setBulk(b => ({ ...b, plan_id: e.target.value }))}
-                  className="text-xs px-2 py-1.5 rounded-lg outline-none" style={dateStyle}>
+                  className="text-xs px-2 py-1.5 rounded-lg outline-none bg-subtle border border-line text-ink">
                   {plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </label>
@@ -136,13 +134,13 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                     <span className="block mb-1">От</span>
                     <input type="date" value={bulk.starts_at}
                       onChange={e => setBulk(b => ({ ...b, starts_at: e.target.value }))}
-                      className="text-xs px-2 py-1 rounded-lg outline-none" style={dateStyle} />
+                      className="text-xs px-2 py-1 rounded-lg outline-none bg-subtle border border-line text-ink" />
                   </label>
                   <label className="text-xs text-muted">
                     <span className="block mb-1">До</span>
                     <input type="date" value={bulk.expires_at}
                       onChange={e => setBulk(b => ({ ...b, expires_at: e.target.value }))}
-                      className="text-xs px-2 py-1 rounded-lg outline-none" style={dateStyle} />
+                      className="text-xs px-2 py-1 rounded-lg outline-none bg-subtle border border-line text-ink" />
                   </label>
                 </>
               )}
@@ -195,7 +193,7 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                       <select
                         value={draft.plan_id}
                         onChange={e => setDraft(d => ({ ...d, plan_id: e.target.value }))}
-                        className="w-full text-xs px-2 py-1.5 rounded-lg outline-none" style={dateStyle}
+                        className="w-full text-xs px-2 py-1.5 rounded-lg outline-none bg-subtle border border-line text-ink"
                       >
                         {plans.map(p => (
                           <option key={p.id} value={p.id}>{p.name}</option>
@@ -207,13 +205,13 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                             От
                             <input type="date" value={draft.starts_at}
                               onChange={e => setDraft(d => ({ ...d, starts_at: e.target.value }))}
-                              className="text-xs px-2 py-1 rounded-lg outline-none" style={dateStyle} />
+                              className="text-xs px-2 py-1 rounded-lg outline-none bg-subtle border border-line text-ink" />
                           </label>
                           <label className="flex items-center justify-between gap-2 text-xs text-muted">
                             До
                             <input type="date" value={draft.expires_at}
                               onChange={e => setDraft(d => ({ ...d, expires_at: e.target.value }))}
-                              className="text-xs px-2 py-1 rounded-lg outline-none" style={dateStyle} />
+                              className="text-xs px-2 py-1 rounded-lg outline-none bg-subtle border border-line text-ink" />
                           </label>
                         </>
                       )}

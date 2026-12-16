@@ -384,23 +384,19 @@ export default function SettingsPage() {
                 Банер <span style={{ fontSize: '11px' }}>(препоръчан размер: 1200 × 300 px)</span>
               </label>
               <div
-                className="relative w-full rounded-xl overflow-hidden flex items-center justify-center"
-                style={{ height: '120px', background: 'var(--bg3)', border: '2px dashed var(--border)' }}
+                className="relative flex h-[120px] w-full items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-line bg-subtle"
               >
                 {bannerUrl ? (
                   <>
                     <Image src={bannerUrl} alt="Banner" fill className="object-cover" />
-                    <div className="absolute inset-0 flex items-center justify-center gap-2 opacity-0 hover:opacity-100 transition-opacity"
-                      style={{ background: 'rgba(0,0,0,0.5)' }}>
+                    <div className="absolute inset-0 flex items-center justify-center gap-2 bg-ink/50 opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100">
                       <button type="button" onClick={() => bannerInputRef.current?.click()}
                         disabled={bannerUploading}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold"
-                        style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', cursor: 'pointer' }}>
+                        className="flex items-center gap-1.5 rounded-lg bg-ink px-3 py-1.5 text-xs font-bold text-white">
                         <Upload size={12} /> Смени
                       </button>
                       <button type="button" onClick={() => removeShopImage('banner', setBannerUrl)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold"
-                        style={{ background: 'rgba(239,68,68,0.8)', color: '#fff', border: 'none', cursor: 'pointer' }}>
+                        className="flex items-center gap-1.5 rounded-lg bg-danger px-3 py-1.5 text-xs font-bold text-white">
                         <X size={12} /> Премахни
                       </button>
                     </div>
@@ -408,8 +404,7 @@ export default function SettingsPage() {
                 ) : (
                   <button type="button" onClick={() => bannerInputRef.current?.click()}
                     disabled={bannerUploading}
-                    className="flex flex-col items-center gap-2"
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)' }}>
+                    className="flex flex-col items-center gap-2 text-muted hover:text-ink">
                     {bannerUploading
                       ? <span className="text-sm">Качване...</span>
                       : <><Upload size={20} /><span className="text-xs">Качи банер (JPG, PNG — макс 5MB)</span></>
@@ -432,15 +427,13 @@ export default function SettingsPage() {
               </label>
               <div className="flex items-center gap-4">
                 <div
-                  className="relative rounded-xl overflow-hidden flex items-center justify-center flex-shrink-0"
-                  style={{ width: 80, height: 80, background: 'var(--bg3)', border: '2px dashed var(--border)' }}
+                  className="relative flex h-20 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-line bg-subtle"
                 >
                   {logoUrl ? (
                     <>
                       <Image src={logoUrl} alt="Logo" fill className="object-cover" />
                       <button type="button" onClick={() => removeShopImage('logo', setLogoUrl)}
-                        className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full flex items-center justify-center"
-                        style={{ background: 'rgba(239,68,68,0.85)', color: '#fff', border: 'none', cursor: 'pointer' }}>
+                        className="absolute top-0.5 right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-danger text-white">
                         <X size={10} />
                       </button>
                     </>
@@ -449,8 +442,7 @@ export default function SettingsPage() {
                 <div className="flex flex-col gap-2">
                   <button type="button" onClick={() => logoInputRef.current?.click()}
                     disabled={logoUploading}
-                    className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold"
-                    style={{ border: '1.5px solid var(--border)', color: 'var(--muted)', background: 'var(--bg3)', cursor: 'pointer' }}>
+                    className="flex items-center gap-2 rounded-lg border border-line bg-subtle px-4 py-2 text-sm font-semibold text-muted hover:text-ink">
                     <Upload size={14} /> {logoUploading ? 'Качване...' : 'Качи лого'}
                   </button>
                   <p className="text-xs text-muted">JPG, PNG или WebP — макс 2MB</p>
@@ -476,13 +468,7 @@ export default function SettingsPage() {
               </label>
               <div className="flex items-center gap-2">
                 <div
-                  className="flex-1 rounded-lg px-3.5 py-2.5 text-sm font-mono truncate"
-                  style={{
-                    background: 'var(--bg3)',
-                    border: '1px solid var(--border)',
-                    color: 'var(--muted)',
-                    userSelect: 'all',
-                  }}
+                  className="flex-1 select-all truncate rounded-lg border border-line bg-subtle px-3.5 py-2.5 font-mono text-sm text-muted"
                 >
                   {typeof window !== 'undefined' ? `${window.location.origin}/stores/${shopSlug}` : `/stores/${shopSlug}`}
                 </div>
@@ -494,13 +480,7 @@ export default function SettingsPage() {
                     setUrlCopied(true)
                     setTimeout(() => setUrlCopied(false), 2000)
                   }}
-                  className="px-3 py-2.5 rounded-lg text-xs font-semibold flex-shrink-0 transition-colors"
-                  style={{
-                    background: 'var(--bg3)',
-                    border: `1px solid ${urlCopied ? 'var(--green)' : 'var(--border)'}`,
-                    color: urlCopied ? 'var(--green)' : 'var(--muted)',
-                    cursor: 'pointer',
-                  }}
+                  className={`flex-shrink-0 rounded-lg border bg-subtle px-3 py-2.5 text-xs font-semibold transition-colors ${urlCopied ? 'border-success text-success' : 'border-line text-muted hover:text-ink'}`}
                 >
                   {urlCopied ? '✓ Копирано!' : 'Копирай'}
                 </button>
@@ -679,7 +659,7 @@ export default function SettingsPage() {
 
       {/* Deactivate confirm modal */}
       {accountModal === 'deactivate' && (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(10,10,10,0.55)' }} role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-ink/55 p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-md rounded-xl border border-line bg-white p-6 shadow-raised">
             <div className="mb-3 flex items-center gap-2 text-warning">
               <PauseCircle size={20} />
@@ -708,7 +688,7 @@ export default function SettingsPage() {
 
       {/* Permanent delete confirm modal */}
       {accountModal === 'delete' && (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(10,10,10,0.55)' }} role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-ink/55 p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-md rounded-xl border border-line bg-white p-6 shadow-raised">
             <div className="mb-3 flex items-center gap-2 text-danger">
               <AlertTriangle size={20} />
