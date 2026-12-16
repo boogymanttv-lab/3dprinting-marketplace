@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { cronGate } from '@/lib/cron/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { applyPlanLimitAndNotify } from '@/lib/plan-limits'
 import { syncPublicListings } from '@/lib/cache-sync'
@@ -10,10 +11,8 @@ export const maxDuration = 60
 // скрива обявите над лимита и праща имейл на собственика.
 // Платените през Stripe планове се управляват от webhook-а.
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const denied = cronGate(request, { legacy: true })
+  if (denied) return denied
 
   const admin = createAdminClient()
   const live = process.env.STRIPE_MODE === 'live'

@@ -220,7 +220,15 @@ export function webhook(request: Request, connected: boolean, live = false) {
   return billingResponse(async () => {
     check(process.env.STRIPE_MODE === (live ? 'live' : 'sandbox'), 404)
     const event = verifyEvent(await request.text(), request.headers.get('stripe-signature') ?? '', connected, process.env)
-    await handleEvent(await billing(), event)
+    const ctx = await billing()
+    try {
+      await handleEvent(ctx, event)
+    } catch (error) {
+      // 005I-C: a failed webhook is counted (task 'webhook', no payload, no address) so the health summary can show it; Stripe retries the delivery
+      await ctx.admin.rpc('billing_cron_record', { p_task: 'webhook', p_phase: 'fail', p_stats: {}, p_error: event.type }).then(() => undefined, () => undefined)
+      throw error
+    }
+    await ctx.admin.rpc('billing_cron_record', { p_task: 'webhook', p_phase: 'ok', p_stats: {}, p_error: null }).then(() => undefined, () => undefined)
     return { received: true }
   })
 }

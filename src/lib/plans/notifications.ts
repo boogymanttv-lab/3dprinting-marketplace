@@ -1,3 +1,4 @@
+import { classifySendError, guardHoldUntil, MailDeferred, MailPermanent, recipientAllowed } from '../email-delivery'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { syncPublicListings } from '@/lib/cache-sync'
 import { catalogPlan } from '@/lib/plans/catalog'
@@ -84,10 +85,11 @@ export async function sendPlanMail(message: PlanMail, key: string) {
   const { Resend } = await import('resend')
   const resend = new Resend(process.env.RESEND_API_KEY)
   const result = await resend.emails.send({ from: `${process.env.NEXT_PUBLIC_APP_NAME ?? '3DPrintingBG'} <noreply@3dprintingbg.com>`, ...message }, { idempotencyKey: key })
-  if (result.error || !result.data?.id) throw new Error('Email transport failed.')
+  if (result.error) throw classifySendError(result.error)
+  if (!result.data?.id) throw new Error('Email transport failed.')
 }
 
-export type DrainReport = { claimed: number; sent: number; testSent: number; retry: number; failed: number; skipped: number; unconfirmed: number }
+export type DrainReport = { claimed: number; sent: number; testSent: number; retry: number; failed: number; skipped: number; unconfirmed: number; deferred: number }
 
 // Sends what is due. `transport` is injected in tests (Sandbox must use one, Production must not): a mode mismatch refuses to run.
 export async function drainPlanNotifications(db: SupabaseClient, options: { transport?: PlanTransport; limit?: number; now?: Date } = {}): Promise<DrainReport> {
@@ -95,22 +97,35 @@ export async function drainPlanNotifications(db: SupabaseClient, options: { tran
   if (sandbox !== Boolean(options.transport) || (!sandbox && (process.env.STRIPE_MODE !== 'live' || process.env.PRINTINGBG_PLAN_NOTIFICATIONS !== 'true'))) {
     throw new Error('Plan notification worker mode mismatch.')
   }
-  const report: DrainReport = { claimed: 0, sent: 0, testSent: 0, retry: 0, failed: 0, skipped: 0, unconfirmed: 0 }
+  const report: DrainReport = { claimed: 0, sent: 0, testSent: 0, retry: 0, failed: 0, skipped: 0, unconfirmed: 0, deferred: 0 }
+  let holdUntil: Date | null = null // the provider refused for a while: the rest of this batch is handed back unsent
   const { data } = await db.rpc('claim_plan_notifications', { p_limit: options.limit ?? 10, ...(options.now ? { p_now: options.now.toISOString() } : {}) }).throwOnError()
   for (const job of (data ?? []) as Claimed[]) {
     report.claimed++
-    let result: 'sent' | 'test_sent' | 'retry' | 'failed' | 'skipped' = 'retry'
+    let result: 'sent' | 'test_sent' | 'retry' | 'failed' | 'skipped' | 'defer' = 'retry'
     let error: string | undefined
-    const { data: profile } = await db.from('profiles').select('email').eq('id', job.user_id).maybeSingle()
-    const to = profile?.email as string | undefined
-    if (!to || !/^[^@\s]+@[^@\s]+$/.test(to)) { result = 'skipped'; error = 'no e-mail address' }
+    let until: Date | null = holdUntil
+    if (until) result = 'defer'
     else {
-      try {
-        await (options.transport ?? sendPlanMail)(planMail(to, job.kind, job.payload ?? {}), `plan-notification/${job.id}`)
-        result = sandbox ? 'test_sent' : 'sent'
-      } catch (e) {
-        result = 'retry'; error = e instanceof Error ? e.message.slice(0, 150) : 'send error'
+      const { data: profile } = await db.from('profiles').select('email').eq('id', job.user_id).maybeSingle()
+      const to = profile?.email as string | undefined
+      if (!to || !/^[^@\s]+@[^@\s]+$/.test(to)) { result = 'skipped'; error = 'no e-mail address' }
+      else if (!recipientAllowed(to)) { result = 'defer'; until = guardHoldUntil(); error = 'recipient guard' }
+      else {
+        try {
+          await (options.transport ?? sendPlanMail)(planMail(to, job.kind, job.payload ?? {}), `plan-notification/${job.id}`)
+          result = sandbox ? 'test_sent' : 'sent'
+        } catch (e) {
+          if (e instanceof MailDeferred) { result = 'defer'; until = holdUntil = e.until; error = e.reason }
+          else if (e instanceof MailPermanent) { result = 'failed'; error = e.message }
+          else { result = 'retry'; error = e instanceof Error ? e.message.slice(0, 150) : 'send error' }
+        }
       }
+    }
+    if (result === 'defer') {
+      const d = await db.rpc('plan_notification_defer', { p_id: job.id, p_lease: job.lease, p_until: (until ?? guardHoldUntil()).toISOString(), p_reason: error ?? 'deferred' })
+      if (d.error || d.data !== true) report.unconfirmed++; else report.deferred++
+      continue
     }
     const done = await db.rpc('finish_plan_notification', { p_id: job.id, p_lease: job.lease, p_result: result, p_error: error ?? null, ...(options.now ? { p_now: options.now.toISOString() } : {}) })
     if (done.error || done.data !== true) report.unconfirmed++

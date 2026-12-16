@@ -30,6 +30,24 @@ export async function billing() {
   return { stripe, admin, platform, base, live: true }
 }
 
+// Database-only context for scheduled work that never talks to Stripe (limits, notifications, e-mail outbox). The same Production/Sandbox
+// confirmation as billing(), without the two Stripe calls billing() makes on every use: an empty queue costs no Stripe request.
+export async function billingDb() {
+  const admin = createAdminClient()
+  if (process.env.STRIPE_MODE !== 'live') {
+    const { platform, base, database } = sandboxSettings(process.env)
+    let marker = admin.from('billing_sandbox').select('platform').eq('platform', platform)
+    if (database.ref) marker = marker.eq('supabase_project_ref', database.ref)
+    const { data } = await marker.single()
+    check(data, 503, 'Липсва Sandbox база за този акаунт.')
+    return { admin, platform, base, live: false as const }
+  }
+  const { platform, base, ref } = liveSettings(process.env)
+  const { data } = await admin.from('billing_live_configuration').select('platform').eq('platform', platform).eq('project_ref', ref).single()
+  check(data, 503, 'Липсва потвърждение за Live базата и акаунта.')
+  return { admin, platform, base, live: true as const }
+}
+
 export type BillingContext = Awaited<ReturnType<typeof billing>>
 
 export async function authenticated() {

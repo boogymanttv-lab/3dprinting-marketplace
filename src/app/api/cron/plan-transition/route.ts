@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto'
+import { cronGate } from '@/lib/cron/auth'
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { runPlanTransitionCycle } from '@/lib/plans/notifications'
@@ -10,11 +10,8 @@ export const maxDuration = 60
 // (a Vercel cron entry, or any scheduler that sends `Authorization: Bearer $CRON_SECRET`). It does nothing unless PRINTINGBG_PLAN_TRANSITION=true,
 // and it sends e-mail only when PRINTINGBG_PLAN_NOTIFICATIONS=true. Every step is idempotent, so a repeated or overlapping run is harmless.
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET
-  if (!secret || secret.length < 32 || process.env.PRINTINGBG_PLAN_TRANSITION !== 'true') return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const supplied = Buffer.from(request.headers.get('authorization') ?? '')
-  const expected = Buffer.from('Bearer ' + secret)
-  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = cronGate(request, { enabled: process.env.PRINTINGBG_PLAN_TRANSITION === 'true' })
+  if (denied) return denied
   try {
     return NextResponse.json(await runPlanTransitionCycle(createAdminClient(), { limit: 10 }))
   } catch (error) {

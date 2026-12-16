@@ -91,8 +91,23 @@ export async function bindingById(ctx: Pick<BillingContext, 'admin'>, ref?: stri
 }
 
 // Re-reads the subscription, its last paid invoice and its schedule from Stripe and applies the result. Idempotent (keyed by eventId).
+// What the stored row would look like after applying `data`; used by the reconciler to skip a write (and an event row) when Stripe has
+// nothing new. Rights are compared only when a paid invoice was found: a missing paid invoice never lowers anything (apply is forward only).
+export function sameAsStored(row: Record<string, unknown> | null, data: ReturnType<typeof subscriptionState>) {
+  if (!row) return false
+  const secs = (v: unknown) => (v ? Math.floor(new Date(String(v)).getTime() / 1000) : null)
+  const same = (a: unknown, b: unknown) => (a ?? null) === (b ?? null)
+  return same(row.subscription, data.subscription) && same(row.status, data.status) && same(row.price_plan_id, data.price_plan) &&
+    same(row.price_id, data.price) && same(secs(row.current_period_end), data.period_end) && same(secs(row.current_period_start), data.period_start) &&
+    same(row.cancel_at_period_end, data.cancel_at_period_end) && same(secs(row.cancel_at), data.cancel_at) && same(secs(row.ended_at), data.ended_at) &&
+    same(row.pending_plan_id, data.pending_plan) && same(secs(row.pending_expires_at), data.pending_expires_at) &&
+    same(row.schedule_id, data.schedule) && same(row.scheduled_plan_id, data.scheduled_plan) && same(secs(row.scheduled_at), data.scheduled_at) &&
+    same(row.latest_invoice, data.latest_invoice) && same(row.latest_invoice_status, data.latest_invoice_status) &&
+    (!data.paid || (same(row.paid_invoice, data.paid.invoice) && same(row.plan_id, data.paid.plan) && same(secs(row.paid_until), data.paid.until)))
+}
+
 export async function syncSubscription(ctx: BillingContext, b: SubscriptionBinding, subId: string,
-  meta: { eventId: string; type: string; created: number }) {
+  meta: { eventId: string; type: string; created: number }, options: { skipIfUnchanged?: boolean } = {}) {
   check(b.kind === 'subscription' && !b.account_id && b.customer, 503)
   const { stripe, live } = ctx
   const observedMs = Date.now()
@@ -107,6 +122,10 @@ export async function syncSubscription(ctx: BillingContext, b: SubscriptionBindi
   }
   const schedule = sub.schedule && typeof sub.schedule !== 'string' ? sub.schedule : sub.schedule ? await stripe.subscriptionSchedules.retrieve(sub.schedule) : null
   const data = subscriptionState(process.env, b, sub, paid, schedule, Boolean(live), observedMs)
+  if (options.skipIfUnchanged) {
+    const { data: row } = await ctx.admin.from('billing_subscriptions').select('*').eq('checkout_id', b.id).maybeSingle().throwOnError()
+    if (sameAsStored(row, data)) return { duplicate: false, skipped: true as const, hidden: 0, reactivated: 0, state: data }
+  }
   const { data: result } = await ctx.admin.rpc('apply_subscription_state', {
     p_account: ctx.platform, p_event: meta.eventId, p_type: meta.type, p_created: meta.created, p_ref: b.id, p_data: data,
   }).throwOnError()

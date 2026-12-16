@@ -2,6 +2,8 @@
 // Install: npm install resend
 // Docs: https://resend.com/docs
 
+import { classifySendError } from './email-delivery'
+
 const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? '3DPrintingBG'
 const APP_URL  = process.env.NEXT_PUBLIC_APP_URL  ?? 'https://www.3dprintingbg.com'
 const FROM     = `${APP_NAME} <noreply@3dprintingbg.com>`
@@ -165,7 +167,8 @@ export async function sendPaidOrderEmail(message: ReturnType<typeof renderPaidOr
   const resend = await getResend()
   if (!resend) throw new Error('Email transport unavailable.')
   const result = await resend.emails.send(message,{ idempotencyKey:key })
-  if (result.error || !result.data?.id) throw new Error('Email transport failed.')
+  if (result.error) throw classifySendError(result.error)
+  if (!result.data?.id) throw new Error('Email transport failed.')
 }
 
 export async function sendOrderConfirmation(

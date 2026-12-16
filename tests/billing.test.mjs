@@ -332,8 +332,9 @@ test('seller fees come from matching Stripe fee detail and balance transaction',
 })
 
 test('paid email renders escaped content and exact order links, then retries safely without real transport', async () => {
-  const email=load('lib/email',{}, { NEXT_PUBLIC_APP_URL:'http://127.0.0.1:3300',STRIPE_MODE:'sandbox' })
-  const worker=load('lib/billing/paid-email-outbox',{'@/lib/email':email},{ STRIPE_MODE:'sandbox' })
+  const delivery=load('lib/email-delivery',{},{})
+  const email=load('lib/email',{'./email-delivery':delivery}, { NEXT_PUBLIC_APP_URL:'http://127.0.0.1:3300',STRIPE_MODE:'sandbox' })
+  const worker=load('lib/billing/paid-email-outbox',{'@/lib/email':email,'@/lib/email-delivery':delivery},{ STRIPE_MODE:'sandbox' })
   const order='1a4a0ea5-1a19-432f-a29b-019de280df1f'
   const payload={to:'dummy@example.com',orderId:order,buyerName:'<script>',shopName:'A & B',
     listingTitle:'<item>',items:[{title:'<item>',quantity:2,price:1.25}],total:2.5}

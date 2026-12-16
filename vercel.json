@@ -4,6 +4,11 @@
     "deploymentEnabled": { "main": false }
   },
   "crons": [
-    { "path": "/api/cron/expire-plans", "schedule": "0 6 * * *" }
+    { "path": "/api/cron/expire-plans", "schedule": "0 6 * * *" },
+    { "path": "/api/cron/paid-order-email", "schedule": "1-59/5 * * * *" },
+    { "path": "/api/cron/billing-lifecycle?task=notify", "schedule": "3-59/15 * * * *" },
+    { "path": "/api/cron/billing-lifecycle?task=reconcile", "schedule": "7-59/15 * * * *" },
+    { "path": "/api/cron/billing-lifecycle?task=limits", "schedule": "11-59/15 * * * *" },
+    { "path": "/api/cron/financial-health", "schedule": "23 5 * * *" }
   ]
 }

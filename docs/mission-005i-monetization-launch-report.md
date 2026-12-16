@@ -1,9 +1,9 @@
 # Mission 005I — Monetization Launch (единен отчет)
 
-Този файл се допълва през всички фази на 005I. Текущо съдържание: **005I-A — Configuration & Automation Readiness**.
+**ТЕКУЩ СТАТУС (2026-12-16): 005I-A, 005I-B и 005I-C (локална разработка) са завършени. Production не е променян от 005I-C: няма SQL, deployment, push, имейл или плащане. Следва Gate 1 (одобрение на собственика) — вж. раздел „005I-C“ най-долу.** Разделите 1–14 и B1–B12 са историческа записка към момента на съответната фаза; където противоречат на секцията 005I-C, важи 005I-C.
 Легенда: **PASS** (потвърдено), **FAIL**, **BLOCKED**, **NOT TESTED**. Всеки ред е отбелязан като **ФАКТ** (проверен в тази фаза), **ПРЕДЛОЖЕНИЕ** или **ПРЕДПОЛОЖЕНИЕ** (непроверено).
 
-## 1. Executive summary
+## 1. Executive summary (историческо, към 005I-A)
 
 005I-A е изпълнена само с четене. В Production, Stripe, Vercel, Supabase и Resend не е променяно нищо. Няма промени в кода.
 
@@ -340,4 +340,115 @@ Git: HEAD при предаване виж по-долу; remote `ef0b550`; Prod
 
 Групи 1–3 изпълнени и проверени. Финално състояние (ФАКТ): Build 4,99 € / Build Pro 9,90 € / Business 24,90 €; ID-тата на Pro и Business непроменени; platform webhook 20 събития; connected (11) и thin (8) непроменени; 0 одобрени оферти; 0 абонаменти; transition не е стартиран; без deployment, push, SQL, cron, имейли и плащания. Git: local HEAD = commit след този файл, remote `main` = `ef0b550`. Отворени и непроверени (не блокират 005I-C): правата на runtime ключа (B5), Resend и Vercel Spend Management (B8).
 
-**Статус: READY FOR 005I-C** (не е започната; чака изрично одобрение).
+**Статус към края на 005I-B: READY FOR 005I-C** (след това 005I-C е изпълнена локално — вж. по-долу).
+
+
+---
+
+# 005I-C — Production Automation & Financial Reliability
+
+Легенда: **PASS** (изпълнено и видяно), **FAIL**, **BLOCKED** (чака собственика), **NOT TESTED**. **MOCK** = изолиран тест с фалшив клиент; **REAL** = реален PostgreSQL (PGlite със Production-вярна основа) или реален Stripe Sandbox.
+
+## C1. Изпълнително резюме
+
+Локално е изграден надеждният слой за автоматизация: общ cron gate (fail-closed), нова reconciliation на състояние-базирани приоритети с лизинг/курсор/backoff, възстановяване на изгубен първи Checkout, имейл надеждност (отлагане при квота/429, dead-letter, recipient guard), read-only мониторинг на финансово здраве и график в `vercel.json`. **В Production не е променено нищо.** Миграцията `005i-01` е валидирана на PGlite и приложена в **Sandbox**, не в Production. Двете Dashboard проверки (Resend, Vercel) са **BLOCKED** — изискват вход на собственика; Stripe проверката е направена и намери **пропуск в правата** (C9). Нищо не е committed до края на тази сесия освен локалния commit в C14.
+
+## C2. Имплементация
+
+| Област | Какво е направено |
+|---|---|
+| Cron auth | `src/lib/cron/auth.ts` `cronGate()`: Bearer `CRON_SECRET`, SHA-256 дайджест + `timingSafeEqual`; 404 ако флагът е изключен или секретът липсва/<32 знака (преди проверка на auth); 401 при грешен; `Cache-Control: no-store`; нищо чувствително в отговор/лог. `expire-plans` ползва `legacy:true` (без флаг, липсващ секрет = 401) вместо старото `!==`. |
+| Reconciliation | вж. C4. |
+| Възстановяване на Checkout | `recoverCheckout()`: чака 10 мин (webhook-ът може да идва), до 3 дни, до 12 опита; проверява livemode, id, `printingbg_ref`, mode, клиент; `complete` → същият `syncSubscription` път (`apply_subscription_state` остава единствен писател); `expired` → затваря; `open` → чака. Права само от платена фактура — не се създават без потвърдено плащане. |
+| Имейл | `src/lib/email-delivery.ts`: 429/квота/rate-limit → **отлагане без изгубен опит** (дневна → следващия UTC ден +5 мин; месечна → +6 ч; rate → +2 мин) и остатъкът от партидата не се опитва; 400/422 → permanent (dead-letter); друго → retry с backoff. `billing_email_sweep` dead-letter-ва зациклили в `sending` с 5 опита. Recipient guard `PRINTINGBG_EMAIL_ALLOWLIST` (празен/липсващ = без ограничение; при зададен — другите се **задържат**, не се пращат и не се маркират). |
+| Мониторинг | `billing_health_summary()` (само агрегати) → `evaluateHealth()` (healthy/warning/critical/unavailable), `/api/cron/financial-health` (защитен, ден в Vercel logs) и `/admin/health` (само `super_admin`). |
+| Webhook | неуспех/успех се записва best-effort в `billing_cron_runs` (task `webhook`) — запълва липсата на таблица за неуспешни webhooks. |
+| DB-only маршрути | `billingDb()` — без Stripe повиквания (`billing()` прави 2 на всяко използване). `paid-order-email`, `limits`, `notify`, `financial-health` не викат Stripe. |
+
+## C3. Променени файлове
+
+Нови: `supabase/production/005i-01-automation-reliability.sql`, `005i-rollback.sql`, `src/lib/cron/auth.ts`, `src/lib/email-delivery.ts`, `src/lib/billing/health.ts`, `src/app/api/cron/financial-health/route.ts`, `src/app/admin/health/page.tsx`, `tests/005i-automation.test.mjs`, `tests/005i-automation-postgres.test.mjs`.
+Променени: `vercel.json`, `src/lib/stripe.ts`, `src/lib/email.ts`, `src/lib/billing/{scheduler,subscription-state,webhook,paid-email-outbox}.ts`, `src/lib/plans/notifications.ts`, `src/app/api/cron/{billing-lifecycle,paid-order-email,plan-transition,expire-plans}/route.ts`, `tests/billing.test.mjs` (само зареждане на новия модул).
+
+## C4. Графици (UTC, разместени) и алгоритъм на reconciliation
+
+| Път | Cron | Поведение |
+|---|---|---|
+| `/api/cron/expire-plans` | `0 6 * * *` | legacy, непроменена логика |
+| `/api/cron/paid-order-email` | `1-59/5 * * * *` | 404 докато `PRINTINGBG_ENABLE_PAID_EMAIL` не е `true` (+Live+`RESEND_API_KEY`) |
+| `/api/cron/billing-lifecycle?task=notify` | `3-59/15 * * * *` | 404 докато `PRINTINGBG_BILLING_LIFECYCLE`≠`true` (и `PRINTINGBG_PLAN_NOTIFICATIONS` за доставката) |
+| `...?task=reconcile` | `7-59/15 * * * *` | същото |
+| `...?task=limits` | `11-59/15 * * * *` | същото |
+| `/api/cron/financial-health` | `23 5 * * *` | 404 докато `PRINTINGBG_FINANCIAL_HEALTH`≠`true` |
+| `plan-transition` | **не е регистриран** | 404 докато `PRINTINGBG_PLAN_TRANSITION` не е включен |
+
+Не са сливани задачите: икономията е пренебрежима (виж C8), а отделните маршрути изолират отказите.
+
+**Reconciliation (замества 20-часовия праг):** всеки ред има `reconcile_next_at`. Интервал по състояние (`billing_reconcile_interval`): 15 мин за рисковите (чакащ upgrade, past_due/unpaid/incomplete/paused, отворена/несъбираема фактура, `paid_until` изтекъл, plan change в процес); 1 ч за край на период ≤3 дни / cancel_at_period_end / насрочена промяна; 6 ч за здравите; 1 ден за приключили ≤7 дни; после никога. Claim: `billing_reconcile_claim(≤25)` — най-старо-дължимите първи, `FOR UPDATE SKIP LOCKED`, лизинг 5 мин (изтича при срив → пак се взима). Празна опашка = незабавен изход **без** Stripe заявка. Стабилен курсор = `reconcile_next_at`: обработеният ред отива в края на собствения си интервал → без глад. `syncSubscription(..., {skipIfUnchanged:true})` пропуска запис, ако съхраненото съвпада. Ключ на събитието `reconcile:<sub>:<ms>` — уникален за наблюдение (старият почасов ключ при 15-мин график би правил повторни „duplicate“ без `updated_at`, т.е. едни и същи редове завинаги). Неуспех → backoff 15 мин × 2^n до 6 ч, уважава `Retry-After`; Stripe 429/5xx/мрежа спира партидата и връща останалите **без** броене на неуспех (`billing_reconcile_release`). Никога не създава плащания, възстановявания, изплащания или трансфери (ключът няма такива права — C9).
+
+## C5. Гаранции за сигурност и конкурентност
+
+Fail-closed gate (липсващ/къс секрет = 404, не „отворено“); сравнение с постоянно време; без секрет в URL/лог/отговор; `no-store`; лизинги в БД; дублирани/паралелни извиквания безопасни (REAL Sandbox: 4 паралелни → 1 взема 3 реда, 3 вземат 0); `apply_subscription_state` остава единствен писател на права (идемпотентност по `billing_events`, наредба по `observed_ms` — тест за състезание изтичане/подновяване); флаговете за плащане остават изключени. **`--skip-domain` не гарантира, че cron няма да се изпълни** — затова новият код е безопасен и ако се задейства: всички нови маршрути са флаг-защитени и връщат 404, докато флаговете не са зададени (в Production са неналични: `PRINTINGBG_BILLING_LIFECYCLE`, `_FINANCIAL_HEALTH`, `_ENABLE_PAID_EMAIL` изключен), `expire-plans` е непроменена и идемпотентна.
+
+Legacy/нов: `expire-plans` (дневен, по `plan_expires_at`) и `billing_lifecycle_cycle` (по абонаменти) не се припокриват — първият работи върху legacy плановете, вторият върху `billing_subscriptions`; в Production има 30 магазина `free`, 0 абонамента.
+
+## C6. Мониторинг
+
+Проследява: неуспели известия и имейли за поръчки, размер на опашката, най-стар чакащ, заседнали лизинги, провалени webhooks, грешки на reconcile, остарели/несъгласувани абонаменти, платени checkouts без поръчка, неуспешни/мълчащи cron задачи, последен успех. Праговете: опашка >30 мин = warning, >2 ч = critical; несъгласуван абонамент, изчерпано възстановяване, ≥3 последователни неуспеха = critical; задача, която е включена, но никога не е тичала = warning. Нива healthy/warning/critical/unavailable (липсваща/неуспешна справка = unavailable, не „healthy“). Отговорът съдържа само кодове и броячи — без имейли и Stripe идентификатори (тествано). Без автоматични финансови корекции.
+
+## C7. Dashboard проверки
+
+| Проверка | Статус | Резултат |
+|---|---|---|
+| Stripe Live runtime ключ (`rk_live_…t0js`, „3DPrintingBG Production Runtime“, създаден 2026-12-15, Access policy: None) | **PASS за четене, пропуск за запис** | Прочетено през Dashboard (форма „Edit“ само за преглед, затворена без запис; ключът не е показван/променян). 18 права: Accounts R, Accounts v2 R, Application Fees R, Balance R, Charges and Refunds R, **Checkout Sessions W**, Customer Configuration R, **Customer Portal W**, **Customers W**, Events R, Invoices R, **Merchant Configuration W**, Payment Disputes R, Payment Intents R, Prices R, Products R, Recipient Configuration R, **Subscriptions R**. Липсват Payouts/Transfers/Refunds-write → планировчикът не може да мести пари (**PASS**). |
+| Сравнение с таблицата B5 | **FAIL (за бъдещи флагове)** | B5 изисква **Subscriptions: Write** и **Subscription Schedules: Write**. Реално: Subscriptions е само **Read**, а Schedules го няма. Reconciliation и възстановяване на Checkout (само четене) **работят**; Checkout и Portal също. Но отмяна в края на периода, upgrade/downgrade и график (`subscriptions.update`, `subscriptionSchedules.*`) в Live ще върнат 403. Блокира включване на `PRINTINGBG_ENABLE_LIVE_SUBSCRIPTIONS` за промени на план — **не** блокира 005I-C. Не е променяно; нужно е отделно одобрение за редакция/ротация. |
+| Resend (домейн, SPF/DKIM, план, използване, права на ключа) | **BLOCKED** | Страницата води към вход; собственикът трябва да влезе. Не е проверявано. |
+| Vercel Pro (екип, цикъл, използване, Spend Management) | **BLOCKED** | Страницата води към вход. Не е променяно нищо. Безопасна препоръка: оставете Spend Management както е; при Pro няма включени ресурси за cron, разходът е по използване (около 17 340 извиквания/30 дни — под $0,01) — не е нужна промяна преди Gate 3. |
+
+## C8. Използване и цена
+
+Извиквания за 30 дни: paid-email 8 640; notify/reconcile/limits по 2 880 (8 640); expire-plans 30; financial-health 30 → **17 340**. При $0,60 на милион ≈ $0,01. Active CPU е незначителен: празна опашка излиза веднага без Stripe/мрежа. Лимитите на Resend (Free: 3 000/месец, 100/ден) се пазят от отлагането при квота; към момента 0 имейла.
+
+## C9. Миграции
+
+`005i-01-automation-reliability.sql`: добавъчна, транзакционна, пази се с `printingbg.supabase_project_ref`=`gyzjiwuaczfjrkztwjzm` и липса на `billing_sandbox`; нови колони с default, индекси, таблица `billing_cron_runs` с RLS (само `service_role` SELECT), функции с EXECUTE само за `service_role`, post-проверки. Идемпотентна (двойно изпълнение = без промяна — тествано). Rollback `005i-rollback.sql`: премахва само новите функции, **запазва** таблиците/колоните и данните; спира само новата автоматизация — съществуващите финансови операции и webhook-ът продължават. **Не е изпълнявана в Production.** Приложена в Sandbox (REAL).
+
+## C10. Резултати от тестовете
+
+| Тест | Тип | Статус |
+|---|---|---|
+| `tsc --noEmit` | — | **PASS** |
+| `eslint .` | — | **PASS** (0 грешки; едно предупреждение поправено след това) |
+| `next build` (Sandbox env) | — | **PASS**, новите маршрути са в списъка |
+| Целият пакет `node --test tests/*.test.mjs` | MOCK+REAL | **PASS** — 116 теста, 108 минават, 0 неуспешни, 8 пропуснати (SEO, ограничение отпреди) |
+| `tests/005i-automation.test.mjs` (10) — gate (липсващ/къс/грешен секрет, флаг изключен, no-store, legacy), класификация на имейл грешки и guard, плановите и платените имейл работници (квота, permanent, transient, guard), здраве (нива/PII), reconcile (празна опашка без Stripe, пропускане на непроменено, уникални ключове, 429 с Retry-After и освобождаване, изолиране на отказ), възстановяване на Checkout | **MOCK** (фалшива БД/Stripe/транспорт) | **PASS** |
+| `tests/005i-automation-postgres.test.mjs` (1 сценарий) — guard, идемпотентност, интервали по състояние, claim (граници, най-старо първо, без глад), лизинг и изтичане, finish/backoff/Retry-After/release, прозорци на възстановяване, defer без загубен опит, sweep, cron log, точност на health summary, състезание изтичане/подновяване, привилегии/RLS, граceният период не е стартиран | **REAL** PostgreSQL (PGlite, 005H основа) | **PASS** |
+| Sandbox: `005i-01` приложена | **REAL** | **PASS** |
+| Sandbox: 401/404 за всеки маршрут (без/грешен секрет; flag-off 404) | **REAL** локален сървър | **PASS** |
+| Sandbox: 4 паралелни reconcile при 3 дължими реда | **REAL** | **PASS** (3+0+0+0, без лизинг/неуспех) |
+| Sandbox: промяна в Stripe без webhook → reconcile я прилага | **REAL** Stripe Sandbox | **PASS** (cancel_at_period_end → true и обратно) |
+| Sandbox: изгубен първи Checkout → възстановен без webhook | **REAL** (локалният ред изтрит в Sandbox БД) | **PASS** (права и покупка-известие възстановени от платената фактура) |
+| Resend 429/квота при реален Resend | — | **NOT TESTED** (само MOCK; без реални имейли) |
+| Реален планиран Vercel cron / `--skip-domain` поведение | — | **NOT TESTED** (възможно само след Gate 2/3) |
+| Реален имейл до собствен адрес с guard | — | **NOT TESTED** (изисква одобрение) |
+| Production SQL / deploy / push | — | **NOT DONE** (изискват одобрение) |
+
+## C11. Ограничения
+
+Idempotency прозорецът на Resend не е в документацията (кодът допуска ≈24 ч). Точните имена на Dashboard права за Schedules не са документирани; реалният ключ няма такива. `billing_health_summary` проверява платени checkouts без поръчка по `orders.stripe_payment_intent_id` — валидирано на основата, не на Production. Webhook неуспехите се виждат само докато записът в `billing_cron_runs` успява (best-effort). Cron в Vercel е „legacy“ и без повторен опит.
+
+## C12. Git, Production, env
+
+Git: локален commit върху `redesign/mission-005a-premium-minimal` (HEAD при старт `c9ff974`; нов commit — C14). Remote `main` непроменен `ef0b550`. Production deployment: `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T` (код `b535e60`), непроменен. Env в Production: **без промяна от 005I-C**; ще трябват при Gate 1 `PRINTINGBG_BILLING_LIFECYCLE=true`, `PRINTINGBG_FINANCIAL_HEALTH=true`, по желание `PRINTINGBG_PLAN_NOTIFICATIONS=true`, и за контролиран имейл тест `PRINTINGBG_EMAIL_ALLOWLIST=<собствен адрес>`. Остават изключени: `_ENABLE_LIVE_SUBSCRIPTIONS`, `_CARD`, `_CONNECT`, `_CREDITS`, `_ENABLE_PAID_EMAIL`, `PRINTINGBG_PLAN_TRANSITION`.
+
+## C13. Gates (нищо от тях не е изпълнено)
+
+1. **Gate 1 — подготовка на Production:** пресен бекъп; `005i-01` през защитената процедура (`production-migrate.mjs`, проект `gyzjiwuaczfjrkztwjzm`); env промени по C12 (флаговете за автоматизация, не за плащане); цена ≈ $0,01/мес.
+2. **Gate 2 — тъмен deploy:** `vercel deploy --prod --skip-domain`. Безопасен и ако cron се задейства (C5).
+3. **Gate 3 — промоция и валидация:** промоция; проверка в Vercel, че кроновете са регистрирани и се изпълняват по график (ръчно извикване **не** е доказателство); `financial-health` = healthy; празни опашки; без имейл/плащане.
+4. **Gate 4 — GitHub fast-forward** на `main` (без force).
+Rollback: Instant Rollback към `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T` + `005i-rollback.sql` (спира само автоматизацията; webhook и съществуващи операции продължават).
+
+## C14. Статус и следваща стъпка
+
+**Статус: BLOCKED за Production — не от код, а от три неща за собственика:** (1) вход в Resend и Vercel за проверките от C7; (2) решение за правата на runtime ключа (добавяне на Subscriptions Write и Subscription Schedules, или отлагане, докато не се включват промени на план) — не пречи на Gate 1–3; (3) изрично одобрение на Gate 1. Кодът и миграцията са готови и тествани локално/в Sandbox; ако собственикът приеме Resend/Vercel като отложени до Gate 3, 005I-C е **READY FOR PRODUCTION APPROVAL** за Gate 1–3 при автоматизация без плащания.
