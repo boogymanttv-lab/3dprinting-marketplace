@@ -121,6 +121,15 @@ function MessagesContent() {
     if (!activeConv) return
     loadMessages(activeConv.id)
 
+    // Opening a conversation marks it as read for the person who opened it.
+    const seller = activeConv.shop_id === shopId
+    if ((seller ? activeConv.seller_unread : activeConv.buyer_unread) > 0) {
+      const reset = seller ? { seller_unread: 0 } : { buyer_unread: 0 }
+      supabase.from('conversations').update(reset).eq('id', activeConv.id).then(({ error }) => {
+        if (!error) setConversations(current => current.map(c => c.id === activeConv.id ? { ...c, ...reset } : c))
+      })
+    }
+
     // Subscribe to realtime
     const channel = supabase
       .channel(`messages:${activeConv.id}`)
