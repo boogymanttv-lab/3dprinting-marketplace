@@ -28,6 +28,7 @@ export type CurrentSubscription = {
   checkout_id: string; user_id: string; shop_id: string; customer: string; subscription: string; item_id: string | null; status: string
   price_id: string | null; price_plan_id: string | null; plan_id: string | null; paid_until: string | null; current_period_start: string | null
   current_period_end: string | null; cancel_at_period_end: boolean; pending_plan_id: string | null; pending_expires_at: string | null
+  last_event: string | number | null
   schedule_id: string | null; scheduled_plan_id: string | null; scheduled_at: string | null; latest_invoice: string | null
   latest_invoice_status: string | null; ended_at: string | null
 }
@@ -234,8 +235,10 @@ export async function setCancelAtPeriodEnd(ctx: Ctx, cancel: boolean) {
     }
   }
   if (sub.cancel_at_period_end !== cancel) {
+    // the key repeats for a double click (same recorded state) but not for a later cancel after a resume: the recorded state version
+    // (last_event) moves with every change, while the period and the flag alone repeat within one period
     await ctx.stripe.subscriptions.update(sub.id, { cancel_at_period_end: cancel },
-      { idempotencyKey: `cancel-${sub.id}-${cancel}-${s.current_period_end ?? ''}-${sub.cancel_at_period_end}` })
+      { idempotencyKey: `cancel-${sub.id}-${cancel}-${s.last_event ?? ''}` })
   }
   await sync(ctx, b, sub.id, cancel ? 'cancel' : 'resume')
   return { ok: true }
