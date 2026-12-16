@@ -40,7 +40,7 @@ const as = async (db: PGlite, uid: string, sql: string) => { await db.exec(`set 
   let c = (await db.query<{ n: number }>(`select offer_count n from public.requests where id='${req}'`)).rows[0].n
   ok('BEFORE: invoker trigger leaves offer_count at 0 when a maker inserts (bug reproduced)', c === 0, `got ${c}`)
 
-  await db.exec(readFileSync('supabase/proposals/005c-offer-count-security-definer.sql', 'utf8'))
+  await db.exec(readFileSync('supabase/migrations/017_offer_count_security_definer.sql', 'utf8'))
   c = (await db.query<{ n: number }>(`select offer_count n from public.requests where id='${req}'`)).rows[0].n
   ok('AFTER repair: existing row recounted to 1', c === 1, `got ${c}`)
 
@@ -71,7 +71,7 @@ const as = async (db: PGlite, uid: string, sql: string) => { await db.exec(`set 
   ok('function is SECURITY DEFINER with search_path fixed to empty', meta.prosecdef === true && (meta.cfg ?? []).some(x => x.replace(/\s/g, '') === 'search_path=""'), JSON.stringify(meta))
   const exec = (await db.query<{ a: boolean; b: boolean; p: boolean }>(`select has_function_privilege('authenticated','public.sync_request_offer_count()','execute') a, has_function_privilege('anon','public.sync_request_offer_count()','execute') b, has_function_privilege('public','public.sync_request_offer_count()','execute') p`)).rows[0]
   ok('EXECUTE revoked from authenticated, anon and public', !exec.a && !exec.b && !exec.p, JSON.stringify(exec))
-  const src = readFileSync('supabase/proposals/005c-offer-count-security-definer.sql', 'utf8')
+  const src = readFileSync('supabase/migrations/017_offer_count_security_definer.sql', 'utf8')
   ok('names are schema-qualified in the function body', !/\b(update|from)\s+(?!public\.)requests\b/i.test(src.split('$$')[1]))
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0)
 })()
