@@ -236,3 +236,19 @@ OTP вход, поръчка с наложен платеж, известия п
 | Pre-promotion smoke | невъзможен — Deployment Protection връща 302; защитата не е пипана. Проверката на новата навигация е след promotion |
 
 **Чака се:** отделно одобрение за promotion на `dpl_2MM65CPPf5jftfVvooeEBekutnFJ`.
+
+### Promotion на корекцията (16.12.2026, ≈07:55 UTC)
+
+`vercel promote` → **Success**; `www.3dprintingbg.com` = **`dpl_2MM65CPPf5jftfVvooeEBekutnFJ`** (Ready). **Rollback:** `vercel promote dpl_BRrYeszPtugTQhnBN9Kj53d7xbEz` (предишният, с проверени 005F smoke тестове) или `dpl_8qPkFa3MJXX3qpDyDvuytnFMwL4G` (преди 005F); базата не се пипа.
+
+| Проверка | Резултат |
+|---|---|
+| Десктоп хедър | „Производители“ → **`/stores`** |
+| Мобилно меню (реален браузър, 375 px) | „Производители“ → `/stores` (един запис, без „Всички магазини“-дубликат) |
+| Футър | „Производители“ → `/stores`; „Магазини“ → `/stores` |
+| `/stores` | 200; „Всички магазини“ е изборът по подразбиране; „Изпълняват поръчки“ остава; `/stores?type=makers` → 200 |
+| Умишлени CTA към филтъра (`/custom`, начална секция, „Всички производители“) | още към `?type=makers`, както е планирано |
+| Smoke | `/`, `/listings`, `/plans`, `/blog`, `/login`, sitemap, robots → 200; `/api/credits/topup` 410; `/api/stripe/checkout` 401; `/api/stripe/webhook` 410; `/api/stripe/live/platform` с невалиден подпис 400; `/dashboard`, `/admin` без вход → 307 |
+| Данни/SQL | без промяна |
+
+Остава: ръчните проверки на собственика (OTP, поръчка, известия, имейл, admin) и **отделно одобрение за Етап 4**.
