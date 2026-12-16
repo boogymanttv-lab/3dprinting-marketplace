@@ -259,7 +259,7 @@ async function Results({ filters, categoryIds, cityName, page, chips, activeCoun
           <CatalogListImpression list={list} ids={listings.map(listing => listing.id)} />
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
             {listings.map((listing, index) => (
-              <li key={listing.id}><ListingCard listing={listing} list={list} index={index} /></li>
+              <li key={listing.id}><ListingCard headingLevel="h2" listing={listing} list={list} index={index} /></li>
             ))}
           </ul>
           {totalPages > 1 && (

@@ -145,7 +145,7 @@ export default async function CategoryPage({
         {listings && listings.length > 0 ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             <CatalogListImpression list="category" ids={listings.map(l => l.id)} />
-            {listings.map((l, index) => <ListingCard key={l.id} listing={l as Listing} list="category" index={index} />)}
+            {listings.map((l, index) => <ListingCard key={l.id} headingLevel="h2" listing={l as Listing} list="category" index={index} />)}
           </div>
         ) : (
           <EmptyState title="Още няма обяви в тази категория" description="Разгледай всички обяви в каталога." action={<ButtonLink href="/listings" variant="secondary">Към каталога</ButtonLink>} />

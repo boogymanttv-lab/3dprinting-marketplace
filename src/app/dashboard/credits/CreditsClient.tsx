@@ -183,7 +183,7 @@ export function CreditsClient({ balance, topupStatus, services, listings, txs, o
                   return (
                     <label key={l.id} className="flex items-center gap-3 px-3.5 py-2.5 text-sm cursor-pointer" style={{ borderColor: 'var(--border)' }}>
                       <input type="checkbox" className="accent-orange-500" checked={picked.has(l.id)}
-                        onChange={() => setPicked(p => { const n = new Set(p); n.has(l.id) ? n.delete(l.id) : n.add(l.id); return n })} />
+                        onChange={() => setPicked(p => { const n = new Set(p); if (n.has(l.id)) n.delete(l.id); else n.add(l.id); return n })} />
                       <span className="flex-1 truncate">{l.title}</span>
                       {r > 0 && <span className="text-xs" style={{ color: 'var(--muted)' }}>сега: {PROMO_LABEL[r]}</span>}
                       {other && <span className="text-xs" style={{ color: 'var(--warning)' }}>в пакета: {other.service.name.split(' — ')[0]} (ще се замени)</span>}

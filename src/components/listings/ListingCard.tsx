@@ -13,9 +13,11 @@ interface ListingCardProps {
   listing: Listing
   list: CatalogList
   index: number
+  /** Heading level of the title: h2 when the cards sit directly under the page's h1, h3 under a section h2. */
+  headingLevel?: 'h2' | 'h3'
 }
 
-export function ListingCard({ listing, list, index }: ListingCardProps) {
+export function ListingCard({ listing, list, index, headingLevel: Heading = 'h3' }: ListingCardProps) {
   const mainImage = listing.images?.[0]
   const rank = activePromoRank(listing)   // 0 няма, 1 промо, 2 VIP, 3 ТОП
 
@@ -52,9 +54,9 @@ export function ListingCard({ listing, list, index }: ListingCardProps) {
         </div>
 
         <div className="flex flex-1 flex-col p-3.5 sm:p-4">
-          <h3 className="mb-2 line-clamp-2 min-h-[2.5rem] text-[14px] leading-snug font-medium text-ink sm:text-[15px]">
+          <Heading className="mb-2 line-clamp-2 min-h-[2.5rem] text-[14px] leading-snug font-medium text-ink sm:text-[15px]">
             {listing.title}
-          </h3>
+          </Heading>
 
           <p className="mb-3 text-[17px] font-semibold tracking-tight text-ink">
             {formatPrice(listing.price, listing.currency)}

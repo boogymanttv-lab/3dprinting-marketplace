@@ -46,7 +46,7 @@ function OpenShopForm() {
       const { data: shop } = await supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
       if (shop) router.replace('/dashboard')
     })
-  }, [])
+  }, [router])
 
   useEffect(() => {
     fetch('/api/promo/status')
@@ -62,7 +62,7 @@ function OpenShopForm() {
     if ((!planId && !promo) || cancelled) {
       router.replace(cancelled ? '/plans?cancelled=1' : '/plans')
     }
-  }, [planId, cancelled, promo, promoChecked])
+  }, [planId, cancelled, promo, promoChecked, router])
 
   // Cleanup timer on unmount
   useEffect(() => {

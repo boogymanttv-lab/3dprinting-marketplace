@@ -104,7 +104,7 @@ export default function EditListingPage() {
     }
 
     loadListing()
-  }, [id])
+  }, [id, router])
 
   const subCats = selectedParent ? categories.filter(c => c.parent_id === selectedParent) : []
 
