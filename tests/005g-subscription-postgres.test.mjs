@@ -28,7 +28,7 @@ test('005G subscription entitlements on a Production-faithful PostgreSQL baselin
   await db.exec("update plans set max_listings=10 where id='free'; update plans set max_listings=30 where id='pro'; update plans set max_listings=60 where id='business'")
   await db.exec(`set printingbg.supabase_project_ref='gyzjiwuaczfjrkztwjzm'; set printingbg.live_account='acct_fixture';`)
   const prod = n => readFileSync(file('production/' + n + '.sql'), 'utf8')
-  for (const n of ['004c-01-live-billing', '004c-02-stock-and-notifications', '004c-03-email-and-finance', '005e-03-protect-listing-moderation',
+  for (const n of ['004c-01-live-billing', '004c-02-stock-and-notifications', '004c-03-email-and-finance', '004c-17-protect-listing-entitlements', '005e-03-protect-listing-moderation',
     '005f-01-listing-archive', '005g-01-plan-catalog', '005g-02-listing-states-and-limits', '005g-03-plan-notification-delivery']) {
     try { await db.exec(prod(n)) } catch (e) { throw new Error(n + ': ' + e.message) }
   }
@@ -51,6 +51,29 @@ test('005G subscription entitlements on a Production-faithful PostgreSQL baselin
   const cap = async sid => (await one('select cap_value from shop_current_cap($1)', [sid])).cap_value
   const future = async sid => (await one('select cap_value from shop_future_cap($1)', [sid])).cap_value
   const active = async sid => (await one('select count(*)::int n from listings where shop_id=$1 and is_active', [sid])).n
+
+  // --- compatibility with the CURRENT public code (it writes listings directly as the seller, knows nothing about 005G)
+  const { id: shop3 } = await one("insert into shops(owner_id,name,slug,plan_id) values($1,'Old code','oldcode','free') returning id", [(await one("insert into auth.users(email) values('old@fixture.invalid') returning id")).id])
+  const oldOwner = (await one('select owner_id o from shops where id=$1', [shop3])).o
+  await db.exec(`grant usage on schema public to authenticated; grant select,insert,update,delete on listings to authenticated; grant select on shops, profiles, plans to authenticated;
+    create or replace function auth.uid() returns uuid language sql as $$select '${oldOwner}'::uuid$$; set role authenticated;`)
+  try {
+    const mine = []
+    for (let i = 0; i < 10; i++) mine.push((await one("insert into listings(shop_id,title,price,quantity,currency,is_active) values($1,$2,5,3,'EUR',true) returning id", [shop3, 'O' + i])).id)
+    await assert.rejects(one("insert into listings(shop_id,title,price,quantity,currency,is_active) values($1,'O10',5,3,'EUR',true)", [shop3]), /лимит/)
+    await one("update listings set title='edited', price=6 where id=$1", [mine[0]])
+    assert.equal((await one('select title t from listings where id=$1', [mine[0]])).t, 'edited', 'editing an active listing at the limit works')
+    await one("update listings set is_active=false, archived_at=now() where id=$1", [mine[1]])
+    assert.equal((await one('select count(*)::int n from listings where shop_id=$1 and is_active', [shop3])).n, 9, 'archiving frees a slot')
+    await one("insert into listings(shop_id,title,price,quantity,currency,is_active) values($1,'O-new',5,3,'EUR',true)", [shop3])
+    await assert.rejects(one("update listings set is_active=true, archived_at=null where id=$1", [mine[1]]), /лимит/)
+    await one("update listings set is_active=false where id=$1", [mine[2]])
+    await one("update listings set is_active=true, archived_at=null where id=$1", [mine[1]])
+    assert.equal((await one('select count(*)::int n from listings where shop_id=$1 and is_active', [shop3])).n, 10, 'restore within the limit works')
+    await one("delete from listings where id=$1", [mine[3]])
+    await assert.rejects(one("update listings set moderation_status='flagged' where id=$1", [mine[4]]), /Protected listing moderation/)
+    await assert.rejects(one("update listings set is_request_order=true where id=$1", [mine[4]]), /Protected listing entitlements/)
+  } finally { await db.exec('reset role') }
 
   // --- the catalog and the migration's promises
   assert.deepEqual((await db.query('select id,amount,max_listings,approved from billing_live_offers order by amount')).rows,
@@ -147,7 +170,7 @@ test('005G subscription entitlements on a Production-faithful PostgreSQL baselin
   assert.equal((await one('select plan_transition_phase() p')).p, 'grace')
   assert.equal(await cap(shop2), 10, 'during the grace period the present limit stays')
   await assert.rejects(one('select plan_transition_start($1,30)', [admin]), /already started/)
-  assert.equal((await one("select count(*)::int n from plan_notifications where kind='grace_started'")).n, 2, 'one notification per shop')
+  assert.equal((await one("select count(*)::int n from plan_notifications where kind='grace_started'")).n, (await one('select count(*)::int n from shops')).n, 'one notification per shop')
 
   // after the end date the final limits apply: shop2 (Free) -> 3, the 6 listings of shop... use shop2 to check hiding
   for (let i = 0; i < 6; i++) await mk(shop2, 'M' + i, 10 - i)
