@@ -23,6 +23,8 @@ const EXPECTED = {
   'orders/[id]/delete': 'super_admin',
   'users/[id]/delete': 'super_admin',
   'users/[id]/role': 'super_admin',
+  'ads': 'operator',
+  'ads/[id]': 'operator',
   'shops/[id]/badges': 'operator',
   'shops/[id]/plan': 'super_admin',
   'shops/bulk-plan': 'super_admin',

@@ -1,3 +1,4 @@
+import { HomeAdFrame } from '@/components/ads/HomeAdFrame'
 import { unstable_cache } from 'next/cache'
 import { notFound, permanentRedirect } from 'next/navigation'
 import type { Metadata } from 'next'
@@ -113,6 +114,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const subcategories = categories.filter(c => c.parent_id) as Category[]
 
   return (
+    <HomeAdFrame>
     <div>
       {(params.deactivated === '1' || params.account_deleted === '1') && (
         <Container className="pt-6">
@@ -157,5 +159,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <MakersSection makers={showcase.makers} shopCount={stats.shopCount} cityCount={stats.cityCount} cities={[]} tone="white" />
       <MakerCta />
     </div>
+    </HomeAdFrame>
   )
 }

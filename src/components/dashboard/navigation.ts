@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bell, ClipboardList, FileText, Gift, Heart, Inbox, Layers, LayoutDashboard, Mail, MessageCircle,
+  BarChart3, Bell, ClipboardList, FileText, Gift, Megaphone, Heart, Inbox, Layers, LayoutDashboard, Mail, MessageCircle,
   Package, Settings, ShieldAlert, ShoppingBag, Star, Store, Users, Wallet, type LucideIcon,
 } from 'lucide-react'
 import type { UserRole } from '@/types'
@@ -102,6 +102,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
       { label: 'Финанси', items: [
         { href: '/admin/plans', label: 'Планове', icon: Layers },
         { href: '/admin/promo', label: 'Промо линкове', icon: Gift },
+        { href: '/admin/ads', label: 'Реклама', icon: Megaphone },
       ] },
       { label: 'Съдържание', items: [
         { href: '/admin/blog', label: 'Блог', icon: FileText },
