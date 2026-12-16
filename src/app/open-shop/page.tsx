@@ -191,7 +191,7 @@ function OpenShopForm() {
   }
 
   const planLabel: Record<string, string> = {
-    free: 'Free', starter: 'Starter', pro: 'Pro', business: 'Business', unlimited: 'Unlimited'
+    free: 'Free', build: 'Build', pro: 'Build Pro', business: 'Business'
   }
 
   const card = 'mx-auto max-w-lg px-4 py-16 text-center'

@@ -1,14 +1,16 @@
 import { authenticated, billingResponse } from '@/lib/stripe'
 import { checkout } from '@/lib/billing/checkout'
-import { cents, check, livePilotAllows, priceMatches, stripeEnv } from '@/lib/billing/policy'
+import { check, livePilotAllows, priceMatches, stripeEnv } from '@/lib/billing/policy'
+import { catalogPlan, isPaidPlanId } from '@/lib/plans/catalog'
 
 export async function POST(request: Request) {
   return billingResponse(async () => {
     const context = await authenticated()
     const { admin, user, stripe, live } = context
     const body = await request.json().catch(() => null)
-    check(body?.interval === 'monthly' && ['pro', 'business'].includes(body.planId))
+    check(body?.interval === 'monthly' && isPaidPlanId(body.planId))
     const { planId, shopId, shopDraft } = body
+    const plan = catalogPlan(planId)!
     const { data: shop } = await admin.from('shops')
       .select('*').eq('owner_id', user.id).maybeSingle().throwOnError()
     check(shop ? shop.id === shopId && shop.is_active && !shopDraft : !shopId && shopDraft, 403)
@@ -28,18 +30,19 @@ export async function POST(request: Request) {
       }
       check(payload.name && /^[a-z0-9_-]{1,150}$/.test(payload.slug))
     }
-    const pro = stripeEnv(process.env, 'PRO_PRICE')
-    const business = stripeEnv(process.env, 'BUSINESS_PRICE')
-    const priceId = planId === 'pro' ? pro : business
-    check(priceId && /^price_[a-zA-Z0-9]+$/.test(priceId) && pro !== business, 503)
+    // One price id per paid plan, from the environment; they must all be different.
+    const priceIds = Object.fromEntries(['build', 'pro', 'business'].map(id => [id, stripeEnv(process.env, id.toUpperCase() + '_PRICE')]))
+    const priceId = priceIds[planId]
+    check(priceId && /^price_[a-zA-Z0-9]+$/.test(priceId) && new Set(Object.values(priceIds).filter(Boolean)).size === Object.values(priceIds).filter(Boolean).length, 503)
+    // The amount must equal the catalog, and (live) the approved offer in the database, and the Stripe price itself (checked below).
     const amount = live
       ? (await admin.from('billing_live_offers').select('amount').eq('id', planId).eq('approved', true).single().throwOnError()).data?.amount
-      : cents((await admin.from('plans').select('price_monthly').eq('id', planId).single().throwOnError()).data?.price_monthly)
-    check(Number.isSafeInteger(amount) && amount > 0, 503)
+      : plan.priceCents
+    check(Number.isSafeInteger(amount) && amount > 0 && amount === plan.priceCents, 503)
     const price = await stripe.prices.retrieve(priceId, { expand: ['product'] })
     check(priceMatches(price, priceId, amount, live) && typeof price.product === 'object' &&
       !price.product.deleted && price.product.active && price.product.livemode === live &&
-      price.product.name === '3DPrintingBG ' + (planId === 'pro' ? 'Pro' : 'Business'), 503)
+      plan.stripeProductNames.includes(price.product.name), 503)
 
     const { data: previous } = await admin.from('billing_checkouts').select('customer')
       .eq('user_id', user.id).eq('kind', 'subscription').order('created_at', { ascending: false })

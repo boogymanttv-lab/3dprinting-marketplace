@@ -2,6 +2,7 @@ import { authenticated, billingResponse } from '@/lib/stripe'
 import { refreshAccount } from '@/lib/billing/connect'
 import { checkout } from '@/lib/billing/checkout'
 import { livePilotAllows, check, orderAmounts } from '@/lib/billing/policy'
+import { COMMISSION } from '@/lib/plans/catalog'
 
 export async function POST(request: Request) {
   return billingResponse(async () => {
@@ -29,10 +30,8 @@ export async function POST(request: Request) {
       .eq('id', listing.shop_id).eq('is_active', true).maybeSingle().throwOnError()
     check(shop?.stripe_connect_account_id && shop.owner_id !== user.id, 403)
     if (context.live) check(livePilotAllows(process.env, 'CARD', shop.id), 403)
-    const inactive = Date.parse(shop.plan_expires_at) <= Date.now() || Date.parse(shop.plan_starts_at) > Date.now()
-    const plan = context.live ? { fee_bps: 1000 } : (await admin.from('plans').select('fee_bps')
-      .eq('id', inactive ? 'free' : shop.plan_id).single().throwOnError()).data
-    const { quantity, amount, unit, fee } = orderAmounts(listing.price, body.quantity, listing.quantity, plan?.fee_bps)
+    // The platform commission is the same for every plan (10% for card payments), defined once in the plan catalog.
+    const { quantity, amount, unit, fee } = orderAmounts(listing.price, body.quantity, listing.quantity, COMMISSION.cardBps)
     const account = shop.stripe_connect_account_id
     check(await refreshAccount(context, shop.id, account), 409, 'Магазинът още не приема картови плащания.')
     return checkout(context, {

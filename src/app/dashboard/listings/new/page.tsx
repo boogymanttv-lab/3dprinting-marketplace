@@ -48,22 +48,18 @@ export default function NewListingPage() {
     ;(async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.replace('/login?redirectTo=%2Fdashboard%2Flistings%2Fnew'); return }
-      const { data: shop } = await supabase.from('shops').select('*, plan:plans(max_listings)').eq('owner_id', user.id).maybeSingle()
+      const { data: shop } = await supabase.from('shops').select('id, is_active').eq('owner_id', user.id).maybeSingle()
       if (cancelled) return
       if (!shop) { router.replace('/open-shop?plan=free&next=%2Fdashboard%2Flistings%2Fnew'); return }
       if (shop.is_active === false) {
         setGate({ title: 'Магазинът е ограничен', text: 'Магазинът ти е деактивиран и не може да публикува нови обяви. Свържи се с поддръжката или го активирай от настройките.', href: '/dashboard/settings', action: 'Към настройките' })
         return
       }
-      const planData = Array.isArray(shop.plan) ? shop.plan[0] : shop.plan
-      let max = (planData as { max_listings: number | null } | null)?.max_listings ?? null
-      if (shop.billing_live_plan_id) {
-        const cap = await supabase.rpc('live_listing_cap', { p_shop: shop.id }).single()
-        if (!cap.error) max = (cap.data as { max_listings: number | null }).max_listings
-      }
-      if (max === null) return
-      const { count } = await supabase.from('listings').select('*', { count: 'exact', head: true }).eq('shop_id', shop.id).eq('is_active', true).eq('is_request_order', false)
-      if (!cancelled && (count ?? 0) >= max) {
+      // The limit comes from the database (the same function the limit trigger uses): current plan, grace period and final limit.
+      const { data: limits } = await supabase.rpc('my_listing_limits')
+      const max = (limits?.current_cap ?? null) as number | null
+      const count = (limits?.active ?? 0) as number
+      if (!cancelled && limits?.found && max !== null && count >= max) {
         setGate({ title: `Достигнат лимит: ${max} активни обяви`, text: 'Планът ти позволява само толкова активни обяви. Архивирай или скрий стара обява, или разгледай плановете.', href: '/plans', action: 'Виж плановете' })
       }
     })()
@@ -115,33 +111,18 @@ export default function NewListingPage() {
 
     const { data: shop } = await supabase
       .from('shops')
-      .select('*, plan:plans(max_listings)')
+      .select('id')
       .eq('owner_id', user.id)
       .maybeSingle()
 
     if (!shop) { setError('Нямаш магазин. Първо отвори магазин.'); setLoading(false); return }
 
-    // Check listing limit
-    const planData = Array.isArray(shop.plan) ? shop.plan[0] : shop.plan
-    let maxListings = (planData as { max_listings: number | null } | null)?.max_listings
-    if (shop.billing_live_plan_id) {
-      const cap = await supabase.rpc('live_listing_cap', { p_shop: shop.id }).single()
-      if (cap.error) { setError('Лимитът е недостъпен.'); setLoading(false); return }
-      maxListings = (cap.data as { max_listings: number | null }).max_listings
-    }
-    if (maxListings !== null && maxListings !== undefined) {
-      const { count } = await supabase
-        .from('listings')
-        .select('*', { count: 'exact', head: true })
-        .eq('shop_id', shop.id)
-        .eq('is_active', true)
-        .eq('is_request_order', false)
-
-      if ((count ?? 0) >= maxListings) {
-        setError(`Достигна лимита от ${maxListings} обяви за твоя план. Надгради от Абонамент.`)
-        setLoading(false)
-        return
-      }
+    // Check listing limit (the database trigger enforces it as well; this only gives a clear message first)
+    const { data: limits } = await supabase.rpc('my_listing_limits')
+    if (limits?.found && limits.current_cap !== null && limits.active >= limits.current_cap) {
+      setError(`Достигна лимита от ${limits.current_cap} активни обяви. Архивирай друга обява или разгледай плановете.`)
+      setLoading(false)
+      return
     }
 
     // Upload images to Supabase Storage

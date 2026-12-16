@@ -36,7 +36,7 @@ export async function applyPlanLimitAndNotify(
 
     const toHide = (active ?? []).slice(max).map(l => l.id)
     if (toHide.length > 0) {
-      await admin.from('listings').update({ is_active: false }).in('id', toHide)
+      await admin.from('listings').update({ is_active: false, hidden_reason: 'plan_limit', hidden_at: new Date().toISOString() }).in('id', toHide)
       hiddenCount = toHide.length
     }
   }

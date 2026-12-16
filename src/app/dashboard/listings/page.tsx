@@ -11,13 +11,17 @@ import { DashboardHeader } from '@/components/dashboard/PageHeader'
 import { ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/States'
 import { ListingStatus } from '@/components/listings/ListingStatus'
+import { shopTransition } from '@/lib/plans/transition'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { PlanTransitionCard } from '@/components/dashboard/PlanTransitionCard'
+import { ReactivateHiddenButton } from './ReactivateHiddenButton'
 import { listingStatusKey, LISTING_STATUS_LABELS, type ListingStatusKey } from '@/lib/listing-status'
 
 export const dynamic = 'force-dynamic'
 
 type Row = {
   id: string; title: string; price: number; currency: string; images: string[] | null
-  is_active: boolean; archived_at: string | null; moderation_status: string | null; moderation_note: string | null
+  is_active: boolean; archived_at: string | null; hidden_reason: string | null; moderation_status: string | null; moderation_note: string | null
   quantity: number | null; view_count: number | null; created_at: string; updated_at: string | null
   category: { name: string } | null
 }
@@ -26,6 +30,7 @@ const TABS: Array<{ key: 'all' | ListingStatusKey; label: string }> = [
   { key: 'all', label: 'Всички' },
   { key: 'active', label: LISTING_STATUS_LABELS.active },
   { key: 'needs_edit', label: LISTING_STATUS_LABELS.needs_edit },
+  { key: 'limit_hidden', label: LISTING_STATUS_LABELS.limit_hidden },
   { key: 'archived', label: LISTING_STATUS_LABELS.archived },
 ]
 
@@ -45,15 +50,17 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
 
   const { data, error } = await supabase
     .from('listings')
-    .select('id, title, price, currency, images, is_active, archived_at, moderation_status, moderation_note, quantity, view_count, created_at, updated_at, category:categories(name)')
+    .select('id, title, price, currency, images, is_active, archived_at, hidden_reason, moderation_status, moderation_note, quantity, view_count, created_at, updated_at, category:categories(name)')
     .eq('shop_id', shop.id)
     .eq('is_request_order', false)
     .order('created_at', { ascending: false })
   const listings = (data ?? []) as unknown as Row[]
 
   const planData = (Array.isArray(shop.plan) ? shop.plan[0] : shop.plan) as { name: string; max_listings: number | null } | null
-  const maxListings = planData?.max_listings ?? null
-  const counts = { all: listings.length, active: 0, needs_edit: 0, archived: 0 } as Record<'all' | ListingStatusKey, number>
+  // The real limit comes from the database (current plan, grace period, final limit); the plans row is only a fallback.
+  const transition = await shopTransition(createAdminClient(), shop.id)
+  const maxListings = transition ? transition.currentCap : (planData?.max_listings ?? null)
+  const counts = { all: listings.length, active: 0, needs_edit: 0, limit_hidden: 0, archived: 0 } as Record<'all' | ListingStatusKey, number>
   for (const listing of listings) counts[listingStatusKey(listing)] += 1
   const activeCount = listings.filter(listing => listing.is_active).length
 
@@ -81,11 +88,23 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
         actions={<ButtonLink href="/dashboard/listings/new" variant="accent" leading={<Plus size={16} aria-hidden="true" />}>Нова обява</ButtonLink>}
       />
 
+      <PlanTransitionCard planLabel={planData?.name ?? 'Free'} transition={transition} />
+
       {removed && removed in LISTING_REMOVAL_MESSAGES && (
         <div role="status" className={cn('mb-6 flex items-start gap-3 rounded-lg border px-4 py-3 text-sm',
           removedOk ? 'border-success/20 bg-success-soft text-success' : 'border-danger/20 bg-danger-soft text-danger')}>
           {removedOk ? <CheckCircle2 size={18} aria-hidden="true" className="mt-0.5 shrink-0" /> : <AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" />}
           {LISTING_REMOVAL_MESSAGES[removed as keyof typeof LISTING_REMOVAL_MESSAGES]}
+        </div>
+      )}
+
+      {counts.limit_hidden > 0 && (
+        <div role="status" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3 text-sm text-ink">
+          <span className="flex items-start gap-2">
+            <AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />
+            {counts.limit_hidden} {counts.limit_hidden === 1 ? 'обява е скрита' : 'обяви са скрити'} поради лимита на плана. Не са изтрити — запазени са с цени, снимки, поръчки и отзиви. Не заемат активно място.
+          </span>
+          <span className="flex gap-2"><ReactivateHiddenButton /><ButtonLink href="/plans" variant="secondary" size="sm">Виж плановете</ButtonLink></span>
         </div>
       )}
 

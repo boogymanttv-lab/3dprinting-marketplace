@@ -11,6 +11,9 @@ import { OrderActions } from './orders/OrderActions'
 import { DashboardHeader, StatCard } from '@/components/dashboard/PageHeader'
 import { ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/States'
+import { shopTransition } from '@/lib/plans/transition'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { PlanTransitionCard } from '@/components/dashboard/PlanTransitionCard'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,7 +54,8 @@ export default async function DashboardPage() {
 
   const offered = new Set((offers ?? []).map(offer => offer.request_id))
   const awaitingOffer = (openRequests ?? []).filter(request => !offered.has(request.id)).length
-  const maxListings = shop.plan?.max_listings as number | null | undefined
+  const transition = await shopTransition(createAdminClient(), shop.id)
+  const maxListings = transition ? transition.currentCap : (shop.plan?.max_listings as number | null | undefined)
   // Completeness is computed only from fields that really hold a value.
   const items = [
     { label: 'Лого', ok: !!shop.logo_url, href: '/dashboard/settings' },
@@ -71,6 +75,8 @@ export default async function DashboardPage() {
         description="Обобщение на магазина: обяви, поръчки и заявки, които чакат оферта."
         actions={<ButtonLink href="/dashboard/listings/new" variant="primary" leading={<Plus size={15} aria-hidden="true" />}>Нова обява</ButtonLink>}
       />
+
+      <PlanTransitionCard planLabel={shop.plan?.name ?? 'Free'} transition={transition} />
 
       <nav aria-label="Бързи действия" className="mb-6 flex flex-wrap gap-2">
         {[

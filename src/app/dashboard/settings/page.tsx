@@ -1,5 +1,6 @@
 'use client'
 
+import { COMMISSION, commissionPercent } from '@/lib/plans/catalog'
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
@@ -534,17 +535,15 @@ export default function SettingsPage() {
                 <p className="text-lg font-semibold text-ink">{billing.planName}</p>
                 {billing.priceMonthly > 0 && (
                   <p className="text-sm font-semibold text-ink tabular-nums">
-                    {billing.priceMonthly.toFixed(2)} €{billing.interval === 'yearly' ? '/год.' : '/мес.'}
+                    {billing.priceMonthly.toFixed(2)} €/мес.
                   </p>
                 )}
               </div>
               {billing.priceMonthly === 0 ? (
-                <p className="text-xs text-muted">Безплатен план</p>
+                <p className="text-xs text-muted">Безплатен план. Текущият ти лимит е наследен; новият лимит и преходният период се виждат в „Табло“ → „Предстоят промени в твоя абонамент“.</p>
               ) : (
                 <>
-                  <p className="text-xs text-muted">
-                    Период на плащане: {billing.interval === 'yearly' ? 'Годишно' : 'Месечно'}
-                  </p>
+                  <p className="text-xs text-muted">Месечен абонамент</p>
                   {billing.expiresAt && (
                     <p className="text-xs mt-1 text-muted">
                       Следващо подновяване: {new Date(billing.expiresAt).toLocaleDateString('bg-BG')}
@@ -573,7 +572,7 @@ export default function SettingsPage() {
                 <h3 className="font-bold flex items-center gap-2 mb-1.5"><Landmark size={15} /> Плащания с карта от купувачи</h3>
                 <p className="text-xs mb-3 text-muted">
                   Свържи се със Stripe, за да можеш да получаваш плащания с карта директно за поръчките си
-                  (в допълнение на наложен платеж). Платформата удържа 10% комисионна на поръчка, а Stripe начислява
+                  (в допълнение на наложен платеж). Платформата удържа {commissionPercent(COMMISSION.cardBps)} комисионна при картово плащане (0% при наложен платеж, еднакво за всички планове), а Stripe начислява
                   отделни платежни такси на твоя акаунт.
                 </p>
 
