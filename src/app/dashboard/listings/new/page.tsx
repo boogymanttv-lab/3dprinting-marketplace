@@ -48,11 +48,11 @@ export default function NewListingPage() {
     ;(async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.replace('/login?redirectTo=%2Fdashboard%2Flistings%2Fnew'); return }
-      const { data: shop } = await supabase.from('shops').select('id, is_active, admin_suspended, billing_live_plan_id, plan:plans(max_listings)').eq('owner_id', user.id).maybeSingle()
+      const { data: shop } = await supabase.from('shops').select('*, plan:plans(max_listings)').eq('owner_id', user.id).maybeSingle()
       if (cancelled) return
       if (!shop) { router.replace('/open-shop?plan=free&next=%2Fdashboard%2Flistings%2Fnew'); return }
-      if (shop.admin_suspended || shop.is_active === false) {
-        setGate({ title: 'Магазинът е ограничен', text: 'Магазинът ти е спрян или деактивиран и не може да публикува нови обяви. Свържи се с поддръжката или го активирай от настройките.', href: '/dashboard/settings', action: 'Към настройките' })
+      if (shop.is_active === false) {
+        setGate({ title: 'Магазинът е ограничен', text: 'Магазинът ти е деактивиран и не може да публикува нови обяви. Свържи се с поддръжката или го активирай от настройките.', href: '/dashboard/settings', action: 'Към настройките' })
         return
       }
       const planData = Array.isArray(shop.plan) ? shop.plan[0] : shop.plan
