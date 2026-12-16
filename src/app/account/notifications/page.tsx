@@ -1,35 +1,56 @@
 import { redirect } from 'next/navigation'
-import { Bell } from 'lucide-react'
+import Link from 'next/link'
+import { Bell, CreditCard, FileText, MessageSquare, PackageCheck, ShieldAlert } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
-import { OrderNotifications } from '@/components/orders/OrderNotifications'
+import { getNotificationFeed, type NotificationKind } from '@/lib/notifications'
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
 import { EmptyState } from '@/components/ui/States'
+import { Button } from '@/components/ui/Button'
+import { formatRelativeTime } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
 
-// Today the platform records one kind of notification: confirmed card payments on orders
-// (order_notifications). Messages have their own unread state in /messages.
+const ICONS: Record<NotificationKind, typeof Bell> = { message: MessageSquare, payment: CreditCard, order: PackageCheck, moderation: ShieldAlert, offer: FileText }
+const LABELS: Record<NotificationKind, string> = { message: 'Съобщение', payment: 'Плащане', order: 'Поръчка', moderation: 'Модерация', offer: 'Оферта' }
+
+// One feed built from real records: unread messages, payment confirmations, orders waiting for the maker,
+// listings returned for editing and offers on the buyer's open requests. Items disappear when the cause is handled.
 export default async function NotificationsPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?redirectTo=/account/notifications')
 
-  const [{ data: shop }, { count }] = await Promise.all([
-    supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle(),
-    supabase.from('order_notifications').select('order_id', { count: 'exact', head: true }).eq('recipient_id', user.id).is('read_at', null),
-  ])
+  const feed = await getNotificationFeed(supabase, user.id)
 
   return (
     <div className="max-w-3xl">
-      <DashboardHeader title="Известия" description="Непрочетени известия за плащания по поръчките ти. Отвори известие, за да го маркираш като прочетено." />
-      {(count ?? 0) === 0 ? (
-        <EmptyState icon={<Bell size={20} aria-hidden="true" />} title="Нямаш непрочетени известия"
-          description="Тук ще видиш потвърдени плащания по поръчки. Новите съобщения от магазини са в „Съобщения“." />
+      <DashboardHeader title="Известия" description={feed.count ? `${feed.count} за внимание` : 'Всичко е прегледано.'} />
+      {feed.count === 0 ? (
+        <EmptyState icon={<Bell size={20} aria-hidden="true" />} title="Няма нови известия"
+          description="Тук се показват непрочетени съобщения, потвърдени плащания, поръчки за отговор, обяви за редакция и нови оферти." />
       ) : (
-        <>
-          <OrderNotifications db={supabase} userId={user.id} audience="buyer" />
-          {shop && <OrderNotifications db={supabase} userId={user.id} audience="seller" />}
-        </>
+        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
+          {feed.items.map(item => {
+            const Icon = ICONS[item.kind]
+            return (
+              <li key={item.id} className="flex items-start gap-3 p-4">
+                <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-subtle text-ink"><Icon size={16} aria-hidden="true" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-ink"><Link href={item.href} className="hover:underline">{item.title}</Link></p>
+                  {item.detail && <p className="mt-0.5 line-clamp-1 text-[13px] text-muted">{item.detail}</p>}
+                  <p className="mt-1 text-xs text-muted">{LABELS[item.kind]}{item.at ? ` · ${formatRelativeTime(item.at)}` : ''}</p>
+                </div>
+                {item.markRead && (
+                  <form method="post" action="/api/orders/notification">
+                    <input type="hidden" name="order" value={item.markRead.order} />
+                    <input type="hidden" name="audience" value={item.markRead.audience} />
+                    <Button type="submit" variant="secondary" size="sm">Отвори</Button>
+                  </form>
+                )}
+              </li>
+            )
+          })}
+        </ul>
       )}
     </div>
   )

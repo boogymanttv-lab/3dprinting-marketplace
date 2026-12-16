@@ -1,3 +1,4 @@
+import { getNotificationFeed } from '@/lib/notifications'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowRight, Bell, ChevronRight, ClipboardList, Heart, MessageSquare, Package, Star } from 'lucide-react'
@@ -29,7 +30,7 @@ export default async function AccountPage() {
     supabase.from('requests').select('id, title, status, created_at, offers:request_offers!request_offers_request_id_fkey(id, status)')
       .eq('buyer_id', user.id).eq('status', 'open').order('created_at', { ascending: false }),
     supabase.from('favorites').select('listing_id', { count: 'exact', head: true }).eq('user_id', user.id),
-    supabase.from('order_notifications').select('order_id', { count: 'exact', head: true }).eq('recipient_id', user.id).is('read_at', null),
+    getNotificationFeed(supabase, user.id),
     supabase.from('orders').select('id').eq('buyer_id', user.id).eq('status', 'completed'),
   ])
   const completedIds = (completed.data ?? []).map(o => o.id)
@@ -52,8 +53,8 @@ export default async function AccountPage() {
     actions.push({ href: toReview.length === 1 ? `/dashboard/my-orders/${toReview[0]}/review` : '/account/reviews', icon: Star,
       title: toReview.length === 1 ? 'Остави отзив за завършена поръчка' : `${toReview.length} завършени поръчки без отзив`, text: 'Отзивите помагат на другите купувачи.' })
   }
-  if ((unread.count ?? 0) > 0) {
-    actions.push({ href: '/account/notifications', icon: Bell, title: `${unread.count} непрочетени известия`, text: 'Промени по плащанията на твоите поръчки.' })
+  if (unread.count > 0) {
+    actions.push({ href: '/account/notifications', icon: Bell, title: `${unread.count} известия за внимание`, text: 'Съобщения, плащания, поръчки и оферти.' })
   }
 
   return (
@@ -68,7 +69,7 @@ export default async function AccountPage() {
         <StatCard label="Поръчки в процес" value={activeOrders.count ?? 0} href="/dashboard/my-orders" />
         <StatCard label="Отворени заявки" value={openRequests.length} href="/account/requests" />
         <StatCard label="Любими" value={favorites.count ?? 0} href="/favorites" />
-        <StatCard label="Непрочетени известия" value={unread.count ?? 0} href="/account/notifications" />
+        <StatCard label="Непрочетени известия" value={unread.count} href="/account/notifications" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
