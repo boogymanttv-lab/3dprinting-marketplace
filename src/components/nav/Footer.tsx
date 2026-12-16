@@ -66,7 +66,7 @@ export async function Footer() {
               <li><Link href="/custom" className={linkClass}>Изработка по поръчка</Link></li>
               <li><Link href="/requests" className={linkClass}>Отворени заявки</Link></li>
               <li><Link href="/listings" className={linkClass}>Каталог</Link></li>
-              <li><Link href="/stores?type=makers" className={linkClass}>Производители</Link></li>
+              <li><Link href="/stores" className={linkClass}>Производители</Link></li>
               <li><Link href="/stores" className={linkClass}>Магазини</Link></li>
               <li><Link href="/how-it-works" className={linkClass}>Как работи</Link></li>
               <li><Link href="/blog" className={linkClass}>Блог</Link></li>

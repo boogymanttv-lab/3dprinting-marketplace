@@ -24,13 +24,12 @@ const PRIMARY_LINKS = [
   { href: '/custom', label: 'Изработка по поръчка', match: (p: string) => p === '/custom' || p === '/requests/new' },
   { href: '/listings', label: 'Каталог', match: (p: string) => p.startsWith('/listings') || p.startsWith('/category') || p.startsWith('/grad') },
   { href: '/requests', label: 'Отворени заявки', match: (p: string) => p.startsWith('/requests') && p !== '/requests/new', wide: true },
-  { href: '/stores?type=makers', label: 'Производители', match: (p: string) => p.startsWith('/stores') },
+  { href: '/stores', label: 'Производители', match: (p: string) => p.startsWith('/stores') },
   { href: '/how-it-works', label: 'Как работи', match: (p: string) => p === '/how-it-works', wide: true },
 ]
 
 // Shown only in the mobile menu, after the primary links.
 const MORE_LINKS = [
-  { href: '/stores', label: 'Всички магазини' },
   { href: '/help', label: 'Помощен център' },
   { href: '/plans', label: 'За производители' },
 ]
