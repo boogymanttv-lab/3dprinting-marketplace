@@ -1,3 +1,4 @@
+import { cardPaymentStatus, CARD_STATUS_LABEL } from '@/lib/billing/availability'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { livePilotAllows } from '@/lib/billing/policy'
 import { createClient } from '@/lib/supabase/server'
@@ -33,6 +34,7 @@ export default async function PlansPage({
     : { data: null }
 
   const live = process.env.STRIPE_MODE === 'live'
+  const cardStatus = cardPaymentStatus(process.env)
   const pilot = !!myShop && !myShop.stripe_customer_id && livePilotAllows(process.env, 'SUBSCRIPTIONS', myShop.id)
   const admin = live && myShop ? createAdminClient() : null
   const liveShop = admin && myShop && user ? (await admin.from('shops')
@@ -101,7 +103,7 @@ export default async function PlansPage({
         <section aria-labelledby="why-online" className="mt-12 rounded-xl border border-line bg-subtle p-6 md:p-8">
           <div className="flex flex-wrap items-center gap-3">
             <h2 id="why-online" className="text-xl font-semibold text-ink">Защо онлайн плащане през платформата</h2>
-            {!live && <span className="rounded-md border border-line bg-white px-2 py-0.5 text-xs font-medium text-muted">Предстои — картовите плащания се включват поетапно</span>}
+            {cardStatus !== 'available' && <span className="rounded-md border border-line bg-white px-2 py-0.5 text-xs font-medium text-muted">{CARD_STATUS_LABEL[cardStatus]}</span>}
           </div>
           <p className="mt-2 max-w-2xl text-sm text-muted">Наложеният платеж остава достъпен. Предварителното плащане с карта е допълнителна възможност за магазините, които го включат.</p>
           <dl className="mt-6 grid gap-5 sm:grid-cols-2">

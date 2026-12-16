@@ -161,6 +161,20 @@ export function Navbar() {
                 const active = link.match(pathname)
                 return (
                   <li key={link.href} className={cn(link.wide && 'hidden xl:block', 'join' in link && link.join === true && 'hidden min-[1100px]:block')}>
+                    {link.href === '/custom' ? (
+                      // Custom manufacturing is a core direction: a visible but quiet pill, no extra button in the header.
+                      <Link
+                        href={link.href}
+                        aria-current={active ? 'page' : undefined}
+                        className={cn(
+                          'mr-1 inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-semibold whitespace-nowrap transition-colors',
+                          active ? 'border-ink bg-ink text-white' : 'border-gold/60 bg-gold/10 text-ink hover:border-gold hover:bg-gold/20',
+                        )}
+                      >
+                        <PencilRuler className="h-4 w-4" aria-hidden="true" />
+                        {link.label}
+                      </Link>
+                    ) : (
                     <Link
                       href={link.href}
                       aria-current={active ? 'page' : undefined}
@@ -172,6 +186,7 @@ export function Navbar() {
                     >
                       {link.label}
                     </Link>
+                    )}
                   </li>
                 )
               })}
