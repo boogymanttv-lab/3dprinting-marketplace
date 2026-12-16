@@ -754,3 +754,9 @@ DAC7 (задължения, прагове, срок 31 януари, ДОПК);
 `vercel promote dpl_8SDmusVrqqDuZfLSHdq6AnUP5WPE --yes` — успешно (2 s). Production сега е този deployment (commit `b89d3c2`); rollback цел: `dpl_BF1KLybtpnCBXMq9VyJMVPtn8pY9`.
 **Проверка (REAL, www.3dprintingbg.com):** `/`, `/plans`, `/terms`, `/privacy` → 200; `/dashboard/settings` (без вход) → 307; `/api/stripe/connect/status` (без вход) → **401**; cron gate-ове (`financial-health`, `billing-lifecycle?task=reconcile`) без Bearer → 401. Флагове и env непроменени; няма SQL, Stripe запис, имейл, Connect действие. Визуалната проверка на панела във Production с реален продавач (очаква се „Картовите плащания предстоят.“ без бутон) остава за собственика — NOT TESTED от тази сесия.
 **Следва:** GitHub синхронизация само след отделно одобрение; secret scan преди push като отделна команда.
+
+## D16. GitHub синхронизация (одобрена, 2026-12-16)
+
+Преди push: `git fetch` → `origin/main` = `7e1c8fe`, HEAD е негов наследник (fast-forward). **Secret scan завърши успешно като отделна команда преди push:** diff `origin/main..HEAD` (531 реда) — 0 съвпадения за Stripe/Resend/Supabase/JWT/private key/connection string/CRON секрети; няма `.env`/ключови файлове; правните чернови не са в хранилището. После отделна команда: `git push origin HEAD:main` (без force) → `7e1c8fe..22d11aa`. `origin/main` = `22d11aa`.
+Този запис (D16) е само локален docs commit след push, не е на `main`.
+**Оставащо:** отговори на правните/счетоводните въпроси (D3) → публикуване на текстове; контролирани имейл тестове (D5); пилот на абонаменти — не преди правна и техническа готовност.
