@@ -1,6 +1,6 @@
 # Mission 005H — Subscription Lifecycle & Monetization Readiness
 
-Статус: **SQL е приложен в Production, dark deployment е готов, монетизацията е изключена.** Реалният Sandbox E2E е завършен. Нищо не е promote-нато и push-нато. Всички платежни флагове са `false`, гратисният период не е започнал.
+Статус: **Mission 005H е promote-нат в Production (`dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`), монетизацията е изключена.** SQL е приложен, Sandbox E2E е завършен, Production проверките след promotion минаха (т. 18). Всички платежни флагове са `false`, гратисният период не е започнал. Чака се одобрение за GitHub синхронизация (нищо не е push-нато).
 
 Дата: 16 декември 2026. Клон: `redesign/mission-005a-premium-minimal`.
 
@@ -13,9 +13,9 @@
 - Включване на feature flags (всички остават `false`).
 - Стартиране на гратисния период.
 - Регистриране на cron, автоматични имейли и реални имейли.
-- Push, merge, promotion.
+- Push и merge.
 
-Production записи има **само** от одобреното окончателно прилагане на `005h-01` (т. 17). Dark deployment е направен с `--skip-domain`.
+Production записи има **само** от одобреното прилагане на `005h-01` (т. 17). Deployment е направен с `--skip-domain` и по-късно promote-нат с отделно одобрение (т. 18).
 
 Всички тестове и записи на E2E са в Sandbox (база `hyhy…`, Stripe акаунт `acct_1UhCsLPRwYpkvvAO`, test mode).
 
@@ -305,7 +305,8 @@ Production записи има **само** от одобреното оконч
 - ✅ Целенасочен преглед, тестове, TypeScript, ESLint, SEO.
 - ✅ Резервно копие и SQL в Production (т. 17).
 - ✅ Dark deployment (т. 17).
-- ⏳ **Promotion чака отделно одобрение от собственика.**
+- ✅ Promotion (т. 18), с отделно одобрение.
+- ⏳ GitHub синхронизация (push) чака одобрение.
 
 **Включване на монетизацията (допълнително, нищо от това не е направено):**
 
@@ -329,8 +330,9 @@ Production записи има **само** от одобреното оконч
 | `bdadb57` | грешка 6 (повторно прекратяване) |
 | `3b5d978` | съобщение след покупка |
 | `6b8a79f` | пълният Sandbox E2E в отчета |
-| `b535e60` | напомняне за downgrade на 7 дни и непосредствено предупреждение (**Git HEAD на dark deployment**) |
-| (следващ) | отчетът с резултатите от Production и deployment |
+| `b535e60` | напомняне за downgrade на 7 дни и непосредствено предупреждение (**Git HEAD на deployment-а**) |
+| `fa71387` | отчет: Production SQL, копие, dark deployment |
+| (следващ) | отчет: promotion и Production проверки |
 
 **Работно дърво:** чисто след commit-ите.
 
@@ -338,8 +340,9 @@ Production записи има **само** от одобреното оконч
 
 ## 15. Оставащи ограничения
 
-- Promotion не е направен. Чака отделно одобрение.
-- Dark deployment е зад Vercel защита (SSO), затова не съм го отварял анонимно: потвърдени са успешен build, статус Ready и че не е алиасван. Страниците му не са проверявани в браузър.
+- Нищо не е push-нато: чака се одобрение за GitHub синхронизация.
+- Преди promotion dark deployment-ът беше зад Vercel SSO и не е отварян; след promotion публичните му страници са проверени (т. 18).
+- Страницата `/dashboard/subscription` изисква вход; в Production няма влизане от моя страна, затова авторизираният ѝ изглед е проверен само в Sandbox (т. 10).
 - Правата на runtime `rk_live_` ключа и стойностите на тайните във Vercel не могат да се прочетат локално (чувствителни са); не са проверявани.
 - Live Stripe: няма цена Build, не са добавени новите webhook събития, Portal return URL не е сменен (т. 12). Нищо в Live Stripe не е променяно.
 - Scheduler не е регистриран (т. 10б).
@@ -357,7 +360,7 @@ Production записи има **само** от одобреното оконч
 
 **Състояние преди промяната:**
 
-- Production www = `dpl_9vQFs5jeCKhSGPZzMGuYYbvuWFsV` (Ready). **Rollback на кода:** `vercel promote dpl_8BBt6RudEQzmbEfsYQDAmNsxv5th`; а ако www вече е сменен, предишният www deployment от списъка.
+- Production www = `dpl_9vQFs5jeCKhSGPZzMGuYYbvuWFsV` (Ready). **Rollback на кода:** непосредственият предишен deployment е `dpl_9vQFs5jeCKhSGPZzMGuYYbvuWFsV` (Ready, потвърдено преди promotion): `vercel promote dpl_9vQFs5jeCKhSGPZzMGuYYbvuWFsV`. (По-ранната версия на отчета грешно сочеше `dpl_8BBt6RudEQzmbEfsYQDAmNsxv5th`; това е по-стар deployment.)
 - Таблици: `billing_subscriptions` и `billing_plan_changes` не съществуваха. Прагът на гратисния период: `started_at = null`. Оферти: free 0/3, build 499/10, pro 990/25, business 2490/∞, **всички `approved=false`**. 55 активни обяви.
 
 **SQL** (`scripts/production-migrate.mjs`: проверен проект `gyzjiwuaczfjrkztwjzm`, TLS `verify-full`, една транзакция). SHA-256 на файла `9701ec3ecb9f3a3e4d17e357a9707c7a6b497b37b5977671a14363566b05cdb4`. Резултат: `COMMIT`, вградените post-проверки минаха (няма създадени абонаменти, гратисният период не е стартиран, няма права за `anon`/`authenticated`, платформеният акаунт е наличен). Единственото съобщение: безвредно „column stripe_live_customer_id already exists, skipping“.
@@ -380,10 +383,42 @@ Production записи има **само** от одобреното оконч
 - Deployment ID: **`dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`**
 - URL: `https://3dprinting-marketplace-ojs87qipx-boogy1.vercel.app` (зад Vercel SSO защита)
 - Build: успешен (компилация, 96/96 статични страници), статус Ready.
-- **Не е promote-нат.** www остава на `dpl_9vQFs5jeCKhSGPZzMGuYYbvuWFsV` (потвърдено: `vercel inspect www.3dprintingbg.com`, www връща 200).
+- Към момента на създаването: не е promote-нат, www е на `dpl_9vQFs5jeCKhSGPZzMGuYYbvuWFsV`. Promotion: т. 18.
 - Production среда: `STRIPE_MODE=live`; Live акаунтът е `acct_1UmJusA0wL1SSeuB`; цени за Pro и Business са зададени (**няма цена за Build**: стъпка 1 от т. 12); `PRINTINGBG_ENABLE_LIVE_CARD`, `_CONNECT`, `_CREDITS`, `_SUBSCRIPTIONS` и `PRINTINGBG_ENABLE_PAID_EMAIL` са `false`; `PRINTINGBG_LIVE_PILOT_SHOPS`, `PRINTINGBG_BILLING_LIFECYCLE` и `PRINTINGBG_PLAN_NOTIFICATIONS` не са зададени.
-- Не са проверени (вж. т. 15): страниците на dark deployment в браузър; стойностите на чувствителните тайни.
+- Не са проверени (вж. т. 15): стойностите на чувствителните тайни.
 
 **Rollback на SQL:** `supabase/production/005h-rollback.sql` (не-разрушителен). Не е изпълняван.
 
-**Следваща стъпка:** отделно одобрение за promotion на `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`. След promotion монетизацията остава изключена, докато не се изпълнят условията в т. 13.
+
+## 18. Promotion и Production проверки (одобрено от собственика)
+
+**Преди promotion:** `dpl_9vQFs5jeCKhSGPZzMGuYYbvuWFsV` (предишният публичен deployment) е Ready и е сочен от `www`. Той е непосредственият rollback.
+
+**Promotion:** `vercel promote dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T` — успешен. `vercel inspect www.3dprintingbg.com` → `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`, Ready. Не е променян Live Stripe, не са пускани SQL, не е правен push.
+
+| Проверка | Резултат |
+|---|---|
+| Deployment и Production Stripe акаунт | ✅ www = `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`; `STRIPE_MODE=live`, `PRINTINGBG_STRIPE_LIVE_ACCOUNT=acct_1UmJusA0wL1SSeuB` |
+| Начална, каталог, производители, `/plans`, sitemap, robots | ✅ всички 200; sitemap с 118 адреса |
+| SEO тестове срещу `https://www.3dprintingbg.com` | ✅ 13 / 13 минават, 0 пропуснати |
+| `/dashboard/subscription` | ✅ маршрутът съществува: без вход връща 307 към вход. **Авторизираният изглед не е проверен в Production** (няма вход); проверен е в Sandbox. |
+| Четирите плана на `/plans` | ✅ Free 0 € до 3 обяви; Build 4,99 € до 10; Build Pro 9,90 € до 25; Business 24,90 € неограничен; 10% комисиона при карта, 0% при наложен платеж |
+| „Предстои“ при платените планове | ✅ 3 от 3 (Build, Build Pro, Business); Free е „Започни безплатно“ |
+| Наследеният лимит | ✅ 30 магазина на `free`, 55 активни обяви, оферти free 0/3, build 499/10, pro 990/25, business 2490/∞ — непроменени |
+| Live платежни флагове | ✅ `CARD`, `CONNECT`, `CREDITS`, `SUBSCRIPTIONS` и `PAID_EMAIL` са `false`; `PILOT_SHOPS`, `BILLING_LIFECYCLE` и `PLAN_NOTIFICATIONS` не са зададени |
+| Нови финансови таблици | ✅ `billing_subscriptions` 0, `billing_plan_changes` 0, `billing_checkouts` 0 |
+| Одобрени платени оферти | ✅ 0 |
+| Гратисен период | ✅ не е започнал (`started_at = null`) |
+| Scheduler маршрути | ✅ `/api/cron/billing-lifecycle` връща 404 (изключен); `vercel.json` не го регистрира. Съществуващият от по-рано дневен `/api/cron/expire-plans` (регистриран от 005G) изисква ключ (401) и не е част от 005H. |
+| Плащания и имейли | ✅ няма: нула покупки и абонаменти, 0 известия; платежните маршрути без вход връщат 401, webhook-ът 405 при GET |
+
+Не е открит блокиращ проблем; връщане на предишния deployment не е правено.
+
+## 19. Ръчен преглед от собственика
+
+1. Отвори `https://www.3dprintingbg.com/plans`: четири плана, Build / Build Pro / Business с „Предстои“, без бутони за плащане.
+2. Влез като продавач и отвори `/dashboard/subscription`: виждаш текущия план и лимит; платените планове не могат да се купят (флагът е изключен).
+3. Прегледай `/`, `/listings`, `/stores` на телефон и компютър.
+4. Увери се, че лимитът на магазина и броят активни обяви са същите като преди.
+5. Не включвай флаговете. Монетизацията е отделна стъпка по т. 12–13.
+6. За връщане: `vercel promote dpl_9vQFs5jeCKhSGPZzMGuYYbvuWFsV`.
