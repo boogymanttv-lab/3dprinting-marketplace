@@ -183,8 +183,9 @@ test('005H subscription lifecycle on a Production-faithful PostgreSQL baseline',
   await result(down2, 'scheduled', null, 'sub_sched_2')
   await apply(c1, { schedule: 'sub_sched_2', scheduled_plan: 'pro', scheduled_at: end1 }, 'subscription_schedule.updated')
   await db.query('select billing_keep_choose($1,$2)', [seller, all.slice(0, 25)])
-  // reminder 3 days before (daily cycle), once
-  const soon = new Date((end1 - 2 * day) * 1000).toISOString()
+  // reminder 7 days before (daily cycle), once; not earlier
+  assert.equal((await one('select billing_lifecycle_cycle($1) r', [new Date((end1 - 8 * day) * 1000).toISOString()])).r.reminders, 0, 'no reminder 8 days before')
+  const soon = new Date((end1 - 6 * day) * 1000).toISOString()
   assert.equal((await one('select billing_lifecycle_cycle($1) r', [soon])).r.reminders, 1)
   assert.equal((await one('select billing_lifecycle_cycle($1) r', [soon])).r.reminders, 0, 'the reminder is sent once')
 
@@ -210,6 +211,15 @@ test('005H subscription lifecycle on a Production-faithful PostgreSQL baseline',
   // moderation: one hidden listing is flagged by a moderator; no later reactivation may publish it
   const flagged = all[29]
   await db.query("update listings set moderation_status='flagged' where id=$1", [flagged])
+
+  // a downgrade scheduled less than 7 days before it takes effect: the reminder goes out right away, once (the daily cycle does not repeat it)
+  const near = new Date((now() + 5 * day) * 1000).toISOString()
+  const down3 = (await one('select billing_change_quote($1,$2,$3,$4,$5,$6,$7,$8,$9) id', [seller, 'downgrade', 'build', 'price_build', attempt(), now(), 0, 499, near])).id
+  await claim(down3)
+  const remindersBefore = (await one("select count(*)::int n from plan_notifications where shop_id=$1 and kind='downgrade_reminder'", [shop])).n
+  await result(down3, 'scheduled', null, 'sub_sched_3')
+  assert.equal((await one("select count(*)::int n from plan_notifications where shop_id=$1 and kind='downgrade_reminder'", [shop])).n, remindersBefore + 1, 'immediate warning')
+  assert.equal((await one('select billing_lifecycle_cycle($1) r', [new Date().toISOString()])).r.reminders, 0, 'the daily cycle does not repeat it')
 
   // ---------- failed renewal keeps the paid term; recovery
   r = await apply(c1, { status: 'past_due', latest_invoice: 'in_3', latest_invoice_status: 'open' }, 'invoice.payment_failed')

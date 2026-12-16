@@ -59,7 +59,7 @@ export function renderPlanNotification(kind: PlanNotificationKind, payload: Reco
       return { subject: 'Смяната на плана е насрочена', title: 'Насрочена смяна на плана',
         body: `От ${date(payload.effective_at)} планът ти става ${String(payload.plan_name ?? '')} (${cap(payload.max_listings)} активни обяви). Дотогава запазваш всичко платено. Засегнати обяви: ${affected}. Можеш да избереш кои да останат активни или да откажеш смяната.`, href: '/dashboard/subscription' }
     case 'downgrade_reminder':
-      return { subject: 'Планът ти се сменя след 3 дни', title: 'Предстои смяна на плана',
+      return { subject: `Планът ти се сменя на ${date(payload.effective_at)}`, title: 'Предстои смяна на плана',
         body: `На ${date(payload.effective_at)} планът ти става ${String(payload.plan_name ?? '')} с лимит ${cap(payload.max_listings)} активни обяви. Засегнати обяви: ${affected}. Обявите над лимита ще бъдат скрити, не изтрити.`, href: '/dashboard/subscription' }
     case 'payment_recovered':
       return { subject: 'Плащането е получено', title: 'Абонаментът е възстановен',

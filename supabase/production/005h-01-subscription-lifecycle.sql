@@ -275,6 +275,13 @@ begin
       'from_plan', c.from_plan, 'effective_at', coalesce(c.effective_at, s.current_period_end), 'amount', c.next_amount,
       'affected', greatest(0, (select count(*) from public.listings where shop_id = c.shop_id and is_active and not is_request_order)
         - coalesce(public.shop_cap_with_offer(c.shop_id, c.to_plan), 1000000))));
+    -- scheduled less than 7 days ahead: the seller gets the reminder right away (same key as the daily cycle, so it is sent once)
+    if coalesce(c.effective_at, s.current_period_end) <= now() + interval '7 days' then
+      perform public.plan_notify(c.shop_id, 'downgrade_reminder', 'down:remind:' || c.checkout_id || ':' || coalesce(c.effective_at, s.current_period_end)::text,
+        jsonb_build_object('plan_id', c.to_plan, 'effective_at', coalesce(c.effective_at, s.current_period_end),
+          'affected', greatest(0, (select count(*) from public.listings where shop_id = c.shop_id and is_active and not is_request_order)
+            - coalesce(public.shop_cap_with_offer(c.shop_id, c.to_plan), 1000000))));
+    end if;
   elsif p_state = 'pending_payment' and c.kind = 'upgrade' then
     update public.billing_subscriptions set pending_plan_id = c.to_plan, updated_at = now() where checkout_id = c.checkout_id;
   end if;
@@ -458,7 +465,7 @@ begin
     hidden := hidden + public.billing_enforce_shop_limit(r.shop_id);
   end loop;
   for r in select * from public.billing_subscriptions s where s.status not in ('canceled','incomplete_expired')
-            and s.scheduled_plan_id is not null and s.scheduled_at > p_now and s.scheduled_at <= p_now + interval '3 days' loop
+            and s.scheduled_plan_id is not null and s.scheduled_at > p_now and s.scheduled_at <= p_now + interval '7 days' loop
     if public.plan_notify(r.shop_id, 'downgrade_reminder', 'down:remind:' || r.checkout_id || ':' || r.scheduled_at::text,
         jsonb_build_object('plan_id', r.scheduled_plan_id, 'effective_at', r.scheduled_at,
           'affected', greatest(0, (select count(*) from public.listings where shop_id = r.shop_id and is_active and not is_request_order)
