@@ -12,7 +12,6 @@ import { MapPin, Star, Package, ShoppingBag, ExternalLink, CalendarDays, FileTex
 import { ShareButton, PhoneReveal } from './StoreActions'
 import { ShopBadges } from '@/components/shops/ShopBadge'
 import { Container } from '@/components/ui/Layout'
-import { Badge } from '@/components/ui/Badge'
 import { ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/States'
 import type { Metadata } from 'next'

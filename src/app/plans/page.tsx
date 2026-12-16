@@ -98,6 +98,23 @@ export default async function PlansPage({
           } : null}
         />
 
+        <section aria-labelledby="why-online" className="mt-12 rounded-xl border border-line bg-subtle p-6 md:p-8">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 id="why-online" className="text-xl font-semibold text-ink">Защо онлайн плащане през платформата</h2>
+            {!live && <span className="rounded-md border border-line bg-white px-2 py-0.5 text-xs font-medium text-muted">Предстои — картовите плащания се включват поетапно</span>}
+          </div>
+          <p className="mt-2 max-w-2xl text-sm text-muted">Наложеният платеж остава достъпен. Предварителното плащане с карта е допълнителна възможност за магазините, които го включат.</p>
+          <dl className="mt-6 grid gap-5 sm:grid-cols-2">
+            <div><dt className="font-medium text-ink">Обработка през Stripe</dt><dd className="mt-1 text-sm leading-relaxed text-muted">Данните на картата се въвеждат при Stripe. Платформата и магазинът не ги виждат и не ги съхраняват.</dd></div>
+            <div><dt className="font-medium text-ink">Потвърдени плащания</dt><dd className="mt-1 text-sm leading-relaxed text-muted">Поръчката се маркира като платена едва след потвърждение от Stripe, не по твърдение на купувача.</dd></div>
+            <div><dt className="font-medium text-ink">По-малко фиктивни поръчки</dt><dd className="mt-1 text-sm leading-relaxed text-muted">Предварително платената поръчка показва сериозно намерение и намалява риска от поръчки без реален купувач. Не го премахва напълно.</dd></div>
+            <div><dt className="font-medium text-ink">Проследима история</dt><dd className="mt-1 text-sm leading-relaxed text-muted">Всяко плащане е свързано с поръчка, дата и сума, видими за двете страни.</dd></div>
+            <div><dt className="font-medium text-ink">По-малко непотърсени пратки</dt><dd className="mt-1 text-sm leading-relaxed text-muted">Когато поръчката е платена предварително, рискът пратката да остане непотърсена е по-малък, отколкото при наложен платеж.</dd></div>
+            <div><dt className="font-medium text-ink">Такси: платформа и Stripe</dt><dd className="mt-1 text-sm leading-relaxed text-muted">Комисионата на платформата е {commission ?? '10%'} при картови плащания и 0% при наложен платеж. Stripe удържа отделно собствени такси за обработка според своите условия; те не са част от комисионата на платформата.</dd></div>
+          </dl>
+          <p className="mt-6 text-xs text-muted">Това не е гаранция срещу измами или връщане на средства. Спорове и възстановявания следват условията на Stripe и правилата на платформата.</p>
+        </section>
+
         <section aria-labelledby="billing-facts" className="mt-12 grid gap-4 md:grid-cols-3">
           <h2 id="billing-facts" className="sr-only">Как се таксува</h2>
           <div className="rounded-xl border border-line p-5">
