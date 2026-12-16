@@ -5,7 +5,7 @@
 | Етап | Статус |
 |---|---|
 | **1 — Production SQL** | **ИЗПЪЛНЕН И ПРОВЕРЕН** (16.12.2026) |
-| 2 — Dark deployment | чака отделно одобрение |
+| **2 — Dark deployment** | **ИЗПЪЛНЕН** (16.12.2026); promotion **не е правен** |
 | 3 — Promotion и проверки | не е започнат |
 | 4 — Финализиране | не е започнат |
 
@@ -99,6 +99,42 @@
 
 ### 1.8 Оставащи блокери и одобрения
 
-Блокери: **няма.** Чака се **отделно одобрение за Етап 2** (dark deployment: `vercel deploy --prod --skip-domain`, без promotion).
+Блокери: **няма.** Етап 2 е одобрен и изпълнен (по-долу).
+
+---
+
+## Етап 2 — Dark Deployment
+
+### 2.1 Изпълнено
+
+`vercel deploy --prod --skip-domain` от чисто дърво на HEAD `877835e` (код `5a62f2f`). Без promotion, без промяна на домейни или на Deployment Protection.
+
+| | |
+|---|---|
+| **Нов deployment** | `dpl_BRrYeszPtugTQhnBN9Kj53d7xbEz` |
+| URL | `https://3dprinting-marketplace-2i76vk43d-boogy1.vercel.app` (защитен, без домейн) |
+| Състояние | **READY**, target `production`, регион fra1, създаден 16.12 09:34 (EET) |
+| **Текущ rollback deployment (потвърден на живо)** | `dpl_8qPkFa3MJXX3qpDyDvuytnFMwL4G` = `3dprinting-marketplace-94n1oa9ll` — към него сочат `www.3dprintingbg.com` и apex и **след билда още сочат към него**; предишен резервен: `…-dfro63b89` |
+
+### 2.2 Проверки
+
+| Проверка | Резултат |
+|---|---|
+| Build | **Успешен**: `Compiled successfully in 7.6s`, `Build Completed in 25s` |
+| Production конфигурация (build guard `liveSettings`) | Билдът **спира**, ако не е изпълнено: `STRIPE_MODE=live`, `VERCEL_ENV=production`, `NEXT_PUBLIC_SUPABASE_URL` = Production проекта `gyzjiwuaczfjrkztwjzm`, валидни Production Supabase ключове, `NEXT_PUBLIC_APP_URL` = `https://www.3dprintingbg.com`, runtime ключ `rk_live_`, Live акаунт, който **не е** старият Maistorix и не е Sandbox. Билдът мина → всичко е изпълнено |
+| Stripe акаунт | build log: `Stripe Live runtime account verified: acct_1UmJusA0wL1SSeuB` (новият 3DPrintingBG; read-only `GET /v1/account` и `/v1/balance` с runtime ключа, `livemode=true`) — 3 пъти (по една на worker) |
+| Платежни флагове | `CONNECT`, `CARD`, `SUBSCRIPTIONS`, `CREDITS`, `PAID_EMAIL` = **false**; няма `PILOT_SHOPS` — проверено след deployment-а |
+| Зависимости от Maistorix | **Няма**: в `src` и `next.config.ts` няма четене на `STRIPE_SECRET_KEY`, `PRINTINGBG_LEGACY_STRIPE_ACCOUNT`, `STRIPE_MODE=legacy` или legacy модул; старият акаунт се споменава единствено като *отхвърляна* стойност в защитните проверки. (`STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` още съществуват във Vercel, но нищо не ги чете — Етап 4) |
+| Sandbox данни и тайни в публичния bundle | Статично сканиране на `.next/static` от билд на същия код: **0** срещания на `sk_live_`, `rk_live_`, `whsec_`, `sk_test_`, `rk_test_`, `service_role`, `SUPABASE_SERVICE`, `STRIPE_SECRET_KEY`, `PRINTINGBG_ENABLE`, `acct_…` на старата или новата платформа, `aistorix`. Този локален билд е със Sandbox променливи, затова **реалният bundle на новия deployment не е сканиран** — виж 2.3; сканира се на www веднага след promotion |
+
+### 2.3 Pre-promotion smoke — какво не може
+
+Deployment Protection (SSO) връща **302** към вход за **всеки** път на новия URL (`/`, `/listings`, `/api/stripe/webhook`). Не го отслабвах и не създавах bypass токен (в 004C.19 такъв токен не проработи и беше отменен). Затова **не са проверени преди promotion**: HTTP отговорите на новия код, реалният публичен bundle на deployment-а, `/listings`, `/blog`, маршрутите за кредити и Stripe guards. Те са в списъка на Етап 3 и се изпълняват веднага след promotion; при проблем rollback е `vercel promote dpl_8qPkFa3MJXX3qpDyDvuytnFMwL4G` (мигновено, базата не се пипа).
+
+Допълнителна увереност без достъп до URL-а: build guard-ът (горе), Sandbox тестове на същия код (tsc, ESLint 0, 73 успешни тестове, 9/9 и 8/8 за build guard и 004c15, Sandbox билд), и Production базата е вече съвместима с новия код (Етап 1).
+
+### 2.4 Оставащи блокери и одобрения
+
+Блокери: **няма.** Чака се **отделно одобрение за promotion (Етап 3).**
 
 *Без секретни ключове, пароли и лични данни.*
