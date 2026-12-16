@@ -299,6 +299,24 @@ begin
   return public.plan_transition_preview(sid) - 'affected_ids';
 end $$;
 
+-- ===== the hidden-by-limit marker is written only by the plan functions and the service role, never by the seller's own API calls
+-- (same pattern as guard_listing_moderation / guard_listing_entitlements). Without it a seller could relabel an archived listing as "hidden by limit"
+-- (so a later upgrade would re-activate it) or clear the marker on a hidden one. Activation itself stays limited by the listing-limit trigger.
+create or replace function public.guard_listing_hidden_state() returns trigger
+language plpgsql security invoker set search_path = pg_catalog, pg_temp as $$
+begin
+  if current_user not in ('authenticated', 'anon') then return new; end if;
+  if tg_op = 'INSERT' then
+    if new.hidden_reason is not null or new.hidden_at is not null then raise exception 'Protected listing state' using errcode = '42501'; end if;
+  elsif new.hidden_reason is distinct from old.hidden_reason or new.hidden_at is distinct from old.hidden_at then
+    raise exception 'Protected listing state' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.guard_listing_hidden_state() from public, anon, authenticated;
+drop trigger if exists guard_listing_hidden_state on public.listings;
+create trigger guard_listing_hidden_state before insert or update on public.listings for each row execute function public.guard_listing_hidden_state();
+
 do $$
 declare f text;
 begin
