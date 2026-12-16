@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import ts from 'typescript'
+
+// Role ranking comes from the real source file, not a copy.
+const authSource = readFileSync(new URL('../src/lib/admin-auth.ts', import.meta.url), 'utf8')
+const authCode = ts.transpileModule(authSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
+const authExports = {}
+runInNewContext(authCode, { exports: authExports, require: () => ({}) })
+const { hasMinRole } = authExports
+
+// Minimum role each admin API route must demand (moderator < operator < super_admin).
+const EXPECTED = {
+  'listings/[id]/approve': 'moderator',
+  'listings/[id]/flag': 'moderator',
+  'listings/[id]/update': 'operator',
+  'listings/[id]/delete': 'operator',
+  'orders/[id]/status': 'operator',
+  'users/[id]/toggle-deactivate': 'operator',
+  'orders/[id]/delete': 'super_admin',
+  'users/[id]/delete': 'super_admin',
+  'users/[id]/role': 'super_admin',
+  'shops/[id]/plan': 'super_admin',
+  'shops/bulk-plan': 'super_admin',
+  'credits/grant': 'super_admin',
+  'email': 'super_admin',
+  'promo': 'super_admin',
+  'plans': 'super_admin',
+  'services': 'super_admin',
+  'blog': 'super_admin',
+}
+
+function routes(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) routes(path, out)
+    else if (name === 'route.ts') out.push(path)
+  }
+  return out
+}
+const root = new URL('../src/app/api/admin', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
+
+function required(source) {
+  if (/role !== 'super_admin'/.test(source)) return 'super_admin'
+  const m = source.match(/hasMinRole\(role, '(moderator|operator|super_admin)'\)/)
+  return m ? m[1] : null
+}
+
+test('hasMinRole ranks user < moderator < operator < super_admin', () => {
+  const ranks = ['user', 'moderator', 'operator', 'super_admin']
+  for (let i = 0; i < ranks.length; i++) for (let j = 0; j < ranks.length; j++) {
+    assert.equal(hasMinRole(ranks[i], ranks[j]), i >= j, `${ranks[i]} vs ${ranks[j]}`)
+  }
+})
+
+test('every admin API route demands exactly the expected minimum role', () => {
+  const files = routes(root)
+  const seen = new Set()
+  for (const file of files) {
+    const key = relative(root, file).replace(/\\/g, '/').replace(/\/route\.ts$/, '')
+    const source = readFileSync(file, 'utf8')
+    assert.ok(key in EXPECTED, `unlisted admin route: ${key}`)
+    assert.equal(required(source), EXPECTED[key], `${key} must require ${EXPECTED[key]}`)
+    seen.add(key)
+  }
+  for (const key of Object.keys(EXPECTED)) assert.ok(seen.has(key), `missing route file: ${key}`)
+})
+
+test('every exported handler of an admin route reaches a role check before any data access', () => {
+  for (const file of routes(root)) {
+    const source = readFileSync(file, 'utf8')
+    const guardAt = source.search(/getCurrentUserAndRole\(\)/)
+    const dataAt = source.search(/createAdminClient\(\)|from\('/)
+    assert.ok(guardAt !== -1, `${file} has no role lookup`)
+    assert.ok(dataAt === -1 || guardAt < dataAt || /async function (guard|requireSuper|requireAdmin)/.test(source), `${file} touches data before the role check`)
+    assert.ok(/403/.test(source), `${file} never answers 403`)
+  }
+})
+
+test('moderators can flag and approve but not edit, delete or manage', () => {
+  assert.ok(hasMinRole('moderator', 'moderator'))
+  for (const level of ['operator', 'super_admin']) assert.equal(hasMinRole('moderator', level), false)
+})
+
+test('operators cannot reach super_admin actions', () => {
+  assert.ok(hasMinRole('operator', 'operator'))
+  assert.equal(hasMinRole('operator', 'super_admin'), false)
+})
+
+test('admin pages that are super_admin only redirect other roles', () => {
+  for (const page of ['blog', 'email', 'plans', 'promo', 'services']) {
+    const source = readFileSync(new URL(`../src/app/admin/${page}/page.tsx`, import.meta.url), 'utf8')
+    assert.match(source, /role !== 'super_admin'\) redirect\('\/admin'\)/, page)
+  }
+})
