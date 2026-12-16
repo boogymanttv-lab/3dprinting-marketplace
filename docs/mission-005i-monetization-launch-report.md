@@ -1,6 +1,6 @@
 # Mission 005I — Monetization Launch (единен отчет)
 
-**ТЕКУЩ СТАТУС (2026-12-16): 005I-A, 005I-B и 005I-C са завършени; Gate 1, Gate 2 и Gate 3 (стъпки 1 и 2) са ИЗПЪЛНЕНИ: миграция `005i-01` е в Production, `PRINTINGBG_BILLING_LIFECYCLE=true` е активен в `www` (`dpl_FiMUMX1nbRJeQU8PeKcUxwiRgGHL`), `reconcile`/`limits`/`notify` тичат на 15 мин с празни опашки, без промяна по данните, без Stripe писания и без имейли. `PRINTINGBG_FINANCIAL_HEALTH=true` е активен в `www` (`dpl_BF1KLybtpnCBXMq9VyJMVPtn8pY9`; секция C19). Остава единствено потвърждение на първото планирано изпълнение на `financial-health` (05:23 UTC на 2026-12-17). Няма push.** Разделите 1–14 и B1–B12 са историческа записка към момента на съответната фаза; където противоречат на секцията 005I-C, важи 005I-C.
+**ТЕКУЩ СТАТУС (2026-12-16): 005I-A, 005I-B и 005I-C са завършени; Gate 1, Gate 2 и Gate 3 (стъпки 1 и 2) са ИЗПЪЛНЕНИ: миграция `005i-01` е в Production, `PRINTINGBG_BILLING_LIFECYCLE=true` е активен в `www` (`dpl_FiMUMX1nbRJeQU8PeKcUxwiRgGHL`), `reconcile`/`limits`/`notify` тичат на 15 мин с празни опашки, без промяна по данните, без Stripe писания и без имейли. `PRINTINGBG_FINANCIAL_HEALTH=true` е активен в `www` (`dpl_BF1KLybtpnCBXMq9VyJMVPtn8pY9`; секция C19). Gate 4 е изпълнен (GitHub `main` = `7e1c8fe`). Остава единствено потвърждение на първото планирано изпълнение на `financial-health` (05:23 UTC на 2026-12-17).** Разделите 1–14 и B1–B12 са историческа записка към момента на съответната фаза; където противоречат на секцията 005I-C, важи 005I-C.
 Легенда: **PASS** (потвърдено), **FAIL**, **BLOCKED**, **NOT TESTED**. Всеки ред е отбелязан като **ФАКТ** (проверен в тази фаза), **ПРЕДЛОЖЕНИЕ** или **ПРЕДПОЛОЖЕНИЕ** (непроверено).
 
 ## 1. Executive summary (историческо, към 005I-A)
@@ -573,3 +573,12 @@ Rollback на всяка стъпка: премахване на флага + п
 **Състояние на флаговете в Production сега:** `BILLING_LIFECYCLE=true`, `FINANCIAL_HEALTH=true`; всички payment флагове, `PLAN_NOTIFICATIONS`, `PAID_EMAIL`, `PLAN_TRANSITION` — изключени/липсват. Stripe права, Spend Management, платени услуги — непроменени. Без push. **Rollback:** премахване на съответния флаг + deployment/promote, или `vercel promote dpl_FiMUMX1nbRJeQU8PeKcUxwiRgGHL` (само lifecycle) / `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`.
 
 **Следващи стъпки за собственика (извън 005I-C):** (1) да реши за правата на Stripe runtime ключа (Subscriptions Write + Schedules) преди промени на план; (2) GitHub fast-forward на `main` (Gate 4) — не е изпълнен; (3) включване на `PLAN_NOTIFICATIONS`/`PAID_EMAIL` само след отделно одобрение и контролиран тест с `PRINTINGBG_EMAIL_ALLOWLIST`.
+
+
+## C20. Gate 4 — GitHub fast-forward (одобрен от собственика, 2026-12-16)
+
+Преди push: `origin/main` = `ef0b550` (потвърдено с `git fetch` и `git ls-remote`), локалният HEAD `7e1c8fe` е негов наследник (fast-forward възможен), 15 commits, работното копие чисто. Сканиране на добавения diff за тайни (`sk_/rk_live_`, `sk_test_`, `whsec_`, Resend ключ, connection string с парола, JWT): единственото съвпадение е текстът `sk_live_` в прозата на отчета (без стойност) — няма тайни. `git push origin HEAD:main` (без `--force`) → `ef0b550..7e1c8fe`; `git ls-remote` потвърждава `main = 7e1c8fee74d1eacbcf9979f8a345c49f820f21c8`. Автоматичен deploy остава изключен (`vercel.json` `git.deploymentEnabled.main=false`), т.е. push не пуска deployment. Production работи на `dpl_BF1KLybtpnCBXMq9VyJMVPtn8pY9`, чийто код съвпада с `main`, освен по-късни commits само на отчета (docs).
+
+Бележка за реда: проверката за тайни и push бяха в една команда, т.е. сканирането не беше преди push; резултатът е чист, затова няма последици.
+
+Този запис (C20) и обновеният заглавен статус са само локален docs commit след push (не са на `main`, докато собственикът не поиска нов fast-forward).
