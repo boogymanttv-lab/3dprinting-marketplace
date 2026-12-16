@@ -221,7 +221,7 @@ BLOCKED / ръчно (собственикът):
 
 # 005I-B — Stripe Live Configuration
 
-**Състояние: ПОДГОТВЕНА, Live промени НЕ са изпълнени.** Причина: няма одобрение от собственика за групите Live промени, а наличният Stripe конектор е само към sandbox акаунта `acct_1UhCsLPRwYpkvvAO` (livemode=false). Не е искан и не е използван unrestricted ключ. Файлът се допълва след изпълнението от собственика (т. B9).
+**Състояние: Група 1 (каталог) ИЗПЪЛНЕНА на 2026-12-16 след одобрение на собственика („Ти през браузъра“), през Stripe Dashboard в built-in браузъра, влязъл от собственика. Групи 2 (webhook) и 3 (Vercel env) НЕ са изпълнени.** Първоначално: Причина: няма одобрение от собственика за групите Live промени, а наличният Stripe конектор е само към sandbox акаунта `acct_1UhCsLPRwYpkvvAO` (livemode=false). Не е искан и не е използван unrestricted ключ. Файлът се допълва след изпълнението от собственика (т. B9).
 
 ## B1. Потвърден baseline (ФАКТ, 2026-12-16)
 
@@ -245,13 +245,20 @@ BLOCKED / ръчно (собственикът):
 - **Build не съществува под никакво име** (няма друг продукт). Следователно създаването е нужно и не е дубликат.
 - `tax_behavior` на двете съществуващи цени е `unspecified`. За да не се взема данъчно решение преди I-D, новата цена се създава със същото: **Tax behavior = Unspecified, без tax code**. Ако Dashboard изисква избор, спри и ми кажи точния текст на екрана.
 
-## B3. Група 1 — продуктов каталог (ИСКА ОДОБРЕНИЕ; не е изпълнена)
+## B3. Група 1 — продуктов каталог (ИЗПЪЛНЕНА, потвърдена)
+
+**Актуално (ФАКТ, проверено с read-only API след записа):**
+- Създаден `prod_Vp1Ut8iFrYqEh9` „3DPrintingBG Build“, цена **`price_1UnNRbA0wL1SSeuBN02SE9Ay`**: 4,99 EUR, месечна, per_unit, licensed, `tax_behavior=unspecified`, без tax code, без описание, активна. Подписки: 0.
+- `prod_Vnvux1oMGY90Xk` преименуван на „3DPrintingBG Build Pro“; описанието, product ID и цена `price_1UmL0IA0wL1SSeuBwwyAi5Hd` (9,90 €) непроменени.
+- Business `prod_VnvvrfbtsKWEFx` / `price_1UmL0IA0wL1SSeuBvtiV4DS4` (24,90 €): непроменени.
+- Общо в Live: 3 продукта, 3 цени, 0 неактивни, без дубликати. `scripts/production-launch-readonly.ps1 -Mode stripe` показва по една валидна цена за Build/Pro/Business. Webhooks и destinations: не пипани (виж B4).
+- Забележка: Build е без описание (другите две имат български). По желание се добавя по-късно; не влияе на кода.
 
 Dashboard (Live, акаунт `acct_1UmJusA0wL1SSeuB`) → Product catalog:
 
 1. **Add product**: име `3DPrintingBG Build`; описание по желание (напр. „До 10 активни обяви“). Без снимка/годишна цена.
 2. Pricing: Recurring, Standard pricing, **4,99 EUR**, Billing period **Monthly**, Per unit (licensed). Tax behavior: Unspecified. Запази. Без втора цена.
-3. Копирай `price_…` на Build цената (и `prod_…`) и ми ги прати. Лимитът 10 се управлява от платформата — не се въвежда в Stripe (по желание metadata не е нужна; кодът чете лимита от каталога си).
+3. (изпълнено; ID-тата са по-горе) Копирай `price_…` на Build цената (и `prod_…`) и ми ги прати. Лимитът 10 се управлява от платформата — не се въвежда в Stripe (по желание metadata не е нужна; кодът чете лимита от каталога си).
 4. Отвори `prod_Vnvux1oMGY90Xk` → Edit → Name: `3DPrintingBG Build Pro` → Save. Цената и product ID не се пипат.
 5. Business: само погледни, че е 24,90 € monthly и Active. Без промяна.
 
@@ -308,8 +315,8 @@ Dashboard → Developers → Webhooks → `we_1UmxGyA0wL1SSeuBwTAEK9vH` (`…/ap
 |---|---|
 | Baseline и safety gates | PASS |
 | Пълен каталог, без дубликати, Build липсва | PASS |
-| Build 4,99 € създаден | **NOT DONE** (чака одобрение/Dashboard) |
-| Build Pro преименуван | **NOT DONE** |
+| Build 4,99 € създаден | **DONE** `prod_Vp1Ut8iFrYqEh9` / `price_1UnNRbA0wL1SSeuBN02SE9Ay` |
+| Build Pro преименуван | **DONE** (ID-та непроменени) |
 | Business потвърден | PASS (ФАКТ, непроменен) |
 | Webhook 12 → 20 | **NOT DONE** (отделно одобрение) |
 | Runtime права | NOT TESTED |
@@ -325,4 +332,4 @@ Git: HEAD при предаване виж по-долу; remote `ef0b550`; Prod
 
 Собственикът избира: (а) сам изпълнява B3 и праща `prod_…`/`price_…` на Build; или (б) одобрява да изпълня B3 през Dashboard в built-in браузъра (ще е нужно той да е влязъл с акаунта; пароли не въвеждам). После отделни одобрения за B4 и B6. След тях се дописват реалните ID-та и „след“ състоянието тук.
 
-**Статус: BLOCKED (изчаква одобрение и Live достъп за Група 1–3); не е блокер за дизайна на 005I-C.**
+**Статус към момента: Група 1 DONE. Остават Група 2 (webhook) и Група 3 (Vercel env), всяка с отделно одобрение. Финален статус READY FOR 005I-C — след тях.**
