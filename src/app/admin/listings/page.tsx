@@ -17,7 +17,7 @@ export default async function AdminListingsPage({ searchParams }: { searchParams
   const admin = createAdminClient()
   let query = admin
     .from('listings')
-    .select('id, title, price, currency, is_active, moderation_status, moderation_note, created_at, shop:shops(name, slug), category:categories(name)')
+    .select('id, title, price, currency, is_active, archived_at, moderation_status, moderation_note, created_at, shop:shops(name, slug), category:categories(name)')
   // "Модерация": listings a moderator returned to the seller for changes.
   if (flaggedOnly) query = query.eq('moderation_status', 'flagged')
   const { data: listings } = await query
@@ -33,6 +33,7 @@ export default async function AdminListingsPage({ searchParams }: { searchParams
       price: l.price,
       currency: l.currency,
       is_active: l.is_active,
+      archived_at: l.archived_at,
       moderation_status: l.moderation_status,
       moderation_note: l.moderation_note,
       shop_name: shop?.name ?? '—',

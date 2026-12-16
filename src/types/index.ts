@@ -132,6 +132,7 @@ export interface Listing {
   promo_until?: string | null
   view_count: number
   moderation_status: 'active' | 'flagged'
+  archived_at?: string | null
   moderation_note: string | null
   flagged_by: string | null
   flagged_at: string | null

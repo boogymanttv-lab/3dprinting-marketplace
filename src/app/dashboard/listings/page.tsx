@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic'
 
 type Row = {
   id: string; title: string; price: number; currency: string; images: string[] | null
-  is_active: boolean; moderation_status: string | null; moderation_note: string | null
+  is_active: boolean; archived_at: string | null; moderation_status: string | null; moderation_note: string | null
   quantity: number | null; view_count: number | null; created_at: string; updated_at: string | null
   category: { name: string } | null
 }
@@ -45,7 +45,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
 
   const { data, error } = await supabase
     .from('listings')
-    .select('id, title, price, currency, images, is_active, moderation_status, moderation_note, quantity, view_count, created_at, updated_at, category:categories(name)')
+    .select('id, title, price, currency, images, is_active, archived_at, moderation_status, moderation_note, quantity, view_count, created_at, updated_at, category:categories(name)')
     .eq('shop_id', shop.id)
     .eq('is_request_order', false)
     .order('created_at', { ascending: false })
@@ -246,8 +246,10 @@ function Actions({ listing }: { listing: Row }) {
       <Link href={`/dashboard/listings/${listing.id}/edit`} className={iconButton} title="Редактирай" aria-label={`Редактирай „${listing.title}“`}>
         <Edit size={15} aria-hidden="true" />
       </Link>
-      {listing.moderation_status !== 'flagged' && <ArchiveButton listingId={listing.id} isActive={listing.is_active} />}
-      <DeleteButton listingId={listing.id} />
+      {/* Archive/restore is a different, reversible action from delete. A moderator-returned listing that is not archived is
+          edited instead (it cannot be archived or published by the seller); an archived one can be restored to "За редакция". */}
+      {(listing.moderation_status !== 'flagged' || listing.archived_at) && <ArchiveButton listingId={listing.id} isActive={listing.is_active} flagged={listing.moderation_status === 'flagged'} />}
+      <DeleteButton listingId={listing.id} archived={Boolean(listing.archived_at)} />
     </div>
   )
 }

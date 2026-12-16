@@ -5,7 +5,7 @@ import { ListingStatus } from '@/components/listings/ListingStatus'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CheckCircle2, Flag, Pencil, Trash2, ExternalLink } from 'lucide-react'
+import { CheckCircle2, Eraser, Flag, Pencil, Trash2, ExternalLink } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
 import { LISTING_CONFIRMATION, LISTING_REMOVAL_MESSAGES } from '@/lib/listing-removal'
 import type { UserRole } from '@/types'
@@ -16,12 +16,21 @@ export interface AdminListingRow {
   price: number
   currency: string
   is_active: boolean
+  archived_at?: string | null
   moderation_status: 'active' | 'flagged'
   moderation_note: string | null
   shop_name: string
   shop_slug: string
   category_name: string | null
   created_at: string
+}
+
+type PurgePlan = {
+  listing: { id: string; title: string; price: number; currency: string }
+  will_delete: { orders: unknown[]; order_items: number; order_status_notifications: number; order_notifications: number; conversations: unknown[]; messages: number; reviews: unknown[]; request_offers: number; favorites: number }
+  kept_but_detached: { service_orders: number }
+  confirmation: string
+  blockers: string[]
 }
 
 export function AdminListingsTable({ listings, viewerRole }: { listings: AdminListingRow[]; viewerRole: UserRole }) {
@@ -50,6 +59,27 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
     await fetch(`/api/admin/listings/${id}/approve`, { method: 'POST' }).catch(() => null)
     setLoadingId(null)
     router.refresh()
+  }
+
+  // Окончателно почистване на потвърдена тестова обява (само super_admin): преглед на всичко засегнато, после изрично потвърждение.
+  const [purge, setPurge] = useState<{ id: string; plan: PurgePlan | null; error: string | null; typed: string; busy: boolean } | null>(null)
+
+  async function openPurge(id: string) {
+    setPurge({ id, plan: null, error: null, typed: '', busy: true })
+    const response = await fetch(`/api/admin/listings/${id}/purge`).catch(() => null)
+    const body = await response?.json().catch(() => null)
+    setPurge({ id, plan: response?.ok ? body : null, error: response?.ok ? null : (body?.error ?? 'Прегледът не се зареди.'), typed: '', busy: false })
+  }
+
+  async function runPurge() {
+    if (!purge?.plan) return
+    setPurge({ ...purge, busy: true, error: null })
+    const response = await fetch(`/api/admin/listings/${purge.id}/purge`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: purge.typed }),
+    }).catch(() => null)
+    const body = await response?.json().catch(() => null)
+    if (response?.ok) { setPurge(null); alert('Обявата и тестовите ѝ зависимости са изтрити окончателно.'); router.refresh(); return }
+    setPurge({ ...purge, busy: false, error: body?.error ?? 'Изтриването не беше изпълнено.' })
   }
 
   async function handleDelete(id: string) {
@@ -112,11 +142,18 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
                             className="p-1.5 rounded-lg bg-subtle text-muted">
                             <Pencil size={14} />
                           </Link>
-                          <button onClick={() => handleDelete(l.id)} title="Изтрий"
+                          <button onClick={() => handleDelete(l.id)} title="Изтрий (при свързани поръчки обявата само се архивира)"
                             disabled={loadingId === l.id}
                             className="p-1.5 rounded-lg bg-danger-soft text-danger">
                             <Trash2 size={14} />
                           </button>
+                          {viewerRole === 'super_admin' && (
+                            <button onClick={() => openPurge(l.id)} title="Окончателно почистване на тестова обява (само супер админ)"
+                              aria-label="Окончателно почистване на тестова обява"
+                              className="p-1.5 rounded-lg border border-danger/40 text-danger">
+                              <Eraser size={14} />
+                            </button>
+                          )}
                         </>
                       )}
                     </div>
@@ -127,6 +164,51 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
           </table>
         </div>
       </div>
+
+      {purge && (
+        <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.6)' }}>
+          <div role="dialog" aria-modal="true" aria-label="Окончателно почистване" className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-white p-6">
+            <h3 className="mb-3 flex items-center gap-2 text-lg font-bold text-danger"><Eraser size={18} /> Окончателно почистване</h3>
+            {purge.busy && !purge.plan && <p className="text-sm text-muted">Зареждане на засегнатите записи…</p>}
+            {purge.error && <p role="alert" className="mb-3 rounded-lg bg-danger-soft p-3 text-sm text-danger">{purge.error}</p>}
+            {purge.plan && (
+              <>
+                <p className="text-sm text-ink"><strong>{purge.plan.listing.title}</strong> · {purge.plan.listing.price} {purge.plan.listing.currency}</p>
+                <p className="mt-1 text-xs text-muted">Само за потвърдени тестови обяви. Действието е необратимо (пази се само запис кой и кога го е извършил).</p>
+                <h4 className="mt-4 text-sm font-semibold text-ink">Ще бъдат изтрити</h4>
+                <ul className="mt-1 list-disc pl-5 text-sm text-ink">
+                  <li>обявата (1)</li>
+                  <li>поръчки: {purge.plan.will_delete.orders.length} (редове: {purge.plan.will_delete.order_items}, известия: {purge.plan.will_delete.order_status_notifications + purge.plan.will_delete.order_notifications})</li>
+                  <li>разговори: {purge.plan.will_delete.conversations.length} (съобщения: {purge.plan.will_delete.messages})</li>
+                  <li>ревюта: {purge.plan.will_delete.reviews.length}, оферти: {purge.plan.will_delete.request_offers}, любими: {purge.plan.will_delete.favorites}</li>
+                </ul>
+                <p className="mt-2 text-xs text-muted">Остават непроменени (само се отделят от обявата): поръчки за услуги — {purge.plan.kept_but_detached.service_orders}.</p>
+                {purge.plan.blockers.length > 0 ? (
+                  <div role="alert" className="mt-4 rounded-lg border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
+                    <p className="font-semibold">Изтриването е блокирано:</p>
+                    <ul className="mt-1 list-disc pl-5">{purge.plan.blockers.map(b => <li key={b}>{b}</li>)}</ul>
+                  </div>
+                ) : (
+                  <label className="mt-4 block text-sm text-ink">
+                    За потвърждение въведи <code className="rounded bg-subtle px-1">{purge.plan.confirmation}</code>
+                    <input value={purge.typed} onChange={e => setPurge({ ...purge, typed: e.target.value })} autoComplete="off"
+                      className="mt-1 w-full rounded-lg border border-line bg-subtle px-3 py-2 text-sm outline-none" />
+                  </label>
+                )}
+              </>
+            )}
+            <div className="mt-5 flex gap-3">
+              <button onClick={() => setPurge(null)} className="flex-1 rounded-xl border border-line py-2.5 text-sm font-semibold text-muted hover:text-ink">Отказ</button>
+              {purge.plan && purge.plan.blockers.length === 0 && (
+                <button onClick={runPurge} disabled={purge.busy || purge.typed !== purge.plan.confirmation}
+                  className="flex-1 rounded-xl bg-danger py-2.5 text-sm font-bold text-white disabled:opacity-40">
+                  {purge.busy ? 'Изтриване…' : 'Изтрий окончателно'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {flagModalId && (
         <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.6)' }}>

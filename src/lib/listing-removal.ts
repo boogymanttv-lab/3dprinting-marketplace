@@ -22,13 +22,13 @@ export const LISTING_REFERENCES: ReadonlyArray<readonly [string, string]> = [
 
 export const LISTING_REMOVAL_MESSAGES: Record<ListingRemoval | 'error', string> = {
   deleted: 'Обявата е изтрита.',
-  archived: 'Обявата има свързани поръчки или разговори и не може да бъде изтрита, за да се запази историята. Архивирахме я: скрита е от сайта, а поръчките и плащанията остават непроменени.',
+  archived: 'Обявата има свързани поръчки или разговори и не може да бъде изтрита окончателно, за да се запази историята. Архивирахме я: вече е в раздел „Архивирана“, скрита е от сайта и не заема място от лимита, а поръчките и плащанията остават непроменени.',
   not_found: 'Обявата не е намерена.',
   error: 'Не успяхме да премахнем обявата. Опитай отново след малко.',
 }
 
 export const LISTING_CONFIRMATION =
-  'Изтриване на обявата? Ако има свързани поръчки, тя ще бъде само архивирана (скрита от сайта), а историята на поръчките и плащанията се запазва.'
+  'Изтриване на обявата? Ако няма свързани поръчки, тя се изтрива окончателно. Ако има, ще бъде само архивирана (раздел „Архивирана“), а историята на поръчките и плащанията се запазва.'
 
 async function hasReferences(db: Db, listingId: string) {
   for (const [table, column] of LISTING_REFERENCES) {
@@ -49,8 +49,9 @@ export async function removeListing(db: Db, listingId: string, shopId: string | 
 
   const archive = async (): Promise<ListingRemoval> => {
     // Archiving must NOT touch moderation_status: clearing it would let an owner undo a moderator's flag
-    // (archive, then re-activate). A flagged listing stays flagged until it is edited or an admin clears it.
-    let update = db.from('listings').update({ is_active: false }).eq('id', listingId)
+    // (archive, then re-activate). A flagged listing stays flagged until a moderator approves it; archived_at (005F)
+    // is what makes the listing show as "Архивирана" instead of "За редакция".
+    let update = db.from('listings').update({ is_active: false, archived_at: new Date().toISOString() }).eq('id', listingId)
     if (shopId) update = update.eq('shop_id', shopId)
     const { error } = await update
     if (error) throw error

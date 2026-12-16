@@ -18,6 +18,7 @@ const EXPECTED = {
   'listings/[id]/flag': 'moderator',
   'listings/[id]/update': 'operator',
   'listings/[id]/delete': 'operator',
+  'listings/[id]/purge': 'super_admin',
   'orders/[id]/status': 'operator',
   'users/[id]/toggle-deactivate': 'operator',
   'orders/[id]/delete': 'super_admin',

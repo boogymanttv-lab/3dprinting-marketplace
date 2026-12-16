@@ -23,7 +23,7 @@ export async function POST(
   // Get current state
   const { data: listing } = await supabase
     .from('listings')
-    .select('is_active, moderation_status')
+    .select('is_active, moderation_status, archived_at')
     .eq('id', id)
     .eq('shop_id', shop.id)
     .maybeSingle()
@@ -31,12 +31,19 @@ export async function POST(
   if (!listing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const base0 = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
-  // A listing returned by a moderator goes back online through an edit, not a toggle.
+  const admin = createAdminClient()
+
+  // A listing returned by a moderator never goes online through a toggle; a moderator must approve it.
   if (!listing.is_active && listing.moderation_status === 'flagged') {
+    // Archived by the seller: "restore" only lifts the archive marker, the listing returns to "За редакция"
+    // (still hidden, flag and note untouched). Not archived: it is already in "За редакция", go and edit it.
+    if (listing.archived_at) {
+      const { error } = await admin.from('listings').update({ archived_at: null }).eq('id', id).eq('shop_id', shop.id)
+      if (error) return NextResponse.json({ error: 'Обявата не беше обновена.' }, { status: 409 })
+      return NextResponse.redirect(new URL('/dashboard/listings?status=needs_edit', base0), { status: 303 })
+    }
     return NextResponse.redirect(new URL(`/dashboard/listings/${id}/edit`, base0), { status: 303 })
   }
-
-  const admin = createAdminClient()
 
   // Активиране на скрита обява — не позволяваме да надвишава лимита на плана
   if (!listing.is_active) {
@@ -63,7 +70,7 @@ export async function POST(
 
   const { error } = await admin
     .from('listings')
-    .update({ is_active: !listing.is_active })
+    .update(listing.is_active ? { is_active: false, archived_at: new Date().toISOString() } : { is_active: true, archived_at: null })
     .eq('id', id)
     .eq('shop_id', shop.id)
 
