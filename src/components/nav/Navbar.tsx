@@ -128,6 +128,11 @@ export function Navbar() {
   const requestHref = '/requests/new'
   const addListingHref = newListingHref({ signedIn: !!user, hasShop: hasShop || !shopChecked })
   const unreadMessages = feed?.unreadMessages ?? 0
+  // Makers-to-be see a visible way in; people who already have a shop see the usual links.
+  const joinLink = (!user || (shopChecked && !hasShop))
+    ? [{ href: '/plans', label: user ? 'Отвори магазин' : 'Стани производител', match: (p: string) => p === '/plans' || p.startsWith('/open-shop'), wide: false, join: true }]
+    : []
+  const desktopLinks = [...PRIMARY_LINKS.filter(l => l.href !== '/requests' && l.href !== '/how-it-works'), ...joinLink]
 
   const accountLinks = user ? [
     { href: '/account', label: 'Моят профил', icon: UserIcon },
@@ -152,10 +157,10 @@ export function Navbar() {
           {/* Desktop navigation */}
           <nav aria-label="Основна навигация" className="hidden flex-1 items-center lg:flex">
             <ul className="flex items-center gap-1">
-              {PRIMARY_LINKS.map(link => {
+              {desktopLinks.map(link => {
                 const active = link.match(pathname)
                 return (
-                  <li key={link.href} className={cn(link.wide && (user ? 'hidden 2xl:block' : 'hidden xl:block'))}>
+                  <li key={link.href} className={cn(link.wide && 'hidden xl:block', 'join' in link && link.join === true && 'hidden min-[1100px]:block')}>
                     <Link
                       href={link.href}
                       aria-current={active ? 'page' : undefined}
@@ -178,7 +183,7 @@ export function Navbar() {
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Търсене"
-              className="inline-flex size-10 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle"
+              className="hidden size-10 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle md:inline-flex"
             >
               <Search size={19} strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -197,8 +202,6 @@ export function Navbar() {
                 <NotificationBell feed={feed} pathname={pathname} />
               </>
             )}
-
-            {user && <div className="md:hidden"><NotificationBell feed={feed} pathname={pathname} /></div>}
 
             <CartButton />
 
@@ -254,25 +257,14 @@ export function Navbar() {
               </Link>
             )}
 
-            {(!user || (shopChecked && !hasShop)) && (
-              <Link href="/plans" className="ml-1 hidden h-10 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap text-ink transition-colors hover:bg-subtle xl:inline-flex">
-                {user ? 'Отвори магазин' : 'Стани производител'}
-              </Link>
-            )}
-
-            <ButtonLink href={addListingHref} variant="secondary" size="sm" className="ml-1 hidden sm:inline-flex"
+            <ButtonLink href={addListingHref} variant="secondary" size="sm" className="ml-1 hidden xl:inline-flex"
               leading={<Plus size={15} aria-hidden="true" />}>
               Нова обява
             </ButtonLink>
             <Link href={addListingHref} aria-label="Нова обява"
-              className="inline-flex size-10 items-center justify-center rounded-lg border border-line text-ink transition-colors hover:bg-subtle sm:hidden">
+              className="inline-flex size-10 items-center justify-center rounded-lg border border-line text-ink transition-colors hover:bg-subtle xl:hidden">
               <Plus size={18} aria-hidden="true" />
             </Link>
-
-            <ButtonLink href={requestHref} variant="accent" size="sm" className="ml-1 hidden md:inline-flex"
-              trailing={<ArrowRight size={15} aria-hidden="true" />}>
-              Заяви изработка
-            </ButtonLink>
 
             <button
               type="button"
@@ -296,6 +288,11 @@ export function Navbar() {
       {/* Mobile and tablet menu */}
       <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} title="Меню" variant="sheet">
         <nav aria-label="Мобилна навигация" className="flex flex-col gap-6">
+          <button type="button" onClick={() => { setMenuOpen(false); setSearchOpen(true) }}
+            className="flex h-11 items-center gap-2 rounded-lg border border-line px-3 text-left text-[15px] text-muted">
+            <Search size={17} aria-hidden="true" /> Търсене в каталога
+          </button>
+
           <ButtonLink href={requestHref} variant="accent" size="lg" className="w-full" onClick={() => setMenuOpen(false)}
             trailing={<ArrowRight size={16} aria-hidden="true" />}>
             Заяви изработка

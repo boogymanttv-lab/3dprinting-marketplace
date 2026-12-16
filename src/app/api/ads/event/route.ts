@@ -6,7 +6,7 @@ import { createRateLimiter } from '@/lib/ads'
 // Aggregate ad counters. Stores only a per-campaign daily total: no IP, no user id, no cookie. The IP is used
 // for an in-memory limit only (hashed with a per-process salt, never persisted).
 const salt = Math.random().toString(36)
-const perVisitor = createRateLimiter(30, 60_000)
+const perVisitor = createRateLimiter(10, 60_000)
 const perCampaign = createRateLimiter(600, 60_000)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

@@ -24,13 +24,14 @@ export function AdsAdmin({ rows, shops }: { rows: AdRow[]; shops: { id: string; 
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    const form = e.currentTarget // React clears currentTarget after the first await
     setBusy(true); setError('')
-    const fd = new FormData(e.currentTarget)
+    const fd = new FormData(form)
     for (const key of ['starts_at', 'ends_at']) { const v = String(fd.get(key) ?? ''); if (v) fd.set(key, new Date(v).toISOString()) }
     const res = await fetch('/api/admin/ads', { method: 'POST', body: fd })
     setBusy(false)
     if (!res.ok) { setError((await res.json().catch(() => null))?.error ?? 'Кампанията не беше записана.'); return }
-    e.currentTarget.reset(); setLocalPreview(null); router.refresh()
+    form.reset(); setLocalPreview(null); router.refresh()
   }
 
   async function patch(id: string, body: Record<string, string>) {
