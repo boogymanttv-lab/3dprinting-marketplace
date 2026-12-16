@@ -1,0 +1,50 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { sellerTypeLabels, verificationLabels, VERIFICATION_STATUSES, type SellerTypeState, type VerificationStatus } from '@/lib/foundation/seller'
+
+export interface SellerRow { shop_id: string; name: string; slug: string; seller_type: SellerTypeState; verification_status: VerificationStatus; declared_trader: boolean | null; declared_at: string | null }
+
+export function SellerVerificationTable({ rows }: { rows: SellerRow[] }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+
+  async function setStatus(id: string, status: VerificationStatus) {
+    setBusy(id); setMessage(null)
+    const res = await fetch(`/api/admin/sellers/${id}/verification`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) })
+    setBusy(null)
+    if (res.ok) router.refresh(); else setMessage('Статусът не беше записан.')
+  }
+
+  return (
+    <div>
+      {message && <p role="status" className="mb-3 text-sm text-danger">{message}</p>}
+      <div className="overflow-x-auto rounded-xl border border-line bg-white">
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs text-muted">
+            <tr><th className="p-3 font-medium">Магазин</th><th className="p-3 font-medium">Тип</th><th className="p-3 font-medium">Декларация</th><th className="p-3 font-medium">Статус</th></tr>
+          </thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.shop_id} className="border-t border-line">
+                <td className="p-3 font-medium text-ink">{r.name}</td>
+                <td className="p-3">{sellerTypeLabels[r.seller_type]}</td>
+                <td className="p-3 text-muted">{r.declared_at ? `${r.declared_trader ? 'Търговец' : 'Нетърговец'} · ${new Date(r.declared_at).toLocaleDateString('bg-BG')}` : '—'}</td>
+                <td className="p-3">
+                  <label className="sr-only" htmlFor={`st-${r.shop_id}`}>Статус на {r.name}</label>
+                  <select id={`st-${r.shop_id}`} value={r.verification_status} disabled={busy === r.shop_id}
+                    onChange={e => setStatus(r.shop_id, e.target.value as VerificationStatus)}
+                    className="rounded-lg border border-line bg-white px-2 py-1 text-sm">
+                    {VERIFICATION_STATUSES.map(s => <option key={s} value={s}>{verificationLabels[s]}</option>)}
+                  </select>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}

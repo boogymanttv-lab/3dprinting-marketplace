@@ -18,7 +18,7 @@ export async function POST(
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { data: shop } = await supabase
-    .from('shops')
+    .from('my_shop')
     .select('id')
     .eq('owner_id', user.id)
     .maybeSingle()

@@ -1,0 +1,78 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { Save } from 'lucide-react'
+import { Field, Input } from '@/components/ui/Input'
+import { buttonClass } from '@/components/ui/Button'
+import { SELLER_TYPES, sellerTypeLabels, verificationLabels, type SellerType, type SellerTypeState, type VerificationStatus } from '@/lib/foundation/seller'
+
+interface StatusData {
+  enabled: boolean; shopId?: string
+  profile?: { seller_type: SellerTypeState; verification_status: VerificationStatus; declared_trader: boolean | null } | null
+  private?: { legal_name: string | null; legal_address: string | null; tin: string | null; contact_email: string | null } | null
+  declaration?: { id: string; version: number; body: string } | null
+}
+
+/** U2: seller type + declaration + private details. Invisible unless the `seller_type_form` rule is on and a declaration text is ACTIVE. */
+export function SellerStatusPanel() {
+  const [data, setData] = useState<StatusData | null>(null)
+  const [type, setType] = useState<SellerType | ''>('')
+  const [agree, setAgree] = useState(false)
+  const [priv, setPriv] = useState({ legal_name: '', legal_address: '', tin: '', contact_email: '' })
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/seller/status').then(r => r.ok ? r.json() : null).then((d: StatusData | null) => {
+      if (!d?.enabled) return
+      setData(d)
+      if (d.profile && d.profile.seller_type !== 'unset') setType(d.profile.seller_type)
+      if (d.private) setPriv({ legal_name: d.private.legal_name ?? '', legal_address: d.private.legal_address ?? '', tin: d.private.tin ?? '', contact_email: d.private.contact_email ?? '' })
+    }).catch(() => {})
+  }, [])
+
+  if (!data?.enabled || !data.declaration || !data.shopId) return null
+  const trader = type === 'trader_individual' || type === 'trader_company'
+
+  async function save() {
+    if (!type || !agree || !data?.declaration || !data.shopId) return
+    setBusy(true); setMsg(null)
+    const p = await fetch('/api/seller/private', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(priv) })
+    const d = await fetch('/api/seller/declare', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ shopId: data.shopId, sellerType: type, declaredTrader: trader, declarationId: data.declaration.id }) })
+    setBusy(false)
+    setMsg(p.ok && d.ok ? { ok: true, text: 'Декларацията е записана. Статусът ти остава „Непотвърден“, докато не бъде прегледан.' } : { ok: false, text: 'Не успяхме да запишем данните. Опитай отново.' })
+  }
+
+  const status = data.profile?.verification_status ?? 'unconfirmed'
+  return (
+    <section aria-label="Статут на производителя" className="mt-6 space-y-4 rounded-xl border border-line bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold text-ink">Статут на производителя</h3>
+        <span className="text-xs text-muted">Проверка: {verificationLabels[status]}</span>
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="sr-only">Тип производител</legend>
+        {SELLER_TYPES.map(t => (
+          <label key={t} className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+            <input type="radio" name="seller_type" value={t} checked={type === t} onChange={() => setType(t)} /> {sellerTypeLabels[t]}
+          </label>
+        ))}
+      </fieldset>
+      {trader && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={type === 'trader_company' ? 'Наименование на фирмата' : 'Име'}>{f => <Input {...f} value={priv.legal_name} onChange={e => setPriv(v => ({ ...v, legal_name: e.target.value }))} />}</Field>
+          <Field label="Адрес за кореспонденция">{f => <Input {...f} value={priv.legal_address} onChange={e => setPriv(v => ({ ...v, legal_address: e.target.value }))} />}</Field>
+          <Field label="ЕИК / ТИН" hint="Не се показва публично.">{f => <Input {...f} value={priv.tin} onChange={e => setPriv(v => ({ ...v, tin: e.target.value }))} />}</Field>
+          <Field label="Имейл за контакт">{f => <Input {...f} type="email" value={priv.contact_email} onChange={e => setPriv(v => ({ ...v, contact_email: e.target.value }))} />}</Field>
+        </div>
+      )}
+      <div className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-subtle p-3 text-xs leading-relaxed text-muted">{data.declaration.body}</div>
+      <label className="flex cursor-pointer items-start gap-2 text-sm text-ink">
+        <input type="checkbox" className="mt-0.5" checked={agree} onChange={e => setAgree(e.target.checked)} /> Декларирам, че данните са верни.
+      </label>
+      {msg && <p role="status" className={msg.ok ? 'text-sm text-success' : 'text-sm text-danger'}>{msg.text}</p>}
+      <button onClick={save} disabled={busy || !type || !agree} className={buttonClass('primary', 'md')}><Save size={15} /> {busy ? 'Запазване...' : 'Запази декларацията'}</button>
+    </section>
+  )
+}

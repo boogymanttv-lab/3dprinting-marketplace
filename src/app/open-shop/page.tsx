@@ -42,7 +42,7 @@ function OpenShopForm() {
     const supabase = createClient()
     supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return
-      const { data: shop } = await supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
+      const { data: shop } = await supabase.from('my_shop').select('id').eq('owner_id', user.id).maybeSingle()
       if (shop) router.replace('/dashboard')
     })
   }, [router])

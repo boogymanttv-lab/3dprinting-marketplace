@@ -28,12 +28,14 @@ export async function POST(
   // Get order with buyer info
   const { data: order } = await supabase
     .from('orders')
-    .select('*, shop:shops(owner_id, name)')
+    .select('*, shop:shops(name)')
     .eq('id', id)
     .maybeSingle()
 
   if (!order) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  if (order.shop?.owner_id !== user.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  // owner_id is not readable by browser roles: resolve the seller server-side
+  const { data: ownerRow } = await createAdminClient().from('shops').select('owner_id').eq('id', order.shop_id).maybeSingle()
+  if (!ownerRow || ownerRow.owner_id !== user.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const allowed = VALID_TRANSITIONS[order.status] ?? []
   if (!allowed.includes(newStatus)) return NextResponse.json({ error: 'Invalid transition' }, { status: 400 })

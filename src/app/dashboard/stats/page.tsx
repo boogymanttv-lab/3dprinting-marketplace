@@ -16,7 +16,7 @@ export default async function StatsPage() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?redirectTo=/dashboard/stats')
 
-  const { data: shop } = await supabase.from('shops').select('id, total_sales').eq('owner_id', user.id).maybeSingle()
+  const { data: shop } = await supabase.from('my_shop').select('id, total_sales').eq('owner_id', user.id).maybeSingle()
   if (!shop) redirect('/open-shop')
 
   const [{ data: listings }, { data: orders }, { data: offers }] = await Promise.all([

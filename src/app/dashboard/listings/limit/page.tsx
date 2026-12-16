@@ -12,7 +12,7 @@ export default async function LimitChoicePage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?redirectTo=/dashboard/listings/limit')
-  const { data: shop } = await supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
+  const { data: shop } = await supabase.from('my_shop').select('id').eq('owner_id', user.id).maybeSingle()
   if (!shop) redirect('/open-shop')
   const admin = createAdminClient()
   const transition = await shopTransition(admin, shop.id)

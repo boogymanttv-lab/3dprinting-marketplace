@@ -15,7 +15,7 @@ export default async function PaymentsPage() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?redirectTo=/dashboard/payments')
 
-  const { data: shop } = await supabase.from('shops').select('id, name').eq('owner_id', user.id).maybeSingle()
+  const { data: shop } = await supabase.from('my_shop').select('id, name').eq('owner_id', user.id).maybeSingle()
   if (!shop) redirect('/open-shop')
 
   const [{ data: orders }, finance] = await Promise.all([

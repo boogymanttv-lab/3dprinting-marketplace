@@ -69,7 +69,7 @@ export function Navbar() {
   useEffect(() => {
     if (!user) return
     Promise.all([
-      supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle(),
+      supabase.from('my_shop').select('id').eq('owner_id', user.id).maybeSingle(),
       supabase.rpc('read_own_profile_settings').maybeSingle<{ role: string }>(),
     ]).then(([shop, profile]) => {
       if (activeUserId.current !== user.id) return
@@ -81,7 +81,7 @@ export function Navbar() {
 
   useEffect(() => {
     if (!user || hasShop) return
-    supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
+    supabase.from('my_shop').select('id').eq('owner_id', user.id).maybeSingle()
       .then(({ data }) => { if (data && activeUserId.current === user.id) setHasShop(true) })
   }, [hasShop, pathname, supabase, user])
 

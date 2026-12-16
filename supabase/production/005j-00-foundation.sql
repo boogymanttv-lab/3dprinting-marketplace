@@ -285,7 +285,8 @@ create policy "shop_private owner delete" on public.shop_private for delete to a
 revoke all on public.shop_private from anon;
 
 -- explicit allow-list: no owner_id, phone, company/EIK/VAT, Stripe identifiers or billing state. The badge stays NULL while the rule is off.
-create or replace view public.shops_public as
+drop view if exists public.shops_public;
+create view public.shops_public as
 select s.id, s.slug, s.name, s.description, s.logo_url, s.banner_url, s.city, s.website, s.rating, s.review_count, s.total_sales,
   s.is_active, s.created_at,
   case when (select enabled from public.legal_rules where key = 'show_seller_badge') then sp.seller_type end as seller_type,
@@ -296,5 +297,13 @@ grant select on public.shops_public to anon, authenticated;
 -- anonymous visitors reach none of the private tables (RLS already filters; this removes the privilege too)
 revoke all on public.consent_records, public.audit_log, public.seller_profiles, public.seller_declarations, public.legal_rules from anon;
 revoke usage on sequence public.audit_log_id_seq, public.consent_records_id_seq from anon, authenticated;
+
+-- explicit Data API grants (new tables are NOT exposed to the browser roles by default); RLS still decides the rows
+grant select on public.legal_rules, public.seller_profiles, public.seller_declarations, public.audit_log, public.consent_records to authenticated;
+grant select on public.legal_declarations to anon, authenticated;
+grant select, insert, update, delete on public.shop_private to authenticated;
+-- the server (service_role) needs explicit grants too on projects where new tables are not auto-granted
+grant all on public.legal_rules, public.legal_declarations, public.seller_profiles, public.seller_declarations, public.audit_log, public.consent_records, public.shop_private to service_role;
+grant usage, select on sequence public.audit_log_id_seq, public.consent_records_id_seq to service_role;
 
 commit;

@@ -44,7 +44,7 @@ export default async function OrdersPage({ searchParams }: Props) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?redirectTo=/dashboard/orders')
 
-  const { data: shop } = await supabase.from('shops').select('id, name').eq('owner_id', user.id).maybeSingle()
+  const { data: shop } = await supabase.from('my_shop').select('id, name').eq('owner_id', user.id).maybeSingle()
   if (!shop) redirect('/open-shop')
 
   // Buyer contact needs the admin client (profiles columns are not granted to other users); scoped to this shop.

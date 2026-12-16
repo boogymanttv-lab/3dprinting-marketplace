@@ -24,7 +24,7 @@ export default async function DashboardPage() {
   if (!user) redirect('/login?redirectTo=/dashboard')
 
   const { data: shop } = await supabase
-    .from('shops')
+    .from('my_shop')
     .select('*, plan:plans(*)')
     .eq('owner_id', user.id)
     .maybeSingle()

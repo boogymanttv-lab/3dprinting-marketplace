@@ -1,6 +1,7 @@
 import { findCityByName } from '@/lib/cities'
 import { metaDescription } from '@/lib/seo'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ListingCard } from '@/components/listings/ListingCard'
@@ -11,6 +12,7 @@ import Image from 'next/image'
 import { MapPin, Star, Package, ShoppingBag, ExternalLink, CalendarDays, FileText, Flag, PencilRuler, Store } from 'lucide-react'
 import { ShareButton, PhoneReveal } from './StoreActions'
 import { ShopBadges } from '@/components/shops/ShopBadge'
+import { SellerBadge } from '@/components/seller/SellerBadge'
 import { Container } from '@/components/ui/Layout'
 import { ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/States'
@@ -23,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const supabase = await createClient()
 
   const { data: shop, error } = await supabase
-    .from('shops')
+    .from('shops_public')
     .select('name, description, city, logo_url, banner_url')
     .eq('slug', slug)
     .eq('is_active', true)
@@ -61,14 +63,18 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
   const supabase = await createClient()
 
   const { data: shop, error } = await supabase
-    .from('shops')
-    .select('*, owner:profiles(full_name, created_at)')
+    .from('shops_public')
+    .select('id, slug, name, description, logo_url, banner_url, city, phone, website, company_name, eik, rating, review_count, total_sales, is_active, created_at, verified_at, top_at, stripe_connect_charges_enabled, seller_type, declared_trader')
     .eq('slug', slug)
     .eq('is_active', true)
     .maybeSingle()
 
   if (error) throw error
   if (!shop) notFound()
+
+  // owner_id is private: the member-since date is resolved server-side
+  const { data: ownerRow } = await createAdminClient().from('shops').select('owner:profiles(created_at)').eq('id', shop.id).maybeSingle()
+  const owner = (Array.isArray(ownerRow?.owner) ? ownerRow?.owner[0] : ownerRow?.owner) as { created_at?: string } | null | undefined
 
   const city = findCityByName(shop.city)
   const [{ data: listings, error: listingError }, { data: reviews }, { data: ratings }] = await Promise.all([
@@ -168,6 +174,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-2xl leading-tight font-semibold tracking-[-0.02em] text-ink md:text-[32px]">{shop.name}</h1>
                   <ShopBadges shop={shop} />
+                  <SellerBadge type={shop.seller_type} />
                 </div>
                 <ul className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
                   {shop.city && (
@@ -284,10 +291,10 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
           <section aria-labelledby="store-about" className="rounded-xl border border-line p-5">
             <h2 id="store-about" className="text-sm font-medium text-ink">За магазина</h2>
             <dl className="mt-3 space-y-3 text-sm">
-              {shop.owner?.created_at && (
+              {owner?.created_at && (
                 <div className="flex items-start gap-2.5">
                   <CalendarDays size={15} aria-hidden="true" className="mt-0.5 text-muted" />
-                  <div><dt className="sr-only">В платформата от</dt><dd className="text-ink">В платформата от {formatDate(shop.owner.created_at)}</dd></div>
+                  <div><dt className="sr-only">В платформата от</dt><dd className="text-ink">В платформата от {formatDate(owner.created_at)}</dd></div>
                 </div>
               )}
               {shop.city && (

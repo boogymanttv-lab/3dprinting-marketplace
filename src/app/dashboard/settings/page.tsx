@@ -13,6 +13,7 @@ import { buttonClass } from '@/components/ui/Button'
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
 import { cn } from '@/lib/utils'
 import { syncShopCaches } from '@/lib/client-cache-sync'
+import { SellerStatusPanel } from '@/components/seller/SellerStatusPanel'
 
 type Tab = 'profile' | 'shop' | 'company' | 'billing' | 'password'
 
@@ -93,7 +94,7 @@ export default function SettingsPage() {
       }
 
       const { data: shopData } = await supabase
-        .from('shops')
+        .from('my_shop')
         .select('*, plan:plans(name, price_monthly, price_yearly)')
         .eq('owner_id', user.id)
         .maybeSingle()
@@ -507,6 +508,7 @@ export default function SettingsPage() {
               className={buttonClass('primary', 'md')}>
               <Save size={15} /> {loading ? 'Запазване...' : 'Запази промените'}
             </button>
+            <SellerStatusPanel />
           </>
         )}
 

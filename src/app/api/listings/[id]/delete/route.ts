@@ -17,7 +17,7 @@ export async function POST(
 
   // Verify ownership
   const { data: shop } = await supabase
-    .from('shops')
+    .from('my_shop')
     .select('id')
     .eq('owner_id', user.id)
     .maybeSingle()

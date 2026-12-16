@@ -1,7 +1,6 @@
 import {
   BarChart3, Bell, ClipboardList, FileText, Gift, Megaphone, Heart, Inbox, Layers, LayoutDashboard, Mail, MessageCircle,
-  Package, Settings, ShieldAlert, ShoppingBag, Star, Store, Users, Wallet, type LucideIcon,
-} from 'lucide-react'
+  Package, Settings, ShieldAlert, ShoppingBag, Star, Store, Users, Wallet, type LucideIcon, ShieldCheck } from 'lucide-react'
 import type { UserRole } from '@/types'
 
 export type DashboardArea = 'buyer' | 'maker' | 'admin'
@@ -88,6 +87,8 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
       ...(atLeast(role, 'operator') ? [
         { href: '/admin/users', label: 'Потребители', icon: Users },
         { href: '/admin/shops', label: 'Магазини', icon: Store },
+        { href: '/admin/sellers', label: 'Статут на производителите', icon: ShieldCheck },
+        { href: '/admin/legal', label: 'Правни текстове', icon: FileText },
       ] : []),
       { href: '/admin/listings', label: 'Обяви', icon: Package, match: ['/admin/listings/'] },
       ...(atLeast(role, 'operator') ? [

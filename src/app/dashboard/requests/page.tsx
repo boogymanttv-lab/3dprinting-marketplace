@@ -26,7 +26,7 @@ export default async function DashboardRequestsPage({ searchParams }: Props) {
   if (!user) redirect('/login?redirectTo=/dashboard/requests')
 
   const { data: shop } = await supabase
-    .from('shops')
+    .from('my_shop')
     .select('id, name')
     .eq('owner_id', user.id)
     .maybeSingle()

@@ -15,14 +15,14 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
   // 005H: the seller saved the shop's public data (name, description, city, logo, banner) in the browser: rebuild the shop pages.
   if (body?.shop === true) {
-    const { data: own } = await supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
+    const { data: own } = await supabase.from('my_shop').select('id').eq('owner_id', user.id).maybeSingle()
     if (!own) return NextResponse.json({ error: 'No shop' }, { status: 403 })
     return NextResponse.json({ success: true, ...syncPublicShops() })
   }
   const listingId = typeof body?.listingId === 'string' && UUID.test(body.listingId) ? body.listingId : null
   if (!listingId) return NextResponse.json({ error: 'Невалидна обява.' }, { status: 400 })
 
-  const { data: shop } = await supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
+  const { data: shop } = await supabase.from('my_shop').select('id').eq('owner_id', user.id).maybeSingle()
   if (!shop) return NextResponse.json({ error: 'No shop' }, { status: 403 })
   const { data: listing } = await createAdminClient().from('listings').select('id').eq('id', listingId).eq('shop_id', shop.id).maybeSingle()
   if (!listing) return NextResponse.json({ error: 'Not found' }, { status: 404 })

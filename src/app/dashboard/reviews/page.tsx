@@ -24,7 +24,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
   if (!user) redirect('/login?redirectTo=/dashboard/reviews')
 
   const { data: shop } = await supabase
-    .from('shops')
+    .from('my_shop')
     .select('id, name, rating, review_count')
     .eq('owner_id', user.id)
     .maybeSingle()

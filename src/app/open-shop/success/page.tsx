@@ -22,7 +22,7 @@ function SuccessContent() {
       if (!user) return
 
       const { data: shop } = await supabase
-        .from('shops')
+        .from('my_shop')
         .select('slug')
         .eq('owner_id', user.id)
         .maybeSingle()

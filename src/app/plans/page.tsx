@@ -26,7 +26,7 @@ export default async function PlansPage({
   // Ако потребителят вече има магазин, планът е смяна/надграждане, не отваряне на нов магазин
   const { data: { user } } = await supabase.auth.getUser()
   const { data: myShop } = user
-    ? await supabase.from('shops').select('id, plan_id, stripe_customer_id, stripe_subscription_id, plan_expires_at').eq('owner_id', user.id).maybeSingle()
+    ? await supabase.from('my_shop').select('id, plan_id, stripe_customer_id, stripe_subscription_id, plan_expires_at').eq('owner_id', user.id).maybeSingle()
     : { data: null }
 
   const live = process.env.STRIPE_MODE === 'live'

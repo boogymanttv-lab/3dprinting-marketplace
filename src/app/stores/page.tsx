@@ -56,8 +56,8 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
   const supabase = await createClient()
 
   let query = supabase
-    .from('shops')
-    .select('*')
+    .from('shops_public')
+    .select('id, slug, name, description, logo_url, banner_url, city, phone, website, company_name, eik, rating, review_count, total_sales, is_active, created_at, verified_at, top_at, stripe_connect_charges_enabled, seller_type, declared_trader')
     .eq('is_active', true)
 
   if (typeof params.city === 'string' && params.city) {
@@ -108,7 +108,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
 
   // Get unique cities for filter
   const { data: allShops } = await supabase
-    .from('shops')
+    .from('shops_public')
     .select('city')
     .eq('is_active', true)
     .not('city', 'is', null)

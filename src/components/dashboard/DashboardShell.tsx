@@ -20,7 +20,7 @@ export async function DashboardShell({ children }: { children: ReactNode }) {
 
   const [{ data: profile }, { data: shop }, unread, store] = await Promise.all([
     supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
-    supabase.from('shops').select('name, slug, plan:plans(name)').eq('owner_id', user.id).maybeSingle(),
+    supabase.from('my_shop').select('name, slug, plan:plans(name)').eq('owner_id', user.id).maybeSingle(),
     getNotificationFeed(supabase, user.id),
     cookies(),
   ])

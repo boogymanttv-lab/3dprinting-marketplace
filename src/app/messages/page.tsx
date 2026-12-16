@@ -93,7 +93,7 @@ function MessagesContent() {
 
       // Get shop if seller
       const { data: shop } = await supabase
-        .from('shops')
+        .from('my_shop')
         .select('id')
         .eq('owner_id', data.user.id)
         .maybeSingle()

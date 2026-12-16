@@ -9,7 +9,7 @@ export async function POST() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const { data: shop } = await supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
+  const { data: shop } = await supabase.from('my_shop').select('id').eq('owner_id', user.id).maybeSingle()
   if (!shop) return NextResponse.json({ error: 'No shop' }, { status: 403 })
   const { data, error } = await createAdminClient().rpc('plan_transition_reactivate', { p_shop: shop.id })
   if (error) {

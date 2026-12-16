@@ -66,7 +66,7 @@ export default function EditListingPage() {
       if (!user) { router.push('/login'); return }
 
       const { data: shop } = await supabase
-        .from('shops').select('id').eq('owner_id', user.id).maybeSingle()
+        .from('my_shop').select('id').eq('owner_id', user.id).maybeSingle()
       if (!shop) { router.push('/dashboard'); return }
 
       const { data: listing } = await supabase
@@ -146,7 +146,7 @@ export default function EditListingPage() {
     if (!user) { router.push('/login'); return }
 
     const { data: shop } = await supabase
-      .from('shops').select('id').eq('owner_id', user.id).single()
+      .from('my_shop').select('id').eq('owner_id', user.id).single()
     if (!shop) { setError('Нямаш магазин.'); setLoading(false); return }
 
     // Upload new images

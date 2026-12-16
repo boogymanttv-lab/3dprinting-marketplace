@@ -77,7 +77,7 @@ export async function POST(request: Request) {
   if (!listings || listings.length !== ids.length) return stockError()
   const shopId = listings[0].shop_id
   if (body.shop_id && body.shop_id !== shopId) return invalid()
-  const { data: seller } = await supabase.from('shops').select('owner_id')
+  const { data: seller } = await writer.from('shops').select('owner_id')
     .eq('id', shopId).eq('is_active', true).maybeSingle()
   if (!seller || seller.owner_id === user.id) return invalid()
   const items: IncomingItem[] = []

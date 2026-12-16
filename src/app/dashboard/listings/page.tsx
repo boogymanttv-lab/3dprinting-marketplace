@@ -41,7 +41,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
   if (!user) redirect('/login?redirectTo=/dashboard/listings')
 
   const { data: shop } = await supabase
-    .from('shops')
+    .from('my_shop')
     .select('id, name, plan:plans(name, max_listings)')
     .eq('owner_id', user.id)
     .maybeSingle()

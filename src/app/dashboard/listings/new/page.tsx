@@ -49,7 +49,7 @@ export default function NewListingPage() {
     ;(async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.replace('/login?redirectTo=%2Fdashboard%2Flistings%2Fnew'); return }
-      const { data: shop } = await supabase.from('shops').select('id, is_active').eq('owner_id', user.id).maybeSingle()
+      const { data: shop } = await supabase.from('my_shop').select('id, is_active').eq('owner_id', user.id).maybeSingle()
       if (cancelled) return
       if (!shop) { router.replace('/open-shop?plan=free&next=%2Fdashboard%2Flistings%2Fnew'); return }
       if (shop.is_active === false) {
@@ -111,7 +111,7 @@ export default function NewListingPage() {
     if (!user) { router.push('/login'); return }
 
     const { data: shop } = await supabase
-      .from('shops')
+      .from('my_shop')
       .select('id')
       .eq('owner_id', user.id)
       .maybeSingle()
