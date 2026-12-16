@@ -190,8 +190,8 @@ async function stripeWork(env) {
     collect('v1/products', { active:'true' }), collect('v1/billing_portal/configurations'),
     collect('v1/webhook_endpoints'), get('v2/core/event_destinations', '2026-11-18.endive'),
   ])
-  for (const [plan, amount] of [['Pro',990],['Business',2490]]) {
-    const found = products.rows.filter(p => p.livemode && p.name === '3DPrintingBG ' + plan)
+  for (const [plan, amount, names] of [['Build',499,['Build']],['Pro',990,['Pro','Build Pro']],['Business',2490,['Business']]]) {
+    const found = products.rows.filter(p => p.livemode && names.some(name => p.name === '3DPrintingBG ' + name))
     const prices = await Promise.all(found.map(product => collect('v1/prices', { active:'true', product:product.id })))
     const valid = prices.flatMap(set => set.rows).filter(p => p.livemode && p.active && p.currency === 'eur' &&
       p.unit_amount === amount && p.billing_scheme === 'per_unit' && !p.transform_quantity &&

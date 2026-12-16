@@ -216,3 +216,112 @@ BLOCKED / ръчно (собственикът):
 Реши дали одобряваш 005I-B (т. 12), и преди това направи три проверки по 2 минути: Resend домейн/план, Vercel spend limit, Maistorix destination. Ако искаш, одобри и промяната на графика по т. 7.3 за I-C.
 
 **Статус: READY FOR 005I-B.**
+
+---
+
+# 005I-B — Stripe Live Configuration
+
+**Състояние: ПОДГОТВЕНА, Live промени НЕ са изпълнени.** Причина: няма одобрение от собственика за групите Live промени, а наличният Stripe конектор е само към sandbox акаунта `acct_1UhCsLPRwYpkvvAO` (livemode=false). Не е искан и не е използван unrestricted ключ. Файлът се допълва след изпълнението от собственика (т. B9).
+
+## B1. Потвърден baseline (ФАКТ, 2026-12-16)
+
+| Проверка | Резултат |
+|---|---|
+| Remote `main` | `ef0b55049fa88e46016ccbce104be841e2924ae1` — PASS |
+| Локален HEAD | `b190896` (005I-A отчетът, само локален commit, без push) |
+| Stripe акаунт | `acct_1UmJusA0wL1SSeuB`, livemode=true, BG, EUR — PASS |
+| Production deployment | `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`, непроменен — PASS |
+| Одобрени платени оферти | 0 — PASS |
+| Абонаменти | 0 — PASS |
+| `plan_transition.started_at` | `null` (not_started) — PASS |
+| Live payment flags | не са променяни в тази фаза (последно измерени `false` в 005H т. 18; стойностите във Vercel са криптирани и не се четат) — PASS по 005H, не е измерено наново |
+
+## B2. Пълен каталог в Stripe Live (ФАКТ, read-only, включва неактивни)
+
+- Продукти: **точно 2**, неактивни продукти: 0.
+- Цени: **точно 2**, няма неактивни или дублирани.
+- `prod_Vnvux1oMGY90Xk` „3DPrintingBG Pro“ — цена `price_1UmL0IA0wL1SSeuBwwyAi5Hd`, 9,90 € месечна, активна.
+- `prod_VnvvrfbtsKWEFx` „3DPrintingBG Business“ — цена `price_1UmL0IA0wL1SSeuBvtiV4DS4`, 24,90 € месечна, активна.
+- **Build не съществува под никакво име** (няма друг продукт). Следователно създаването е нужно и не е дубликат.
+- `tax_behavior` на двете съществуващи цени е `unspecified`. За да не се взема данъчно решение преди I-D, новата цена се създава със същото: **Tax behavior = Unspecified, без tax code**. Ако Dashboard изисква избор, спри и ми кажи точния текст на екрана.
+
+## B3. Група 1 — продуктов каталог (ИСКА ОДОБРЕНИЕ; не е изпълнена)
+
+Dashboard (Live, акаунт `acct_1UmJusA0wL1SSeuB`) → Product catalog:
+
+1. **Add product**: име `3DPrintingBG Build`; описание по желание (напр. „До 10 активни обяви“). Без снимка/годишна цена.
+2. Pricing: Recurring, Standard pricing, **4,99 EUR**, Billing period **Monthly**, Per unit (licensed). Tax behavior: Unspecified. Запази. Без втора цена.
+3. Копирай `price_…` на Build цената (и `prod_…`) и ми ги прати. Лимитът 10 се управлява от платформата — не се въвежда в Stripe (по желание metadata не е нужна; кодът чете лимита от каталога си).
+4. Отвори `prod_Vnvux1oMGY90Xk` → Edit → Name: `3DPrintingBG Build Pro` → Save. Цената и product ID не се пипат.
+5. Business: само погледни, че е 24,90 € monthly и Active. Без промяна.
+
+Проверка след това (изпълнява се от мен, само четене): `scripts/production-launch-readonly.ps1 -Mode stripe` показва по една валидна цена за Build (499), Pro/Build Pro (990), Business (2490) и непроменени `price_1UmL0I…wwyAi5Hd`/`…vtiV4DS4`. Скриптът е обновен локално, за да приема и двете имена на Pro и да търси Build.
+
+Rollback: Build цената не може да се изтрие след употреба; тук е неизползвана → архивирай цената, после продукта. Името на Pro се връща на „3DPrintingBG Pro“.
+
+## B4. Група 2 — платформен webhook (ИСКА ОТДЕЛНО ОДОБРЕНИЕ; не е изпълнена)
+
+Dashboard → Developers → Webhooks → `we_1UmxGyA0wL1SSeuBwTAEK9vH` (`…/api/stripe/live/platform`) → Update details/Select events. **Само добавяне** на:
+
+`invoice.payment_action_required`, `customer.subscription.created`, `customer.subscription.pending_update_applied`, `customer.subscription.pending_update_expired`, `subscription_schedule.updated`, `subscription_schedule.released`, `subscription_schedule.canceled`, `subscription_schedule.completed`.
+
+Преди (ФАКТ, 12): `checkout.session.completed/expired/async_payment_failed/async_payment_succeeded`, `payment_intent.payment_failed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated/deleted`, `application_fee.created/refunded/refund.updated`.
+Очаквано след: същите 12 + 8 = **20**. Не се пипат URL, API версия `2026-11-18.endive`, signing secret, connected webhook `we_1UmxJmA0wL1SSeuBkX5M1sw2` и thin destination `ed_61Vw…`. Проверка: същият скрипт (брой и списък, `status: enabled`, непроменени останали). Rollback: премахни осемте събития. Рискът е нисък: приложението вече ги обработва, а без нови абонаменти Stripe няма какво да изпрати.
+
+## B5. Права на runtime ключа (NOT TESTED)
+
+Таблицата от т. 5 остава в сила. Не мога да чета реалните права: ключът е само във Vercel, а Stripe конекторът е към sandbox. Dashboard проверка (за собственика, ~3 мин): Developers → API keys → ключа, който е в `PRINTINGBG_STRIPE_LIVE_KEY` (разпознава се по последните 4 знака в Vercel → не го показвай никъде) → Edit permissions; сравни: Customers Write, Checkout Sessions Write, Subscriptions Write, Subscription Schedules Write, Invoices Write, Invoice Payments (ако е отделно) Read, Customer portal Write, Prices+Products Read, Account/Balance Read, Charges/PaymentIntents/Disputes Read, Application fees Read, плюс съществуващите Connect права. Не махай нищо. „Webhook Endpoints: Read“ не се използва от кода, но махането е отделно решение само след преглед. Без реални Checkout Sessions или фактури. Не се прави редакция или ротация без отделно одобрение.
+
+## B6. Група 3 — Vercel Production env (ИСКА ОТДЕЛНО ОДОБРЕНИЕ; не е изпълнена)
+
+Само след проверена Build цена: `vercel env add PRINTINGBG_LIVE_BUILD_PRICE production` със стойност `price_…` (не тайна, но се въвежда през CLI, не се пише в чата). Не се прави deployment; променливата влиза в сила при следващия deployment (I-C). Всички payment flags остават `false`; не се създават `PRINTINGBG_LIVE_PILOT_SHOPS`, `BILLING_LIFECYCLE`, cron записи, оферти. Rollback: `vercel env rm PRINTINGBG_LIVE_BUILD_PRICE production`.
+Ограничение: кодът чете `PRINTINGBG_LIVE_BUILD_PRICE` само за Build; докато не е зададена, офертата за Build остава неприложима (безопасно).
+
+## B7. Customer Portal
+
+ФАКТ (005I-A): `bpc_1UmwaTA0wL1SSeuBeX1E0eXu` — активен, cancel at_period_end, plan updates изключени. Приложението подава `return_url=/dashboard/subscription`. **Без промяна.**
+
+## B8. Ръчни проверки за собственика (кратко)
+
+1. **Resend**: resend.com → Domains → `3dprintingbg.com` = Verified (SPF и DKIM зелени); Settings/Billing → планът (Free = 100/ден, 3 000/месец) и Usage за месеца; API Keys → ключът има само Sending access.
+2. **Vercel Pro**: Dashboard → Usage (функции, Active CPU, извиквания) и Settings → Billing → **Spend Management**: включен ли е лимит и действие при достигане (pause). Прати ми числата/екранна снимка без лични данни. Не включвай нищо платено.
+3. **Maistorix**: влез в акаунта на Maistorix → Developers → Webhooks; намери destination със URL, съдържащ `3dprintingbg.com`. Запиши само ID (`we_…`), точния URL path, статус и брой събития. **Не изключвай и не трий.** Ако няма такъв — запиши „няма“.
+
+Липсата на тези три не блокира Група 1–3.
+
+## B9. Решения за 005I-C (само записани, не са имплементирани)
+
+- `paid-order-email` — на 5 минути (лимит на партида се преразглежда; сега 5 → макс. 60/час).
+- Известия за абонаменти (`notify`) — на 15 минути.
+- `reconcile` — цел 15 минути, с оптимизиран праг на свежест вместо сегашните 20 ч (кодова промяна в `reconcileSubscriptions`, с ограничена партида и курсор).
+- `limits` — цел 15 минути.
+- Дневен read-only financial health summary.
+- Мониторинг на `failed` известия и имейли.
+- Timing-safe проверка на `CRON_SECRET` и в `expire-plans` (сега `!==`, без дължина).
+- Ограничени партиди, курсор, lease и защита от застъпване; без нов платен инструмент; разходно ориентирано в рамките на Vercel Pro.
+- Да се докаже дали регистриран cron може да се изпълни преди promotion (docs: само production deployment, при `--skip-domain` не е изяснено) и безопасността при това.
+- Контролирани тестове на имейли само до адрес на собственика.
+
+## B10. Резултат на тази фаза
+
+| Елемент | Статус |
+|---|---|
+| Baseline и safety gates | PASS |
+| Пълен каталог, без дубликати, Build липсва | PASS |
+| Build 4,99 € създаден | **NOT DONE** (чака одобрение/Dashboard) |
+| Build Pro преименуван | **NOT DONE** |
+| Business потвърден | PASS (ФАКТ, непроменен) |
+| Webhook 12 → 20 | **NOT DONE** (отделно одобрение) |
+| Runtime права | NOT TESTED |
+| `PRINTINGBG_LIVE_BUILD_PRICE` във Vercel | **NOT DONE** |
+| Resend / Vercel usage / Maistorix | NOT TESTED (ръчно, т. B8) |
+| Единствена локална промяна | `scripts/production-launch-readonly.mjs` (само четене; нови имена и Build проверка), `node --check` и реален run OK |
+| Deployment, push, Live мутации, SQL, flags, cron, имейли, плащания, grace | няма |
+
+Git: HEAD при предаване виж по-долу; remote `ef0b550`; Production deployment `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T` непроменен.
+
+## B11. Следваща стъпка
+
+Собственикът избира: (а) сам изпълнява B3 и праща `prod_…`/`price_…` на Build; или (б) одобрява да изпълня B3 през Dashboard в built-in браузъра (ще е нужно той да е влязъл с акаунта; пароли не въвеждам). После отделни одобрения за B4 и B6. След тях се дописват реалните ID-та и „след“ състоянието тук.
+
+**Статус: BLOCKED (изчаква одобрение и Live достъп за Група 1–3); не е блокер за дизайна на 005I-C.**
