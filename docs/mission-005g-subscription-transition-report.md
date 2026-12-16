@@ -261,3 +261,25 @@ Sandbox (`acct_1UhCsLPRwYpkvvAO`): проверих за дубликати и �
 5. Fast-forward на GitHub `main` не е правен (`origin/main` = `29ddcee`).
 6. Остават ръчните Production проверки и изключването на старата 3DPrintingBG webhook дестинация от 005F.
 7. След promotion трябва да се провери реално: страницата `/plans`, таблото, създаване/архивиране на обява и че таблото не показва преход (фазата е `not_started`).
+
+## 18. Promotion и Production проверки (одобрено от собственика, 2026-12-16)
+
+`vercel promote` → Success. `www.3dprintingbg.com` = **`dpl_8BBt6RudEQzmbEfsYQDAmNsxv5th`** (Ready). **Rollback:** `vercel promote dpl_4HknLEoujjJHYFF6M4EiiNwMFcpb` (без SQL операции; новите обекти в базата са безвредни за стария код).
+
+| Проверка | Резултат |
+|---|---|
+| Страници `/`, `/listings`, `/stores`, `/plans`, `/custom`, `/blog`, `/sitemap.xml`, `/robots.txt` | 200 |
+| `/dashboard`, `/dashboard/listings`, `/dashboard/listings/limit` без вход | 307 към вход |
+| `/api/cron/plan-transition` | 404 (изключен) |
+| `/plans`: четири плана | Free 0 € / до 3, Build 4,99 € / до 10, Build Pro 9,90 € / до 25, Business 24,90 € / неограничен брой |
+| Годишни предложения, „Годишно/Месечно", 19,90, 34,90, до 30, до 60, API, Starter | **0 срещания** |
+| Платени планове | и трите са с „Предстои" (без бутон за покупка); Free: „Започни безплатно" |
+| Комисиона | 10% карта / 0% наложен платеж във всички карти |
+| Производители (`/stores`), каталог, sitemap (118 адреса), canonical на `/plans` и на обява | 200 / правилни |
+| SEO тестове срещу `https://www.3dprintingbg.com` | **13/13** |
+| `plan_transition.started_at` | **NULL**, фаза `not_started` |
+| Обяви със `hidden_reason`/`hidden_at` | **0**; обяви 72, активни 55, поръчки 21 (непроменени) |
+| Известия | 0; одобрени платени оферти: 0 |
+| Live feature флагове (card, connect, credits, subscriptions, paid email) | всички `false`; променливите за cron/известия не съществуват |
+
+**Още не е проверено (изисква собственика, защото са действия с неговия акаунт и реални записи):** създаване, редакция, архивиране и повторно активиране на обява, статуси на обявите в таблото, представяне на наследения лимит (10) в таблото и `/plans` за магазин. Не съм ползвал чужди пароли и не съм правил Production записи.
