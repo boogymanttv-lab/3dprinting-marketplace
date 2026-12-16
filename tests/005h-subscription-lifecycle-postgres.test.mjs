@@ -188,8 +188,15 @@ test('005H subscription lifecycle on a Production-faithful PostgreSQL baseline',
   assert.equal((await one('select billing_lifecycle_cycle($1) r', [soon])).r.reminders, 1)
   assert.equal((await one('select billing_lifecycle_cycle($1) r', [soon])).r.reminders, 0, 'the reminder is sent once')
 
-  // renewal at period end on the lower price: the downgrade takes effect, 5 listings are hidden (not deleted), the chosen 25 stay
+  // Stripe's real order at the phase change (seen in the Sandbox E2E): the subscription moves to the new price and period first, while the
+  // renewal invoice is not paid yet. The downgrade took effect in Stripe; it must not be read as cancelled, and no right changes yet.
   const end2 = end1 + 30 * day
+  r = await apply(c1, { price: 'price_pro', price_plan: 'pro', period_start: end1, period_end: end2, schedule: null, scheduled_plan: null,
+    scheduled_at: null, latest_invoice: 'in_2', latest_invoice_status: 'draft' }, 'customer.subscription.updated')
+  assert.equal((await change(down2)).state, 'applied', 'the price switched at the scheduled date: the downgrade is applied, not cancelled')
+  assert.equal(r.plan, 'business', 'the right still follows the last paid invoice')
+
+  // renewal at period end on the lower price: the downgrade takes effect, 5 listings are hidden (not deleted), the chosen 25 stay
   r = await apply(c1, { price: 'price_pro', price_plan: 'pro', period_start: end1, period_end: end2, schedule: null, scheduled_plan: null,
     scheduled_at: null, latest_invoice: 'in_2', paid: paidInvoice('in_2', 3000, 'pro', end2) }, 'invoice.paid')
   assert.deepEqual([r.plan, r.hidden], ['pro', 5])

@@ -410,7 +410,10 @@ begin
       update public.billing_plan_changes set state = 'failed', updated_at = now(), error = coalesce(error, 'payment not completed') where id = ch.id;
     elsif ch.kind = 'upgrade' and ended then
       update public.billing_plan_changes set state = 'failed', updated_at = now(), error = 'subscription ended' where id = ch.id;
-    elsif ch.kind = 'downgrade' and ch.state = 'scheduled' and s.plan_id = ch.to_plan and s.paid_until > coalesce(ch.effective_at, '-infinity') then
+    -- a downgrade is applied once Stripe switched the price at the scheduled date (Stripe moves the price and period before the renewal
+    -- invoice is paid) or once a paid invoice covers the lower plan; the right itself still follows the paid invoice
+    elsif ch.kind = 'downgrade' and ch.state = 'scheduled' and not ended and ((s.plan_id = ch.to_plan and s.paid_until > coalesce(ch.effective_at, '-infinity'))
+        or (s.price_plan_id = ch.to_plan and ch.effective_at is not null and s.current_period_start >= ch.effective_at)) then
       update public.billing_plan_changes set state = 'applied', updated_at = now() where id = ch.id;
     elsif ch.kind = 'downgrade' and ch.state = 'scheduled' and (ended or (fresh and s.schedule_id is null and s.scheduled_plan_id is null)) then
       update public.billing_plan_changes set state = 'canceled', updated_at = now(), error = case when ended then 'subscription ended' else 'schedule released' end where id = ch.id;

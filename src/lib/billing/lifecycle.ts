@@ -1,6 +1,6 @@
 import type Stripe from 'stripe'
 import type { authenticated } from '../stripe'
-import { check, livePilotAllows, objectId, priceMatches } from './policy'
+import { BillingError, check, livePilotAllows, objectId, priceMatches } from './policy'
 import { catalogAmount, PLAN_RANK, priceForPlan, type PaidPlanId } from './prices'
 import { BINDING_COLUMNS, syncSubscription, type SubscriptionBinding } from './subscription-state'
 import { catalogPlan, isPaidPlanId } from '../plans/catalog'
@@ -13,6 +13,17 @@ import { catalogPlan, isPaidPlanId } from '../plans/catalog'
 // In Live every action is refused unless the subscriptions flag and the pilot list allow the shop (the flags are false in Production).
 
 type Ctx = Awaited<ReturnType<typeof authenticated>>
+
+// The plan-change functions refuse a change the seller cannot make now (another change is in progress, the quote expired, ...) with
+// a Bulgarian message and SQLSTATE P0001. That is the seller's answer (409), not a failure of the payment service (503).
+async function refusable<T>(call: PromiseLike<{ data: T; error: { code?: string; message: string } | null }>) {
+  const { data, error } = await call
+  if (error) {
+    if (error.code === 'P0001' && /[А-Яа-я]/.test(error.message)) throw new BillingError(409, error.message)
+    throw error
+  }
+  return data
+}
 export type CurrentSubscription = {
   checkout_id: string; user_id: string; shop_id: string; customer: string; subscription: string; item_id: string | null; status: string
   price_id: string | null; price_plan_id: string | null; plan_id: string | null; paid_until: string | null; current_period_start: string | null
@@ -87,6 +98,10 @@ export async function previewChange(ctx: Ctx, toPlan: unknown, attempt: unknown)
   let affected = 0
   if (kind === 'upgrade') {
     prorationDate = Math.floor(Date.now() / 1000)
+    // Sandbox only: a subscription on a Stripe test clock lives at the clock's time, so the proration is computed at that time (a date
+    // after the clock's time leaves small proration items for the next invoice). Live subscriptions have no test clock.
+    const clock = sub.test_clock
+    if (!ctx.live && clock) prorationDate = (typeof clock === 'string' ? await ctx.stripe.testHelpers.testClocks.retrieve(clock) : clock).frozen_time
     const preview = await ctx.stripe.invoices.createPreview({
       customer: s.customer, subscription: sub.id,
       subscription_details: { items: [{ id: item.id, price }], proration_behavior: 'always_invoice', proration_date: prorationDate },
@@ -100,10 +115,10 @@ export async function previewChange(ctx: Ctx, toPlan: unknown, attempt: unknown)
     affected = cap === null ? 0 : Math.max(0, (count ?? 0) - (cap as number))
   }
   const effectiveAt = new Date(item.current_period_end * 1000).toISOString()
-  const { data: changeId } = await ctx.admin.rpc('billing_change_quote', {
+  const changeId = await refusable(ctx.admin.rpc('billing_change_quote', {
     p_user: ctx.user.id, p_kind: kind, p_to_plan: toPlan, p_to_price: price, p_attempt: attempt, p_proration_date: prorationDate,
     p_quoted: amountDue, p_next_amount: nextAmount, p_effective_at: effectiveAt,
-  }).throwOnError()
+  }))
   const from = catalogPlan(s.plan_id)!
   const to = catalogPlan(toPlan)!
   return {
@@ -119,7 +134,7 @@ export async function confirmChange(ctx: Ctx, changeId: unknown) {
   check(typeof changeId === 'string' && /^[0-9a-f-]{36}$/i.test(changeId))
   const s = own(ctx, await currentSubscription(ctx))
   const b = await binding(ctx, s)
-  const { data: claim } = await ctx.admin.rpc('billing_change_claim', { p_user: ctx.user.id, p_change: changeId }).throwOnError()
+  const claim = await refusable(ctx.admin.rpc('billing_change_claim', { p_user: ctx.user.id, p_change: changeId }))
   const c = claim as { claimed: boolean; state: string; kind: 'upgrade' | 'downgrade'; subscription: string; item: string; to_price: string
     from_price: string; proration_date: number | null; period_end: string }
   if (!c.claimed) return changeStatus(ctx, changeId)  // repeated click: report, never repeat the Stripe call
