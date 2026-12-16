@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { PGlite } from '@electric-sql/pglite'
@@ -32,7 +32,9 @@ test('validators reject malformed or unsafe input', () => {
   assert.equal(seller.parseDeclareInput({ ...d, sellerType: 'unset' }), null)
 })
 
-test('Phase 0 SQL: additive migration, RLS, audit, consent, public view', async t => {
+test('Phase 0 SQL: additive migration, RLS, audit, consent, public view', {
+  skip: ['001_initial', '004_admin_and_lifecycle'].every(f => existsSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url))) ? false : 'requires the project’s private baseline migrations',
+}, async t => {
   const db = new PGlite()
   t.after(() => db.close())
   const one = async (q, a) => (await db.query(q, a)).rows[0]
@@ -58,7 +60,7 @@ test('Phase 0 SQL: additive migration, RLS, audit, consent, public view', async 
   const { id: shopB } = await one("insert into shops(owner_id,name,slug) values($1,'B','b') returning id", [b])
   const before = await one('select count(*) c, sum(length(coalesce(phone,\'\'))) p from shops')
 
-  const sql = readFileSync(new URL('../supabase/migrations/024_foundation_phase0.sql', import.meta.url), 'utf8')
+  const sql = readFileSync(new URL('../supabase/production/005j-00-foundation.sql', import.meta.url), 'utf8')
   await db.exec(sql)
   await db.exec(sql) // idempotent
   assert.deepEqual(await one('select count(*) c, sum(length(coalesce(phone,\'\'))) p from shops'), before, 'existing shop data untouched')
