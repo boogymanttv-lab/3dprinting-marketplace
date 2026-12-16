@@ -1,0 +1,218 @@
+# Mission 005I — Monetization Launch (единен отчет)
+
+Този файл се допълва през всички фази на 005I. Текущо съдържание: **005I-A — Configuration & Automation Readiness**.
+Легенда: **PASS** (потвърдено), **FAIL**, **BLOCKED**, **NOT TESTED**. Всеки ред е отбелязан като **ФАКТ** (проверен в тази фаза), **ПРЕДЛОЖЕНИЕ** или **ПРЕДПОЛОЖЕНИЕ** (непроверено).
+
+## 1. Executive summary
+
+005I-A е изпълнена само с четене. В Production, Stripe, Vercel, Supabase и Resend не е променяно нищо. Няма промени в кода.
+
+**Резултат: READY FOR 005I-B**, при условията в т. 12. Има три неща, които 005I-B/C трябва да решат, преди да се включи каквото и да е плащане:
+
+1. В Live няма Build цена (4,99 €). Pro продуктът още се казва „Pro“.
+2. Платформеният webhook няма осемте нови събития. Кодът ги обработва, но Stripe няма да ги изпрати.
+3. **Нито един cron не е регистриран** освен `expire-plans`. Имейлите за платени поръчки се изпращат **само** от cron (`paid-order-email`), т.е. без регистрация не излизат никога.
+
+Едно предложение променя график от 005H: `reconcile` на 15 минути няма смисъл при сегашния код (т. 7.3).
+
+## 2. Actual current state (ФАКТ, 2026-12-16)
+
+| Проверка | Резултат |
+|---|---|
+| Worktree / branch | `...\mission-004c9-stripe-sync\3dprinting_marketplace`, `redesign/mission-005a-premium-minimal` — PASS |
+| Git HEAD = `origin/main` | `ef0b55049fa88e46016ccbce104be841e2924ae1` (и `git ls-remote` съвпада) — PASS |
+| Working tree | чисто в началото на фазата — PASS |
+| Код = публикуван deployment | Deployment `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T` е от `b535e60`. Следващите commits (`138cb1f`, `ef0b550`) променят само отчета на 005H — PASS |
+| Production deployment | единствен Ready deployment на `boogy1/3dprinting-marketplace`, Production — PASS |
+| Автоматичен deploy при push | `vercel.json`: `git.deploymentEnabled.main=false` — PASS |
+| Миграция `005h-01` | функцията `billing_lifecycle_cycle` и таблицата `billing_plan_changes` съществуват — PASS |
+| Абонаменти, checkouts, plan changes | 0 / 0 / 0 — PASS |
+| Одобрени платени оферти | 0 от 4 (`billing_live_offers`) — PASS |
+| Известия (`plan_notifications`) | 0 — PASS |
+| Преходен период | `plan_transition.started_at = null`, `grace_days = 30` (not_started) — PASS |
+| Магазини | 30, всички на `free` — PASS |
+| Live payment flags | `CARD`, `CONNECT`, `CREDITS`, `SUBSCRIPTIONS`, `PAID_EMAIL` = `false` (измерено в 005H т. 18; в тази фаза съм проверил само че 5-те променливи съществуват във Vercel, стойностите са криптирани) — PASS по 005H, не е повторно измерено |
+| `PRINTINGBG_LIVE_PILOT_SHOPS`, `BILLING_LIFECYCLE`, `PLAN_NOTIFICATIONS`, `PLAN_TRANSITION` | не съществуват във Vercel — очаквано |
+| `PRINTINGBG_LIVE_BUILD_PRICE` | не съществува — очаквано, Build цена още няма |
+
+## 3. Stripe Live (само четене, акаунт `acct_1UmJusA0wL1SSeuB`)
+
+Използвано: съществуващият read-only скрипт `scripts/production-launch-readonly.ps1 -Mode stripe` (само GET). Не са отпечатвани ключове.
+
+ФАКТИ:
+
+- Акаунт: livemode, държава BG, EUR, `charges_enabled` и `payouts_enabled` = true, картови плащания активни. **Изплащанията са ръчни (`manual`)** — вж. т. 8, риск за reconciliation.
+- Продукти: „3DPrintingBG Pro“ `prod_Vnvux1oMGY90Xk` с цена `price_1UmL0IA0wL1SSeuBwwyAi5Hd` и „3DPrintingBG Business“ `prod_VnvvrfbtsKWEFx` с цена `price_1UmL0IA0wL1SSeuBvtiV4DS4`. И двете: EUR, месечни, licensed, per_unit, активни, суми 9,90 € и 24,90 € — PASS.
+- **Build продукт: няма** (скриптът търси по име „3DPrintingBG Build“; не е намерен) — FAIL за готовност, очаквано.
+- Customer Portal `bpc_1UmwaTA0wL1SSeuBeX1E0eXu`: активен, default, отказ `at_period_end`, `subscription_update` изключен — PASS. Кодът (`src/app/api/stripe/portal/route.ts`) отказва сесия, ако конфигурацията не е такава.
+- Webhook `we_1UmxGyA0wL1SSeuBwTAEK9vH` → `/api/stripe/live/platform`, snapshot, API `2026-11-18.endive`, 12 събития. **Липсват осемте нови.**
+- Webhook `we_1UmxJmA0wL1SSeuBkX5M1sw2` → `/api/stripe/live/connected`, snapshot, 11 събития (checkout, payment_intent, charge, dispute). Няма invoice/subscription събития — **правилно е така**, абонаментите са на платформата.
+- Thin destination `ed_61VwLJOtZ0fkXSQUL16VvhsE2r9EPdit9tE37dKPYPlY` (accounts): 8 `v2.core.account*` събития. Не се променя.
+- Maistorix: **NOT TESTED / BLOCKED.** Тази сметка няма друг destination, а достъп до Maistorix нямам. Ръчна проверка: т. 4.
+
+Съответствие със Stripe документацията (прочетена 2026-12-16): всички осем събития съществуват (`invoice.payment_action_required`, `customer.subscription.pending_update_applied`, `customer.subscription.pending_update_expired`, `subscription_schedule.updated/released/canceled/completed`). Кодът ги маршрутизира в `src/lib/billing/webhook.ts:175-186`; те попадат в същия `syncSubscription`.
+
+## 4. Точни действия в Stripe Dashboard (ПРЕДЛОЖЕНИЕ за 005I-B; не са изпълнени)
+
+Всички в Live режим на акаунта `acct_1UmJusA0wL1SSeuB`. Преди всяко създаване: провери в Products, че няма вече продукт „Build“ (скриптът търси само точното име).
+
+1. **Build**: Product catalog → Add product → име „3DPrintingBG Build“, описание по желание; цена 4,99 EUR, recurring, monthly, standard pricing. Запиши `price_…`. Не създавай втора цена.
+2. **Pro → Build Pro**: редактирай името на `prod_Vnvux1oMGY90Xk` на „3DPrintingBG Build Pro“. Цената не се пипа, ID-тата остават. Вътрешният ID на плана остава `pro`.
+3. Business: само провери — 24,90 €, месечна, активна (вече е така).
+4. **Vercel**: добави `PRINTINGBG_LIVE_BUILD_PRICE=<price id на Build>` (Production). Променливата не е тайна, но се третира като конфигурация. **Само след 005I-B одобрение.** Нов deploy е нужен, за да я види кодът (dark deployment → promotion по 005H процедурата).
+5. **Portal**: по желание смени default return URL на `/dashboard/subscription`. Не е задължително — сесията подава `return_url` сама. Не включвай смяна на план, не пипай cancel `at_period_end`.
+6. **Platform webhook** `we_1UmxGyA0wL1SSeuBwTAEK9vH`: Add events — осемте събития от т. 3. Не премахвай и не пипай останалите, URL, API версия или signing secret. Стойност `PRINTINGBG_LIVE_WEBHOOK_SECRET` не се променя.
+7. Connected snapshot и thin destination: без промяна.
+8. **Maistorix (ръчно, собственикът):** Developers → Webhooks на акаунта, в който е старата „3DPrintingBG“ destination; провери дали сочи към стар адрес и дали още праща към този сайт. Само четене; ако сочи към `/api/stripe/...` на 3dprintingbg.com и е enabled, запиши ID и URL (без signing secret) и ме информирай — решението за изключване е отделно. Не засягай други проекти.
+
+## 5. Права на runtime ключа (`rk_live_`)
+
+ФАКТ от кода (`grep` на всички `stripe.<resource>.<method>` извиквания) → необходимо ниво:
+
+| Ресурс | Извиквания в кода | Ниво |
+|---|---|---|
+| Account / Balance | `accounts.retrieveCurrent`, `balance.retrieve` | Read |
+| Prices (+ Products за `expand: ['product']`) | `prices.retrieve(…, expand product)` | Read |
+| Customers | `customers.create`, `retrieve` | Write |
+| Checkout Sessions | `create`, `retrieve`, `expire` | Write |
+| Subscriptions | `retrieve`, `list`, `update` | Write |
+| Subscription Schedules | `create`, `update`, `release`, `retrieve` | Write |
+| Invoices | `createPreview` (POST), `list`, `retrieve` | Write (създаването на preview е POST; по документацията Write включва Read) |
+| Invoice Payments | `invoicePayments.list` | Read (в Dashboard е част от Invoices; не е потвърдено отделно име) |
+| Customer portal | `billingPortal.configurations.retrieve`, `sessions.create` | Write |
+| Charges / PaymentIntents / Disputes / Application fees | `retrieve` | Read |
+
+Разлика спрямо 005H т. 11: **„Webhook Endpoints: Read“ не се използва от runtime кода** (няма `webhookEndpoints` извикване). По least privilege се маха при следващата ротация или редакция на ключа. Products/Prices Read остава нужен.
+
+Не мога да потвърдя: (а) реалните права на Vercel ключа — криптиран е и не е сверяван локално; (б) точните имена в Dashboard за Subscriptions, Schedules, Checkout, Portal — документацията не ги изброява. 403 от отделния read-only ключ **не** доказва нищо за runtime ключа. **NOT TESTED.**
+
+Безопасна проверка на runtime ключа (ПРЕДЛОЖЕНИЕ, не е изпълнявана): в Dashboard → Developers → API keys отвори ключа и сравни реда по ред с таблицата; за практически тест — само в I-E пилота, с един собствен shop, където първото действие (Checkout) и `invoices.createPreview` ще покажат 403 незабавно и без финансов ефект.
+Ротация, ако е нужна: създай нов restricted key с правилните права → качи го във Vercel като нова стойност на `PRINTINGBG_STRIPE_LIVE_KEY` → dark deployment → потвърди (`/api/stripe/checkout` с пилотен акаунт) → promotion → чак тогава изтрий стария ключ. Никога `sk_live_`; кодът го отхвърля.
+
+## 6. Pilot allowlist (ФАКТ от кода)
+
+`livePilotAllows(env, 'SUBSCRIPTIONS', shopId)` изисква `STRIPE_MODE=live` + `PRINTINGBG_ENABLE_LIVE_SUBSCRIPTIONS=true` + shop в `PRINTINGBG_LIVE_PILOT_SHOPS`. Пътят към portal, checkout и промяна на план се проверява с `subscriptionsAllowed`. Не е променяно; пълен E2E е вписан в 005H (сценарии 1–32). В I-E allowlist-ът ще се тества върху втори, непилотен shop (очакван отказ).
+
+## 7. Vercel Pro — автоматизация
+
+### 7.1 Факти от документацията (прочетена 2026-12-16)
+
+- Pro: до 100 cron jobs на проект, минимален интервал 1 минута. Часовият пояс е винаги UTC.
+- Всеки cron е HTTP **GET** към production deployment-а; брои се като нормално function извикване (важат и лимитите и цените).
+- `CRON_SECRET` се праща като `Authorization: Bearer …`; несъответствие → 401 (в нашия код).
+- **Няма retry при грешка.** Доставката е best-effort и един и същ run може да дойде два пъти. Няма вградена защита от застъпване — две инстанции могат да вървят заедно.
+- Cron не следва redirect. Работи само за production deployment; preview няма cron.
+- Промоция/rollback: при промоция само на домейните, както правим, и при Instant Rollback се ползва `CRON_SECRET` и cron конфигурацията **на самия deployment**. Изпълнения по време на промоция/rollback могат да бъдат пропуснати или повторени. Настройката „Disable Cron Jobs“ остава след промоция/rollback.
+- `maxDuration` на Pro: 300 s по подразбиране, до 800 s. Кодът задава 60 s.
+- Цени на Pro: без включени ресурси; 0,60 $ на милион извиквания, плюс Active CPU и памет по регион; „месечен Pro кредит“ ги покрива частично (размерът не е на прочетените страници).
+- Документацията казва, че Cron Jobs са „legacy“ и ще бъдат мигрирани към „Schedules“. **Непроверено:** дали това променя `vercel.json crons`; следи го преди I-C.
+
+### 7.2 Състояние на маршрутите (ФАКТ)
+
+| Маршрут | Регистриран | Gate | Без secret / грешен secret (Production, измерено) | Batch | Lease/retry |
+|---|---|---|---|---|---|
+| `/api/cron/expire-plans` | да, `0 6 * * *` | `CRON_SECRET` | 401 / 401 | няма лимит | идемпотентен SQL (от 005G) |
+| `/api/cron/billing-lifecycle?task=reconcile` | не | `PRINTINGBG_BILLING_LIFECYCLE=true` | 404 / 404 (флагът е изключен) | 25 реда | идемпотентен ключ `reconcile:<sub>:<час>` |
+| `…?task=limits` | не | същото | 404 | SQL `billing_lifecycle_cycle` | идемпотентен (005H т. 10б) |
+| `…?task=notify` | не | същото | 404 | 20 | lease, до 5 опита, backoff 5·2ⁿ мин, после `failed` |
+| `/api/cron/paid-order-email` | не | secret + `STRIPE_MODE=live` + `PRINTINGBG_ENABLE_PAID_EMAIL=true` + `RESEND_API_KEY` | 401 / 401 | **5** | lease, до 6 опита, backoff, `failed` след 22 ч |
+| `/api/cron/plan-transition` | не | `PRINTINGBG_PLAN_TRANSITION=true` | 404 / 404 | 10 | идемпотентен |
+
+Важни изводи:
+
+- Грешен secret към `paid-order-email` връща **401, не 404**. Маршрутът проверява дължина ≥32 преди секрета, затова това доказва, че `CRON_SECRET` е ≥32 знака, без да се разкрива. PASS.
+- `expire-plans` сравнява secret-а с обикновено `!==` (не timing-safe) и не изисква дължина. Риск ниско (secret е дълъг), но е несъответствие; ПРЕДЛОЖЕНИЕ за малка корекция в по-късна фаза, не е правена.
+- Настройката на 404 при изключен флаг е потвърдена в Production; 401 при грешен secret при включен флаг — в Sandbox (005H) и косвено тук за `paid-order-email`.
+- **Имейлите за платени поръчки зависи само от cron**: `drainPaidEmails` се вика само от cron и от Sandbox тестов маршрут. Планови известия се доставят и веднага след webhook (`after()`), така че cron за тях е резервен път.
+- Взаимодействие с `expire-plans`: той пипа само магазини без `stripe_subscription_id` и пропуска известия за такива с `billing_live_plan_id`. Не пресича `billing_lifecycle_cycle`, който работи върху абонаментни права. Не е констатиран конфликт, но не е и тестван едновременно в Live. **NOT TESTED.**
+- Потенциален проблем: `reconcile` избира само редове с `updated_at` по-стар от 20 часа. Следователно на 15 минути би връщал практически празен резултат; лост за по-бързо откриване на изгубен webhook изисква промяна на този праг (кодова промяна, не е правена).
+- `paid-order-email` с лимит 5 на изпълнение и 5 минути → най-много 60 имейла на час. Достатъчно за пилот; за публичен старт ще трябва по-голям лимит или по-често изпълнение (решава се в I-G).
+- Няма „financial health summary“ маршрут — **не съществува**. Не е създаван (изисква нова функционалност и отделно одобрение; ПРЕДЛОЖЕНИЕ: I-C).
+- Няма dead-letter опашка като отделна таблица; ролята ѝ е състоянието `failed` на реда. Няма алармиране при `failed` — риск, вж. т. 7.4.
+
+### 7.3 Предложен график (ПРЕДЛОЖЕНИЕ, не е одобрено, не е регистрирано)
+
+Всички часове са UTC. Всички са GET с `Authorization: Bearer $CRON_SECRET`.
+
+| Задача | Предложено от заданието | Моя препоръка | Основание |
+|---|---|---|---|
+| `paid-order-email` | */5 | **`*/5 * * * *`** | единственият път за изпращане; клиентски имейл |
+| `billing-lifecycle?task=notify` | */5 | **`*/15 * * * *`** | webhook вече доставя веднага; cron е резервен, backoff стъпката е ≥5 мин |
+| `billing-lifecycle?task=reconcile` | */15 | **`20 * * * *`** (час) при сегашния праг 20 ч; на 15 мин — само ако прагът се намали (отделна кодова промяна) | иначе повечето изпълнения нямат работа |
+| `billing-lifecycle?task=limits` | */15 | **`5 * * * *`** (час) | SQL цикъл, идемпотентен; обхваща и напомнянията (≥1 път на час) |
+| `expire-plans` | — | остава `0 6 * * *` | legacy, ежедневно |
+| `plan-transition` | — | **не се регистрира** до I-H | стартира гратисния период |
+| financial health summary | дневно | **няма реализация** | нужна е нова функционалност |
+
+Брой извиквания на месец (ПРЕДПОЛОЖЕНИЕ, 30 дни): paid-email 8 640, notify 2 880, reconcile 720, limits 720, expire-plans 30 → **≈ 13 000**. При 0,60 $/млн това е под 0,01 $ за извикванията; Active CPU при празна опашка е милисекунди на извикване (непроверено). Планът без никой друг трафик остава в рамките на cron лимита (5 от 100). **Не обещавам нулеви разходи:** Pro няма включени ресурси и таксува on-demand; реалната консумация и spend controls (limit/pause) **не са прочетени** — нямам достъп до страницата за usage/billing. **NOT TESTED / ръчна проверка на собственика:** Vercel → Settings → Billing / Spend Management: провери дали on-demand budget е зададен със спиране при достигане, и колко е текущият usage.
+
+Ако искаш по-малко: `notify` на 30 мин и `paid-order-email` на 10 мин намаляват извикванията наполовина, но удължават забавянето на имейла на клиента. Не го препоръчвам при цена под 0,01 $.
+
+### 7.4 Защити и рискове
+
+- Идемпотентност, lease и ключове — вж. таблицата. Застъпване (две инстанции едновременно) е безопасно за notify/paid-email (lease), reconcile (идемпотентен ключ на час) и limits (SQL). **Ограничение:** няма глобален lock; безопасността е по задача, не по цикъл.
+- Няма retry от Vercel: изпусната итерация се компенсира от следващата; няма `failed` аларма → дневният health summary в I-C е важен.
+- Deployment/promotion/rollback: cron конфигурацията следва deployment-а. **Dark deployment с `--skip-domain` не е production в смисъла на cron**; крон се изпълнява след промоция. След Instant Rollback към deployment без нова cron конфигурация изпълненията се връщат към старата — трябва да се провери ръчно в Vercel → Cron Jobs след всяка промоция/rollback.
+- Не е стартиран Production cron, не е стартиран plan transition.
+
+## 8. Reconciliation рискове (за I-E/I-F)
+
+- Изплащанията са `manual`: платформените 4,99/9,90/24,90 € остават в Stripe баланса, докато собственикът ги изплати. За I-E плащане с нетна сума ≠ банков превод — сверката трябва да е по `balance_transaction`, не по банков превод.
+- Платформена такса, Stripe такса и нетна сума: кодът ги чете от `balance_transaction`/`application_fee`; сверката Stripe ↔ DB ↔ UI ↔ фактура ↔ имейл е описана в т. 11 (I-E).
+
+## 9. Resend (само четене)
+
+ФАКТ:
+- `RESEND_API_KEY` съществува във Vercel (Production и Preview). Стойността не е разкривана.
+- Подателят е константа в кода: `3DPrintingBG <noreply@3dprintingbg.com>` (`src/lib/email.ts:7`). Няма отделна променлива.
+- Идемпотентен ключ се подава при изпращане (`paid-order/<поръчка>/<аудитория>`).
+- Квоти (официални страници, 2026-12-16): Free — 3 000 писма/месец, 100/ден; API лимит 10 заявки/сек на екип; 429 при превишение; Pro 20 $/мес, 50 000/месец. Запазването на идемпотентните ключове **не е намерено** на прочетените страници.
+
+NOT TESTED / BLOCKED (нямам достъп до Resend Dashboard и не изпращам имейли): верификация на домейн `3dprintingbg.com`, SPF/DKIM, текущ план (Free или платен), квота. Ръчна проверка: Resend → Domains (статус Verified), Settings → plan, и дали ключът е „sending access“ само за този домейн.
+
+Процедура за контролиран тест (ПРЕДЛОЖЕНИЕ за I-C, **не е изпълнявана**; изпраща само до адрес на собственика, с отделно одобрение):
+1. Включи във Vercel само за теста `PRINTINGBG_PLAN_NOTIFICATIONS=true` и `PRINTINGBG_BILLING_LIFECYCLE=true` (нужен е нов deployment).
+2. Вмъкни **една** служебна `plan_notifications` за собствен тестов shop с получател адреса на собственика (Production write — отделно одобрение) и извикай `notify` с `CRON_SECRET`. Очаквано: `sent=1`, един имейл.
+3. За paid-order email: служебен ред в outbox за тестова поръчка със собствен адрес (само при `PRINTINGBG_ENABLE_PAID_EMAIL=true`, който включва и реални клиентски имейли — затова теста се прави при празна опашка и се връща флагът на `false` веднага след това).
+4. Провери в Resend Logs: получен, домейнът е верифициран, без bounce.
+
+## 10. Локални промени в кода
+
+Няма. Не е открит blocker, който да изисква корекция. Предложените корекции (timing-safe `expire-plans`; праг на `reconcile`; health summary) са **отложени** и не са реализирани.
+
+## 11. Staged runbook (ПРЕДЛОЖЕНИЕ)
+
+Всеки етап има отделен approval gate; следващият не започва без изрично „одобрявам“.
+
+- **I-B Stripe Live конфигурация.** Действия: т. 4 (1–6). Преди това: backup не е нужен (няма Production SQL). Проверки след: скриптът `-Mode stripe` показва Build цена, 3 валидни цени, 20 събития в platform webhook, непроменени останалите destinations. Без нов deployment до `PRINTINGBG_LIVE_BUILD_PRICE`. Rollback: върни името на продукта, махни добавените събития; цената може да се архивира (не се трие).
+- **I-C Vercel автоматизация.** Dark deployment (`vercel deploy --prod --skip-domain`) с нови cron записи + `PRINTINGBG_LIVE_BUILD_PRICE`; флагове `BILLING_LIFECYCLE=true`, `PLAN_NOTIFICATIONS=false` до теста; промоция; доказателство за две поредни изпълнения на всяка задача (Vercel logs) с празна опашка и очаквани отговори; тест на Resend по т. 9; spend limits; health summary (нова функционалност, отделно одобрение). Плащанията остават изключени. Rollback: Instant Rollback + проверка на cron списъка; `Disable Cron Jobs` при нужда.
+- **I-D Правна, счетоводна и данъчна готовност.** Определяне на оператор и правна форма, условия, политика за връщане/отказ, фактури/ДДС и данъчен режим на платформените такси, регистрация/разрешения. **Не измислям данни**; не се редактират правни документи без отделно задание. Блокира I-E при липса.
+- **I-E Subscription pilot.** Един изрично одобрен собствен shop ID; `PRINTINGBG_LIVE_PILOT_SHOPS=<shop>`; одобрение на ТОЧНО една оферта в `billing_live_offers`; `PRINTINGBG_ENABLE_LIVE_SUBSCRIPTIONS=true`. Тест: втори shop → отказ; purchase, upgrade, downgrade, cancel; сверка Stripe ↔ DB ↔ UI ↔ фактура ↔ имейл; платформена такса, Stripe такса, нетна сума, баланс и изплащане. Rollback: флаг `false` спира нови покупки и промени, но webhook/reconcile/limits/notify продължават да обработват съществуващите абонаменти; вече платеният абонамент се отказва чрез Portal, възстановяването — отделно решение.
+- **I-F Connect/Card пилот** отделно: Connect onboarding на един продавач, платежна поръчка, application fee, dispute/refund пътеки. Тече само след I-E.
+- **I-G Публична монетизация.** Одобрение на всички оферти, махане на pilot allowlist, повишаване на лимита на paid-email, мониторинг.
+- **I-H 30-дневен преход.** Стартиране на гратисния период, `PRINTINGBG_PLAN_TRANSITION=true`, регистрация на `plan-transition` cron, напомняния; официален преход на Free лимита от 10 към 3.
+
+Общ rollback принцип: нови плащания се спират с флаговете (`SUBSCRIPTIONS`, `CARD`, `CONNECT`) и пилотния списък; обработката на webhook, `reconcile`, `limits`, `notify` и `paid-order-email` остава включена, докато има отворени финансови операции.
+
+## 12. Gates, блокери и условия за 005I-B
+
+BLOCKED / ръчно (собственикът):
+- Resend Dashboard: домейн, план, квота (т. 9).
+- Vercel: usage и spend controls (т. 7.3).
+- Maistorix: стара destination (т. 4.8).
+- Правна форма, оператор, данъци: **не са определени** (I-D). Не блокират I-B, блокират I-E.
+
+Условия за старт на I-B (едно одобрение): създаване на Build продукт и цена (Live mutation), преименуване на продукта, добавяне на осемте събития към платформения webhook. Всичко останало (Vercel env, нов deployment) е отделно.
+
+## 13. Тестове и git
+
+- Няма промени в кода → не са пускани тестове. Проверките по т. 2–3 и 7.2 са реални, само за четене (Stripe GET, SELECT в READ ONLY транзакция, HTTP GET към cron без валиден secret).
+- Production мутации, Live Stripe мутации, flags, оферти, cron, имейли, плащания, гратисен период: **няма**.
+- Git: HEAD при старт `ef0b550`; тази фаза добавя само този файл като локален commit (без push).
+- Production deployment: непроменен `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`.
+
+## 14. Конкретна следваща стъпка за собственика
+
+Реши дали одобряваш 005I-B (т. 12), и преди това направи три проверки по 2 минути: Resend домейн/план, Vercel spend limit, Maistorix destination. Ако искаш, одобри и промяната на графика по т. 7.3 за I-C.
+
+**Статус: READY FOR 005I-B.**
