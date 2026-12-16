@@ -252,3 +252,24 @@ OTP вход, поръчка с наложен платеж, известия п
 | Данни/SQL | без промяна |
 
 Остава: ръчните проверки на собственика (OTP, поръчка, известия, имейл, admin) и **отделно одобрение за Етап 4**.
+
+---
+
+## Етап 4 — Финализиране (16.12.2026)
+
+Собственикът потвърди, че ръчните проверки (OTP, поръчка с наложен платеж, известия, имейл, admin) са минали, и одобри Етап 4.
+
+| Действие | Резултат |
+|---|---|
+| `STRIPE_SECRET_KEY` и `STRIPE_WEBHOOK_SECRET` | **премахнати** от Vercel Production **и** Preview (`vercel env ls` вече не ги показва); новият код не ги чете; текущите deployments пазят свой snapshot, така че rollback не зависи от тях. Останалите Live променливи и платежните флагове (`false`) не са пипани |
+| Git `main` | **fast-forward без force:** `5dc68e7..18bd0ab` (`origin/main` = `18bd0ab`) |
+| Автоматичен Vercel deployment от `main` | **не е създаден** (`git.deploymentEnabled.main=false`); Production остава `dpl_2MM65CPPf5jftfVvooeEBekutnFJ` |
+| Контролиран процес | запазен: `vercel deploy --prod --skip-domain` → проверка → `vercel promote` |
+| Сайт след финализирането | `/`, `/listings`, `/stores`, `/plans`, `/sitemap.xml` → 200; `/api/stripe/webhook` → 410 |
+| Деактивиране на destination-а за 3DPrintingBG в Maistorix | **от собственика** (Developers → Webhooks → destination `inspiring-brilliance` → *Disable*; само той, без други проекти и настройки). Не съм докосвал Stripe. Дотогава всяко негово събитие получава 410 — безвредно |
+
+### Окончателен статус
+
+**Контролираният Production Launch е завършен.** Production: `dpl_2MM65CPPf5jftfVvooeEBekutnFJ`; rollback: `dpl_BRrYeszPtugTQhnBN9Kj53d7xbEz` (005F) или `dpl_8qPkFa3MJXX3qpDyDvuytnFMwL4G` (преди 005F). Всички Live платежни флагове са `false`; няма реални плащания; блогът е чернови; няма реклами. Остава само деактивирането на destination-а в Maistorix от собственика.
+
+*Без секретни ключове, пароли и лични данни.*
