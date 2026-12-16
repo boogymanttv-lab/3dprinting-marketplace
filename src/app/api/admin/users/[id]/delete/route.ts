@@ -9,9 +9,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!hasMinRole(role, 'super_admin')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   if (id === user.id) return NextResponse.json({ error: 'Не можеш да изтриеш собствения си акаунт оттук.' }, { status: 400 })
 
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Потребителят не е намерен.' }, { status: 404 })
+
   const admin = createAdminClient()
 
   try {
+    const existing = await admin.auth.admin.getUserById(id)
+    if (existing.error || !existing.data?.user) return NextResponse.json({ error: 'Потребителят не е намерен.' }, { status: 404 })
+
     const { data: shop } = await admin
       .from('shops')
       .select('*')

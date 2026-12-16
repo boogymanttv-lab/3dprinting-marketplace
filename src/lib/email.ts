@@ -110,7 +110,7 @@ function orderStatusUpdate(data: {
         </p>
         ${data.status === 'completed' ? `
           <div style="background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); border-radius: 10px; padding: 16px; text-align: center; margin-bottom: 24px;">
-            <p style="color: #22c55e; font-weight: 700; margin: 0;">Поръчката е завършена! Моля, остави ревю.</p>
+            <p style="color: #22c55e; font-weight: 700; margin: 0;">Поръчката е завършена! Моля, остави отзив.</p>
           </div>
         ` : ''}
         <a href="${APP_URL}/dashboard/orders" style="display: block; text-align: center; background: #f08a24; color: #1f1300; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700;">Виж поръчката</a>

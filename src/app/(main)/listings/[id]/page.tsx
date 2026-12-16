@@ -16,6 +16,7 @@ import { ImageGallery, ShareButton, PhoneReveal } from './ListingActions'
 import { ListingCard } from '@/components/listings/ListingCard'
 import { CatalogItemImpression, CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import { RecordRecentlyViewed } from '@/components/listings/RecordRecentlyViewed'
+import { FavoriteButton } from '@/components/listings/FavoriteButton'
 import { ShopBadges } from '@/components/shops/ShopBadge'
 import type { Metadata } from 'next'
 
@@ -242,7 +243,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
                 shopName={l.shop?.name ?? ''}
               />
             </div>
-            <div className="mt-4 border-t border-line pt-4"><ShareButton url={shareUrl} /></div>
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4"><FavoriteButton listingId={l.id} variant="labeled" /><ShareButton url={shareUrl} /></div>
           </div>
 
           <div className="rounded-xl border border-line bg-white p-6">

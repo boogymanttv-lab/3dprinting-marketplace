@@ -37,7 +37,7 @@ export default async function ReviewPage({ params }: Props) {
 
   return (
     <div className="max-w-lg">
-      <DashboardHeader title="Остави ревю" description="Помогни на другите купувачи."
+      <DashboardHeader title="Остави отзив" description="Помогни на другите купувачи."
         actions={<ButtonLink href="/dashboard/my-orders" variant="secondary">Назад</ButtonLink>} />
       <div className="rounded-xl border border-line bg-white p-6">
         <ReviewForm orderId={orderId} shopId={order.shop_id} listingId={order.listing_id} listingTitle={order.listing_title} shopName={order.shop?.name ?? ''} />

@@ -36,6 +36,7 @@ export function OrderTimeline({ status, orientation = 'horizontal' }: { status: 
     return <p className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-sm text-danger">Поръчката е отменена.</p>
   }
   return (
+    <div>
     <ol className={cn(orientation === 'vertical' ? 'space-y-0' : 'flex items-start')} aria-label="Етап на поръчката">
       {ORDER_FLOW.map((step, index) => {
         const done = index < current
@@ -61,5 +62,11 @@ export function OrderTimeline({ status, orientation = 'horizontal' }: { status: 
         )
       })}
     </ol>
+    {orientation === 'horizontal' && (
+      <p className="mt-2 text-center text-xs font-medium text-ink sm:hidden">
+        Етап {Math.max(current, 0) + 1} от {ORDER_FLOW.length}: {ORDER_STATUS_LABELS[status]}
+      </p>
+    )}
+    </div>
   )
 }

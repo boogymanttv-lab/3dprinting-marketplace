@@ -51,7 +51,7 @@ export function ReviewForm({ orderId, shopId, listingId, listingTitle, shopName 
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* Product being reviewed */}
       <div className="rounded-lg bg-subtle p-4">
-        <p className="text-xs text-muted">Ревюираш</p>
+        <p className="text-xs text-muted">Оценяваш</p>
         <p className="mt-0.5 text-sm font-medium text-ink">{listingTitle}</p>
         <p className="mt-0.5 text-xs text-muted">от {shopName}</p>
       </div>
@@ -76,7 +76,7 @@ export function ReviewForm({ orderId, shopId, listingId, listingTitle, shopName 
 
       <div className="flex gap-3">
         <Button type="button" variant="secondary" size="lg" className="flex-1" onClick={() => router.back()}>Отказ</Button>
-        <Button type="submit" size="lg" className="flex-1" disabled={loading || rating === 0} loading={loading}>{loading ? 'Запазване…' : 'Публикувай ревю'}</Button>
+        <Button type="submit" size="lg" className="flex-1" disabled={loading || rating === 0} loading={loading}>{loading ? 'Запазване…' : 'Публикувай отзив'}</Button>
       </div>
     </form>
   )

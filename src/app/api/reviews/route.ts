@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   }
   const orderListingIds = ((order.order_items ?? []) as { listing_id: string | null }[]).map(item => item.listing_id)
   if (order.shop_id !== shopId || !orderListingIds.includes(listingId)) {
-    return NextResponse.json({ error: 'Ревюто не съответства на поръчката' }, { status: 400 })
+    return NextResponse.json({ error: 'Отзивът не съответства на поръчката' }, { status: 400 })
   }
 
   // Check for duplicate
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     .maybeSingle()
 
   if (existing) {
-    return NextResponse.json({ error: 'Вече имаш ревю за тази поръчка' }, { status: 409 })
+    return NextResponse.json({ error: 'Вече имаш отзив за тази поръчка' }, { status: 409 })
   }
 
   // Insert as the buyer: the INSERT policy on public.reviews enforces reviewer and completed order.

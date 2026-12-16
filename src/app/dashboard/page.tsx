@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { formatPrice, formatRelativeTime } from '@/lib/utils'
 import { type OrderStatus } from '@/types'
-import { Plus, ShoppingBag } from 'lucide-react'
+import { Plus, ShoppingBag, ClipboardList, MessageCircle, ExternalLink, Check, Circle } from 'lucide-react'
 import { OrderActions } from './orders/OrderActions'
 import { DashboardHeader, StatCard } from '@/components/dashboard/PageHeader'
 import { ButtonLink } from '@/components/ui/Button'
@@ -52,6 +52,16 @@ export default async function DashboardPage() {
   const offered = new Set((offers ?? []).map(offer => offer.request_id))
   const awaitingOffer = (openRequests ?? []).filter(request => !offered.has(request.id)).length
   const maxListings = shop.plan?.max_listings as number | null | undefined
+  // Completeness is computed only from fields that really hold a value.
+  const items = [
+    { label: 'Лого', ok: !!shop.logo_url, href: '/dashboard/settings' },
+    { label: 'Банер', ok: !!shop.banner_url, href: '/dashboard/settings' },
+    { label: 'Описание (поне 40 знака)', ok: (shop.description ?? '').trim().length >= 40, href: '/dashboard/settings' },
+    { label: 'Град', ok: !!shop.city?.trim(), href: '/dashboard/settings' },
+    { label: 'Телефон', ok: !!shop.phone?.trim(), href: '/dashboard/settings' },
+    { label: 'Поне една активна обява', ok: (listingCount ?? 0) > 0, href: '/dashboard/listings/new' },
+  ]
+  const completeness = { items, total: items.length, done: items.filter(i => i.ok).length, missing: items.filter(i => !i.ok) }
 
   return (
     <div className="max-w-6xl">
@@ -61,6 +71,41 @@ export default async function DashboardPage() {
         description="Обобщение на магазина: обяви, поръчки и заявки, които чакат оферта."
         actions={<ButtonLink href="/dashboard/listings/new" variant="primary" leading={<Plus size={15} aria-hidden="true" />}>Нова обява</ButtonLink>}
       />
+
+      <nav aria-label="Бързи действия" className="mb-6 flex flex-wrap gap-2">
+        {[
+          { href: '/dashboard/listings/new', label: 'Нова обява', icon: Plus },
+          { href: '/dashboard/orders', label: 'Поръчки', icon: ShoppingBag },
+          { href: '/dashboard/requests', label: 'Заявки и оферти', icon: ClipboardList },
+          { href: '/messages', label: 'Съобщения', icon: MessageCircle },
+          { href: `/stores/${shop.slug}`, label: 'Виж публичния магазин', icon: ExternalLink },
+        ].map(a => (
+          <Link key={a.href} href={a.href} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-3.5 text-sm font-medium text-ink transition-colors hover:bg-subtle">
+            <a.icon size={15} aria-hidden="true" /> {a.label}
+          </Link>
+        ))}
+      </nav>
+
+      {completeness.missing.length > 0 && (
+        <section aria-labelledby="shop-completeness" className="mb-8 rounded-xl border border-line bg-white p-5">
+          <div className="mb-2 flex items-center justify-between text-sm">
+            <h2 id="shop-completeness" className="font-medium text-ink">Профил на магазина</h2>
+            <span className="text-muted">{completeness.done} от {completeness.total} попълнени</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-sand" role="progressbar" aria-label="Завършеност на профила"
+            aria-valuemin={0} aria-valuemax={completeness.total} aria-valuenow={completeness.done}>
+            <div className="h-full rounded-full bg-gold" style={{ width: `${(completeness.done / completeness.total) * 100}%` }} />
+          </div>
+          <ul className="mt-3 grid gap-1.5 text-[13px] sm:grid-cols-2">
+            {completeness.items.map(item => (
+              <li key={item.label} className="flex items-center gap-2">
+                {item.ok ? <Check size={14} className="text-success" aria-hidden="true" /> : <Circle size={14} className="text-line-strong" aria-hidden="true" />}
+                {item.ok ? <span className="text-muted">{item.label}</span> : <Link href={item.href} className="font-medium text-ink underline underline-offset-2">{item.label}</Link>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatCard label="Активни обяви" value={`${listingCount ?? 0}${maxListings ? ` / ${maxListings}` : ''}`} href="/dashboard/listings"
