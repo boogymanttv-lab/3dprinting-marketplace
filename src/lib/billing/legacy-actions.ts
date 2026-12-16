@@ -1,7 +1,6 @@
 import type Stripe from 'stripe'
 import { createAdminClient } from '../supabase/admin'
 import { createClient } from '../supabase/server'
-import { TOPUP_PACKAGES } from '../credits'
 import { check, livePilotAllows } from './policy'
 import { legacy } from './legacy'
 
@@ -41,23 +40,6 @@ async function start(stripe: Stripe, params: Stripe.Checkout.SessionCreateParams
   const session = await stripe.checkout.sessions.create(params, { idempotencyKey: key })
   check(session.livemode && session.id.startsWith('cs_live_') && session.url, 503)
   return { url: session.url, sessionId: session.id }
-}
-
-export async function legacyTopup(body: Record<string, unknown> | null) {
-  const user = await legacyBuyer()
-  const pkg = TOPUP_PACKAGES.find(p => p.id === body?.packageId)
-  check(pkg)
-  const { stripe, admin, base } = await legacy()
-  const { data: shop } = await admin.from('shops').select('id').eq('owner_id', user.id).maybeSingle().throwOnError()
-  check(shop, 403)
-  const credits = pkg.credits + pkg.bonus
-  return start(stripe, { mode: 'payment', customer_email: user.email,
-    line_items: [{ price_data: { currency: 'eur', unit_amount: Math.round(pkg.eur * 100),
-      product_data: { name: credits + ' кредита — 3DPrintingBG' } }, quantity: 1 }],
-    success_url: base + '/dashboard/credits?topup=success&session_id={CHECKOUT_SESSION_ID}',
-    cancel_url: base + '/dashboard/credits?topup=cancelled',
-    metadata: { mode: 'credits_topup', user_id: user.id, credits: String(credits), package_id: pkg.id },
-  }, attemptKey(body?.attempt, user.id))
 }
 
 export async function legacyPortal() {
