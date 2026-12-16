@@ -33,6 +33,13 @@ test('005G subscription entitlements on a Production-faithful PostgreSQL baselin
     try { await db.exec(prod(n)) } catch (e) { throw new Error(n + ': ' + e.message) }
   }
 
+  // PostgREST embeds (`shop:shops!inner(...)`) break with PGRST201 if a new junction-like table (primary key made of foreign keys to both
+  // listings and shops) appears: the 005g tables must not create one.
+  const junctions = await db.query(`select c.conrelid::regclass::text t from pg_constraint c
+    where c.contype='p' and exists (select 1 from pg_constraint f where f.conrelid=c.conrelid and f.contype='f' and f.confrelid='public.listings'::regclass and f.conkey <@ c.conkey)
+      and exists (select 1 from pg_constraint f where f.conrelid=c.conrelid and f.contype='f' and f.confrelid='public.shops'::regclass and f.conkey <@ c.conkey)`)
+  assert.deepEqual(junctions.rows, [], 'no many-to-many path between listings and shops was introduced')
+
   const { id: seller } = await one("insert into auth.users(email) values('seller@fixture.invalid') returning id")
   const { id: other } = await one("insert into auth.users(email) values('other@fixture.invalid') returning id")
   const { id: shop } = await one("insert into shops(owner_id,name,slug,plan_id) values($1,'S','s','free') returning id", [seller])

@@ -38,8 +38,11 @@ alter table public.plan_transition enable row level security;
 revoke all on public.plan_transition from public, anon, authenticated;
 grant select on public.plan_transition to service_role;
 
+-- IMPORTANT: no foreign key to shops here. A table with foreign keys to BOTH listings and shops makes PostgREST see a many-to-many path
+-- listings<->shops and every embed such as `shop:shops!inner(...)` fails with PGRST201 (ambiguous relationship). plan_transition_choose()
+-- checks that each listing belongs to the shop, and the listing foreign key (on delete cascade) cleans the rows.
 create table if not exists public.plan_transition_choices (
-  shop_id uuid not null references public.shops(id),
+  shop_id uuid not null,
   listing_id uuid not null references public.listings(id) on delete cascade,
   created_at timestamptz not null default now(),
   primary key (shop_id, listing_id)

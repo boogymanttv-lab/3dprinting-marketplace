@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { PLAN_CATALOG, PAID_PLAN_IDS, COMMISSION, catalogPlan, isPaidPlanId, limitLabel, planPriceLabel } from '../src/lib/plans/catalog'
 import { listingStatusKey, listingStatusBadges } from '../src/lib/listing-status'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { planMail, renderPlanNotification, drainPlanNotifications, runPlanTransitionCycle, type PlanNotificationKind } from '../src/lib/plans/notifications'
 
 let n = 0
@@ -47,14 +48,15 @@ await t('notifications: payload values are escaped in the e-mail', () => {
 })
 
 // A tiny fake of the database client: rpc/from are what the worker uses.
-function fakeDb(jobs: any[], email: string | null, finishOk = true) {
-  const calls: any[] = []
-  const thenable = (data: any) => ({ data, error: null, throwOnError() { return this }, then(res: any) { return Promise.resolve({ data, error: null }).then(res) } })
+type Call = [string, Record<string, unknown>]
+function fakeDb(jobs: object[], email: string | null, finishOk = true) {
+  const calls: Call[] = []
+  const thenable = (data: unknown) => ({ data, error: null, throwOnError() { return this }, then(res: (v: { data: unknown; error: null }) => unknown) { return Promise.resolve({ data, error: null }).then(res) } })
   return {
     calls,
-    rpc(name: string, args: any) { calls.push([name, args]); if (name === 'claim_plan_notifications') return thenable(jobs); if (name === 'finish_plan_notification') return Promise.resolve({ data: finishOk, error: null }); return thenable(0) },
+    rpc(name: string, args: Record<string, unknown>) { calls.push([name, args]); if (name === 'claim_plan_notifications') return thenable(jobs); if (name === 'finish_plan_notification') return Promise.resolve({ data: finishOk, error: null }); return thenable(0) },
     from() { return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: email ? { email } : null }) }) }) } },
-  } as any
+  } as unknown as SupabaseClient & { calls: Call[] }
 }
 const job = (over = {}) => ({ id: 'n1', shop_id: 's', user_id: 'u', kind: 'upgrade_ok', payload: { plan_name: 'Build', max_listings: 10 }, lease: 'l1', attempts: 1, ...over })
 process.env.STRIPE_MODE = 'sandbox'
@@ -67,14 +69,14 @@ await t('worker: a Sandbox run needs a test transport; a Live-style run without 
   process.env.STRIPE_MODE = 'sandbox'
 })
 await t('worker: sends through the test transport with a stable idempotency key and records test_sent', async () => {
-  const sent: any[] = []; const db = fakeDb([job()], 'a@b.bg')
+  const sent: [{ to: string }, string][] = []; const db = fakeDb([job()], 'a@b.bg')
   const r = await drainPlanNotifications(db, { transport: async (m, k) => { sent.push([m, k]) } })
   assert.equal(r.testSent, 1); assert.equal(sent[0][1], 'plan-notification/n1'); assert.equal(sent[0][0].to, 'a@b.bg')
-  assert.equal(db.calls.at(-1)[1].p_result, 'test_sent')
+  assert.equal(db.calls.at(-1)![1].p_result, 'test_sent')
 })
 await t('worker: a transport error is a retry, not a loss', async () => {
   const db = fakeDb([job()], 'a@b.bg'); const r = await drainPlanNotifications(db, { transport: async () => { throw new Error('451 temporary') } })
-  assert.equal(r.retry, 1); assert.equal(db.calls.at(-1)[1].p_result, 'retry')
+  assert.equal(r.retry, 1); assert.equal(db.calls.at(-1)![1].p_result, 'retry')
 })
 await t('worker: no e-mail address is skipped (the in-platform notification remains)', async () => {
   const db = fakeDb([job()], null); const r = await drainPlanNotifications(db, { transport: async () => { throw new Error('must not send') } })
@@ -86,6 +88,6 @@ await t('worker: a lost lease is reported as unconfirmed', async () => {
 await t('cycle: in Live without the notification flag nothing is sent', async () => {
   process.env.STRIPE_MODE = 'live'; delete process.env.PRINTINGBG_PLAN_NOTIFICATIONS
   const db = fakeDb([job()], 'a@b.bg'); const r = await runPlanTransitionCycle(db)
-  assert.equal(r.delivery, null); assert.ok(!db.calls.some((c: any) => c[0] === 'claim_plan_notifications')); process.env.STRIPE_MODE = 'sandbox'
+  assert.equal(r.delivery, null); assert.ok(!db.calls.some((c: Call) => c[0] === 'claim_plan_notifications')); process.env.STRIPE_MODE = 'sandbox'
 })
 console.log(`\n${n} passed`)

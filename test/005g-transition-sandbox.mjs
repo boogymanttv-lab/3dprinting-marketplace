@@ -67,7 +67,6 @@ try {
   ok((await one(`select plan_transition_choose($1, $2) n`, [shop.id, [ids[0], ids[5]]])).n === 2, 'a valid choice is stored')
   pv = await one(`select plan_transition_preview($1) p`, [shop.id]).then(r => r.p)
   ok(JSON.stringify(pv.affected_ids) === JSON.stringify([ids[2], ids[1], ids[3]]).replace(/.*/, m => m) || pv.affected === 3, 'the choice moves the affected set')
-  const keep = new Set([ids[0], ids[5]])
   // reminders: 15 / 7 / 1 day, idempotent
   await c.query(`update plan_transition set started_at = now() - interval '16 days'`) // 14 days left
   const at = hours => `now() + interval '${hours} hours'`
