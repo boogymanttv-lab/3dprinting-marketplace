@@ -74,7 +74,13 @@ function SubscriptionPage() {
     const fromStripe = params.get('purchased') || params.get('from') || params.get('paid')
     ;(async () => {
       const overview = fromStripe ? await refresh() : await load()
-      if (params.get('purchased')) setNotice('Проверяваме плащането в Stripe. Планът се активира веднага щом Stripe го потвърди.')
+      if (params.get('purchased')) {
+        // the refresh above already re-read Stripe: say what is true now, not what may still happen
+        const paid = overview?.subscription?.status === 'active' && overview.subscription.plan
+        setNotice(paid ? 'Плащането е потвърдено. Планът е активен.' : 'Проверяваме плащането в Stripe. Планът се активира веднага щом Stripe го потвърди.')
+        // one more read a few seconds later (Stripe's webhook usually arrives by then); no repeated polling
+        if (!paid) setTimeout(() => { void refresh().then(o => { if (o?.subscription?.status === 'active' && o.subscription.plan) setNotice('Плащането е потвърдено. Планът е активен.') }) }, 6000)
+      }
       if (params.get('purchase_cancelled')) setNotice('Плащането не е завършено. Планът ти не е променен.')
       const wanted = params.get('plan')
       if (overview && wanted && isPaidPlanId(wanted)) void choose(overview, wanted)
