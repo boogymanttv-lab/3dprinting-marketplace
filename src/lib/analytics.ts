@@ -1,3 +1,4 @@
+import { reportAnalyticsConsent } from '@/lib/foundation/consent-client'
 export const GA4_ID = process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID?.trim() ?? ''
 // The linked Google container may enable automatic collection independently of the website.
 export const analyticsEnabled = /^G-[A-Z0-9]{6,20}$/.test(GA4_ID) && process.env.NEXT_PUBLIC_GA4_STREAM_VERIFIED === 'true'
@@ -128,6 +129,8 @@ export function subscribeToAnalyticsConsent(listener: () => void) {
 }
 
 export function saveAnalyticsConsent(choice: AnalyticsConsent) {
+  const previous = getAnalyticsConsent()
+  reportAnalyticsConsent(previous, choice)
   try {
     localStorage.setItem(CONSENT_KEY, choice)
     temporaryConsent = undefined

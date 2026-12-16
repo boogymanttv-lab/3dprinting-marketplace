@@ -47,7 +47,8 @@ function browserFixture(measurement = measurementId, verified = 'true', {
   }
   const globals = { window, localStorage, sessionStorage, document, navigator: {}, URLSearchParams, Event,
     process: { env: { NEXT_PUBLIC_GA4_MEASUREMENT_ID: measurement, NEXT_PUBLIC_GA4_STREAM_VERIFIED: verified } } }
-  const analytics = loadTypeScript('src/lib/analytics.ts', globals)
+  const consentCalls = []
+  const analytics = loadTypeScript('src/lib/analytics.ts', globals, { '@/lib/foundation/consent-client': { reportAnalyticsConsent: (previous, choice) => consentCalls.push([previous, choice]) } })
   const checkout = loadTypeScript('src/lib/analytics-checkout.ts', globals, { './analytics': analytics })
   const commands = () => Array.from(window.dataLayer ?? [], command => JSON.parse(JSON.stringify(Array.from(command))))
   return { analytics, checkout, localStorage, sessionStorage, window, scripts, cookiesRemoved, commands,
