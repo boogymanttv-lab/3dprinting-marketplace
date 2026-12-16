@@ -1,5 +1,5 @@
--- PROPOSAL (Mission 005C) — NOT applied anywhere. Review and approve before running on any database.
---
+-- Migration 017 (Mission 005C): requests.offer_count maintained by a SECURITY DEFINER trigger.
+-- Applied to the Sandbox project only; not applied to Production. Review before any Production run.
 -- Problem: requests.offer_count is maintained by trigger increment_request_offer_count()
 -- (migration 007), which is SECURITY INVOKER. When a maker inserts an offer, RLS on
 -- public.requests ("Buyers can update their own requests") blocks the maker's UPDATE,
