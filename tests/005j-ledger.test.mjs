@@ -29,7 +29,7 @@ test('accrual is idempotent and rejects a conflicting replay', async () => {
   assert.equal((await accrue(db, 'ch_1', 1001, 100))[0].r, false, 'same event: no second accrual')
   assert.equal((await q(db, `select count(*)::int c from commission_entries where charge_id='ch_1'`))[0].c, 1)
   await assert.rejects(accrue(db, 'ch_1', 1001, 150, 'ev_other'), /conflicting accrual/)
-  assert.equal((await accrue(db, 'ch_zero', 500, 0))[0].r, true)
+  assert.equal((await accrue(db, 'ch_zero', 500, 0))[0].r, false)
   assert.equal((await q(db, `select count(*)::int c from commission_entries where charge_id='ch_zero'`))[0].c, 0, '0% (cash on delivery) creates no commission entry')
 })
 
@@ -59,18 +59,26 @@ test('double-refund protection: replayed, stale and over-sized events change not
   await assert.rejects(apply(db, 'ch_unknown', 1, 0, 'refund', 'e6'), /unknown charge/)
 })
 
-test('commission already returned by Stripe (refund_application_fee) is not credited again', async () => {
-  const db = await boot(); await accrue(db, 'ch_s', 1000, 100)
-  // Stripe returned the full fee itself (probe B): the ledger must create no credit
-  await apply(db, 'ch_s', 1000, 100, 'refund', 's1'); assert.equal(await credited(db, 'ch_s'), 0)
+test('credited (invoice reduction), returned by Stripe and owed-but-unreturned are kept apart', async () => {
+  const db = await boot(); const st = async ch => (await q(db, `select credited_cents c, stripe_fee_refunded_cents r, unreturned_cents u, reconcile_needed f from commission_charges where charge_id=$1`, [ch]))[0]
+  await accrue(db, 'ch_s', 1000, 100)
+  await apply(db, 'ch_s', 1000, 100, 'refund', 's1')
+  assert.deepEqual(await st('ch_s'), { c: 100, r: 100, u: 0, f: false }, 'Stripe returned everything: invoice is reduced, nothing is owed')
   await accrue(db, 'ch_p', 1000, 100)
-  await apply(db, 'ch_p', 400, 40, 'refund', 'p1'); assert.equal(await credited(db, 'ch_p'), 0, 'partial refund with the flag: Stripe returned 40, share is 40')
-  await apply(db, 'ch_p', 1000, 40, 'refund', 'p2'); assert.equal(await credited(db, 'ch_p'), 60, 'rest of the share only')
-  // fee refund arriving AFTER a credit: reconcile flag, no negative entry
-  await accrue(db, 'ch_l', 1000, 100); await apply(db, 'ch_l', 1000, 0, 'refund', 'l1'); assert.equal(await credited(db, 'ch_l'), 100)
+  await apply(db, 'ch_p', 400, 40, 'refund', 'p1'); assert.deepEqual(await st('ch_p'), { c: 40, r: 40, u: 0, f: false })
+  await apply(db, 'ch_p', 1000, 40, 'refund', 'p2'); assert.deepEqual(await st('ch_p'), { c: 100, r: 40, u: 60, f: false }, 'the rest is owed, NOT returned: never reported as a refund')
+  await accrue(db, 'ch_l', 1000, 100); await apply(db, 'ch_l', 1000, 0, 'refund', 'l1')
+  assert.deepEqual(await st('ch_l'), { c: 100, r: 0, u: 100, f: false }, 'credited but Stripe returned nothing yet')
   await apply(db, 'ch_l', 1000, 100, 'fee_refund', 'l2')
-  assert.equal(await credited(db, 'ch_l'), 100, 'credit is never reduced automatically')
-  assert.equal((await q(db, `select reconcile_needed r from commission_charges where charge_id='ch_l'`))[0].r, true, 'a human reconciles')
+  assert.deepEqual(await st('ch_l'), { c: 100, r: 100, u: 0, f: false }, 'a later Stripe fee refund only turns owed into returned; the credit is not duplicated')
+  assert.equal(await credited(db, 'ch_l'), 100)
+})
+
+test('one accrual per charge even when several events report the same payment', async () => {
+  const db = await boot()
+  assert.equal((await accrue(db, 'ch_m', 1000, 100, 'evt_a'))[0].r, true)
+  assert.equal((await accrue(db, 'ch_m', 1000, 100, 'evt_b'))[0].r, false, 'async_payment_succeeded after completed')
+  assert.equal((await q(db, `select count(*)::int c from commission_entries where charge_id='ch_m' and entry_type='accrual'`))[0].c, 1)
 })
 
 test('a lost dispute credits the whole commission once', async () => {

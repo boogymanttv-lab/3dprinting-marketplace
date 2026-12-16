@@ -1,6 +1,7 @@
 -- Mission 005J Phase 2: T1 invoice/credit-note register, T2 commission ledger. LOCAL/SANDBOX ONLY: NOT applied to Production
 -- (refuses the Production project without printingbg.allow_production='yes'). Additive; issues no real document: no tax regime is enabled,
 -- no issuer is configured, nothing reads these tables yet. Every function is service_role only.
+-- Semantics (D32): a credit is the invoice reduction; stripe_fee_refunded_cents is what Stripe really returned; unreturned_cents is owed but not yet returned.
 -- Real Stripe Sandbox facts this design rests on (T9): on a direct charge the platform fee (application_fee_amount) is taken from the seller's
 -- balance; a seller refund does NOT refund it unless refund_application_fee=true (Stripe then returns floor(cumulative share)); an explicit
 -- fee refund beyond the unrefunded fee is rejected. The platform therefore settles commission refunds in its own ledger/credit notes, never by
@@ -48,6 +49,7 @@ create table if not exists public.commission_charges (
   reconcile_needed boolean not null default false,
   created_at timestamptz not null default now()
 );
+alter table public.commission_charges add column if not exists unreturned_cents integer generated always as (greatest(credited_cents - stripe_fee_refunded_cents, 0)) stored;
 create table if not exists public.commission_events (
   event_id text primary key,
   charge_id text not null references public.commission_charges(charge_id),
@@ -64,6 +66,7 @@ create table if not exists public.billing_documents (
   currency text not null default 'eur',
   status text not null default 'draft' check (status in ('draft', 'issued')),
   number text unique,
+  source_ref text unique,
   tax_regime_code text references public.tax_regimes(code),
   net_cents integer not null default 0,
   vat_cents integer not null default 0,
@@ -75,6 +78,7 @@ create table if not exists public.billing_documents (
   check ((status = 'issued') = (number is not null and issued_at is not null)),
   check (doc_type <> 'credit_note' or related_document_id is not null)
 );
+alter table public.billing_documents add column if not exists source_ref text unique;
 create index if not exists billing_documents_shop_idx on public.billing_documents(shop_id, created_at desc);
 create table if not exists public.commission_entries (
   id bigserial primary key,
@@ -150,12 +154,12 @@ begin
     raise exception 'conflicting accrual for charge %', p_charge;
   end if;
   insert into public.commission_events(event_id, charge_id, kind) values (p_event, p_charge, 'accrual') on conflict do nothing;
-  if not found then return false; end if;  -- replayed event
-  if p_commission_cents > 0 then
-    insert into public.commission_entries(charge_id, shop_id, entry_type, amount_cents, event_id) values (p_charge, p_shop, 'accrual', p_commission_cents, p_event)
-      on conflict do nothing;
+  -- one accrual per charge, whichever event (checkout.completed / async_payment_succeeded / retry) reports it first
+  if p_commission_cents > 0 and not exists (select 1 from public.commission_entries where charge_id = p_charge and entry_type = 'accrual') then
+    insert into public.commission_entries(charge_id, shop_id, entry_type, amount_cents, event_id) values (p_charge, p_shop, 'accrual', p_commission_cents, p_event);
+    return true;
   end if;
-  return true;
+  return false;
 end $$;
 
 -- refunds, fee refunds and lost disputes all go through one function (cumulative values; replay-safe; row-locked)
@@ -172,15 +176,17 @@ begin
   refunded := least(c.charge_cents, greatest(c.refunded_cents, case when p_kind = 'dispute_lost' then c.charge_cents else coalesce(p_refunded_cents, 0) end));
   fee_refunded := least(c.commission_cents, greatest(c.stripe_fee_refunded_cents, coalesce(p_stripe_fee_refunded_cents, 0)));
   target := public.commission_round_share(c.commission_cents, refunded, c.charge_cents);
-  owed := greatest(target - fee_refunded, 0);       -- what Stripe already returned to the seller is never credited again
+  -- The INVOICE must show the full reduction (target). Whether the money already went back is a separate fact:
+  --   stripe_fee_refunded_cents = commission Stripe really returned to the seller (reported by Stripe, never assumed)
+  --   unreturned_cents          = credited but NOT returned by Stripe: the platform still owes this to the seller (generated column)
+  owed := target;
   delta := owed - c.credited_cents;
   if delta > 0 then
     insert into public.commission_entries(charge_id, shop_id, entry_type, amount_cents, event_id) values (c.charge_id, c.shop_id, 'credit', -delta, p_event);
   end if;
   update public.commission_charges set refunded_cents = refunded, stripe_fee_refunded_cents = fee_refunded,
     credited_cents = c.credited_cents + greatest(delta, 0),
-    reconcile_needed = c.reconcile_needed or (c.credited_cents + greatest(delta, 0) + fee_refunded > c.commission_cents)
-      or (delta < 0)                                   -- Stripe returned fee after we already credited: a human reconciles
+    reconcile_needed = c.reconcile_needed or (fee_refunded > c.credited_cents + greatest(delta, 0))  -- Stripe returned more than we credit: a human looks
   where charge_id = c.charge_id;
   return greatest(delta, 0);
 end $$;
@@ -222,7 +228,7 @@ begin
     select e.id, e.charge_id, e.entry_type, e.amount_cents,
       (select a.document_id from public.commission_entries a where a.charge_id = e.charge_id and a.entry_type = 'accrual' limit 1) as accrual_doc
     from public.commission_entries e
-    where e.shop_id = p_shop and e.document_id is null and e.created_at >= p_start and e.created_at < (p_end + 1)
+    where e.shop_id = p_shop and e.document_id is null and e.created_at < (p_end + 1)
     order by e.id for update of e
   loop
     if r.entry_type = 'credit' and r.accrual_doc is not null

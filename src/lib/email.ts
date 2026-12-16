@@ -171,6 +171,27 @@ export async function sendPaidOrderEmail(message: ReturnType<typeof renderPaidOr
   if (!result.data?.id) throw new Error('Email transport failed.')
 }
 
+// ─── Invoices / credit notes (Mission 005J Phase 3) ───
+export type InvoiceMail = { to: string; docType: 'invoice' | 'credit_note'; number: string; shopName: string; net: string; vat: string; gross: string }
+export function renderInvoiceEmail(d: InvoiceMail) {
+  const esc = (v: string) => v.replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]!)
+  const kind = d.docType === 'invoice' ? 'Фактура' : 'Кредитно известие'
+  return { from: FROM, to: d.to, subject: `${kind} ${d.number} — ${APP_NAME}`,
+    html: `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1f1300">
+      <h2 style="margin:0 0 12px">${kind} ${esc(d.number)}</h2>
+      <p style="margin:0 0 12px">Магазин: ${esc(d.shopName)}</p>
+      <p style="margin:0 0 4px">Нето: ${esc(d.net)} €</p><p style="margin:0 0 4px">ДДС: ${esc(d.vat)} €</p><p style="margin:0 0 16px"><strong>Общо: ${esc(d.gross)} €</strong></p>
+      <a href="${APP_URL}/dashboard/invoices" style="display:block;text-align:center;background:#f08a24;color:#1f1300;padding:14px 24px;border-radius:10px;text-decoration:none;font-weight:700;">Виж в Таблото</a></div>` }
+}
+export async function sendInvoiceEmail(message: ReturnType<typeof renderInvoiceEmail>, key: string) {
+  if (process.env.STRIPE_MODE !== 'live' || process.env.PRINTINGBG_ENABLE_INVOICE_EMAIL !== 'true') throw new Error('Invoice email sending is disabled.')
+  const resend = await getResend()
+  if (!resend) throw new Error('Email transport unavailable.')
+  const result = await resend.emails.send(message, { idempotencyKey: key })
+  if (result.error) throw classifySendError(result.error)
+  if (!result.data?.id) throw new Error('Email transport failed.')
+}
+
 export async function sendOrderConfirmation(
   buyerEmail: string,
   sellerEmail: string,

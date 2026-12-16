@@ -29,7 +29,7 @@ const prices = load('lib/billing/prices', { './policy':policy, '../plans/catalog
 const subState = load('lib/billing/subscription-state', { './policy':policy, './prices':prices, '../cache-sync':{ syncPublicListings: () => {} } })
 const hooks = load('lib/billing/webhook', {
   './policy':policy, './connect':connect, '../stripe':{}, stripe:{ default: Stripe }, './subscription-state':subState,
-  '../cache-sync':{ syncPublicListings: () => {} },
+  '../cache-sync':{ syncPublicListings: () => {} }, './ledger':{ ledgerAccrue: async () => false, ledgerApply: async () => 0, disputeLedgerKind: () => null, subscriptionDraft: async () => null },
 })
 const metadata = { printingbg_ref: 'ref' }
 const ready = {

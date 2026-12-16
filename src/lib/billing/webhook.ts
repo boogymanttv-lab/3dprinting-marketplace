@@ -4,6 +4,7 @@ import { BillingError, check, liveSnapshotVersion, objectId, stripeEnv } from '.
 import { refreshMappedAccount } from './connect'
 import { bindingById, syncSubscription, type SubscriptionBinding } from './subscription-state'
 import { syncPublicListings } from '../cache-sync'
+import { disputeLedgerKind, ledgerAccrue, ledgerApply, subscriptionDraft } from './ledger'
 
 type Binding = {
   id: string; kind: 'order_payment' | 'subscription'
@@ -76,6 +77,9 @@ async function reconcile(ctx: BillingContext, event: Stripe.Event, b: Binding) {
     const snapshot = paymentSnapshot(b, session, ctx.live)
     if (snapshot.action === 'observe' && event.type === 'checkout.session.async_payment_failed') snapshot.action = 'failed'
     await record(ctx, event, b, snapshot)
+    if (snapshot.action === 'pay' && b.kind === 'order_payment') {
+      await ledgerAccrue(ctx.admin, { charge: String(snapshot.charge), shop: b.shop_id, amount: b.amount, fee: b.fee, event: event.id })
+    }
     // A paid card order consumes stock; an expired or failed one releases the reserved stock (005H cache synchronisation).
     if (b.kind === 'order_payment' && ['pay', 'expired', 'failed'].includes(snapshot.action)) syncPublicListings()
     return
@@ -131,17 +135,25 @@ async function adjustment(ctx: BillingContext, event: Stripe.Event, chargeId: st
       (!chargeFee || chargeFee === fee.id) &&
       (charge.application_fee_amount == null || charge.application_fee_amount === b.fee) &&
       Number.isInteger(fee.amount_refunded) && fee.amount_refunded >= 0 && fee.amount_refunded <= fee.amount, 503)
-    return record(ctx, event, b, { ...common, object_id: fee.id,
+    await record(ctx, event, b, { ...common, object_id: fee.id,
       fee: fee.amount, fee_refunded: fee.amount_refunded, net_fee: fee.amount - fee.amount_refunded })
+    return ledgerApply(ctx.admin, { charge: charge.id, shop: b.shop_id, refunded: charge.amount_refunded, feeRefunded: fee.amount_refunded, kind: 'fee_refund', event: event.id })
   }
   if (dispute) {
     check(dispute.livemode === Boolean(ctx.live) && dispute.currency === 'eur' && dispute.amount <= b.amount)
-    return record(ctx, event, b, { ...common, object_id: dispute.id,
+    await record(ctx, event, b, { ...common, object_id: dispute.id,
       disputed: dispute.amount, status: dispute.status, balance_changes: dispute.balance_transactions.map(
         t => ({ id: t.id, currency: t.currency, net: t.net })) })
+    const lost = disputeLedgerKind(dispute.status)
+    return lost && b.kind === 'order_payment' ? ledgerApply(ctx.admin, { charge: charge.id, shop: b.shop_id, refunded: 0, feeRefunded: 0, kind: lost, event: event.id }) : undefined
   }
-  return record(ctx, event, b, { ...common, object_id: charge.id,
+  await record(ctx, event, b, { ...common, object_id: charge.id,
     refunded: charge.amount_refunded, full: charge.refunded })
+  if (b.kind !== 'order_payment') return
+  // what Stripe itself returned of the platform fee (refund_application_fee): read from Stripe, never assumed
+  const feeId = objectId(charge.application_fee)
+  const returned = feeId ? (await ctx.stripe.applicationFees.retrieve(feeId)).amount_refunded : 0
+  return ledgerApply(ctx.admin, { charge: charge.id, shop: b.shop_id, refunded: charge.amount_refunded, feeRefunded: returned, kind: 'refund', event: event.id })
 }
 
 export async function handleEvent(ctx: BillingContext, event: Stripe.Event) {
@@ -193,7 +205,13 @@ export async function handleEvent(ctx: BillingContext, event: Stripe.Event) {
       const b = await bindingById(ctx, sub.metadata.printingbg_ref)
       if (!b) return
       check(b.kind === 'subscription')
-      return syncSubscription(ctx, b, subId, { eventId: event.id, type: event.type, created: event.created })
+      await syncSubscription(ctx, b, subId, { eventId: event.id, type: event.type, created: event.created })
+      if (event.type === 'invoice.paid' && obj.object === 'invoice') {
+        const inv = event.data.object as Stripe.Invoice
+        // D22: a PAID Stripe subscription invoice becomes a draft billing document (nothing is issued here; needs the commission_invoicing switch)
+        await subscriptionDraft(ctx.admin, { shop: b.shop_id, invoice: inv.id!, paid: inv.amount_paid, start: inv.period_start, end: inv.period_end })
+      }
+      return
     }
     case 'charge.refunded':
       return adjustment(ctx, event, event.data.object.id, event.account)
