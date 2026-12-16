@@ -1,39 +1,54 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
-import { CreditsClient, type ServiceRow, type ListingOption, type TxRow, type OrderRow } from './CreditsClient'
+import { formatDate } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
+export const metadata = { robots: { index: false, follow: false } }
 
-export default async function CreditsPage({ searchParams }: { searchParams: Promise<{ topup?: string }> }) {
-  const { topup } = await searchParams
+const TYPE_LABELS: Record<string, string> = { topup: 'Зареждане', spend: 'Харчене', refund: 'Връщане', admin_grant: 'Бонус от администрация' }
+
+/**
+ * Read-only archive of the retired credit system. Nothing here can create, buy or spend credits; the page stays
+ * only because old Stripe return URLs and the audit trail point to it. It is not linked from any menu.
+ */
+export default async function CreditsArchivePage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?redirectTo=/dashboard/credits')
 
-  const { data: shop } = await supabase.from('shops').select('id, name').eq('owner_id', user.id).maybeSingle()
-  if (!shop) redirect('/plans')
-
-  const [{ data: bal }, { data: services }, { data: listings }, { data: txs }, { data: orders }] = await Promise.all([
+  const [{ data: bal }, { data: txs }] = await Promise.all([
     supabase.from('credit_balances').select('balance').eq('user_id', user.id).maybeSingle(),
-    supabase.from('services').select('code, kind, channel, name, days, price_credits').order('sort_order'),
-    supabase.from('listings').select('id, title, promo_rank, promo_until').eq('shop_id', shop.id).eq('is_active', true).eq('is_request_order', false).order('created_at', { ascending: false }),
     supabase.from('credit_transactions').select('id, amount, type, description, created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30),
-    supabase.from('service_orders').select('id, name, status, ends_at, created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(20),
   ])
+  const balance = bal?.balance ?? 0
 
   return (
-    <div className="max-w-4xl">
-      <DashboardHeader title="Кредити (наследени)" description="Баланс, промоции и история на кредитите от предишния модел." />
+    <div className="max-w-3xl">
+      <DashboardHeader title="Архив на кредитите" description="Кредитите са изведени от употреба. Записите се пазят за история." />
+      <div className="rounded-xl border border-line bg-white p-6">
+        <p className="text-sm text-muted">
+          Кредити вече не се купуват, не се подаряват и не се харчат. Платените услуги ще бъдат предлагани директно в евро.
+          {balance > 0 && ' Ако имаш остатъчен наследен баланс, той не се губи — пиши на поддръжката за уреждането му.'}
+        </p>
+        <p className="mt-4 text-sm text-ink">Наследен баланс: <span className="font-semibold tabular-nums">{balance.toLocaleString('bg-BG')}</span></p>
+      </div>
 
-      <CreditsClient
-        balance={bal?.balance ?? 0}
-        topupStatus={topup ?? null}
-        services={(services ?? []) as ServiceRow[]}
-        listings={(listings ?? []) as ListingOption[]}
-        txs={(txs ?? []) as TxRow[]}
-        orders={(orders ?? []) as OrderRow[]}
-      />
+      {(txs ?? []).length > 0 && (
+        <section aria-labelledby="credit-history" className="mt-8">
+          <h2 id="credit-history" className="mb-3 text-base font-semibold text-ink">История</h2>
+          <ul className="divide-y divide-line rounded-xl border border-line bg-white">
+            {(txs ?? []).map(t => (
+              <li key={t.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
+                <span className="min-w-0"><span className="block font-medium text-ink">{TYPE_LABELS[t.type] ?? t.type}</span>
+                  {t.description && <span className="block truncate text-muted">{t.description}</span>}</span>
+                <span className="shrink-0 text-right"><span className="block font-mono tabular-nums text-ink">{t.amount > 0 ? '+' : ''}{t.amount}</span>
+                  <span className="block text-xs text-muted">{formatDate(t.created_at)}</span></span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

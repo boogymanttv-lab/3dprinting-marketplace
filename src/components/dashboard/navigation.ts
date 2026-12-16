@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bell, ClipboardList, FileText, Gem, Gift, Heart, Inbox, Layers, LayoutDashboard, Mail, MessageCircle,
+  BarChart3, Bell, ClipboardList, FileText, Gift, Heart, Inbox, Layers, LayoutDashboard, Mail, MessageCircle,
   Package, Settings, ShieldAlert, ShoppingBag, Star, Store, Users, Wallet, type LucideIcon,
 } from 'lucide-react'
 import type { UserRole } from '@/types'
@@ -25,8 +25,6 @@ export interface DashboardContext {
   role: UserRole
   shop: { name: string; slug: string; plan: string | null } | null
   unread: number
-  /** Credits are not part of the new pricing; the page stays reachable for existing balances and history. */
-  legacyCredits: boolean
 }
 
 const RANK: Record<UserRole, number> = { user: 0, moderator: 1, operator: 2, super_admin: 3 }
@@ -77,7 +75,6 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
         label: 'Акаунт',
         items: [
           { href: '/plans', label: 'Абонамент', icon: Layers, external: true },
-          ...(context.legacyCredits ? [{ href: '/dashboard/credits', label: 'Кредити (наследени)', icon: Gem }] : []),
           { href: '/dashboard/settings', label: 'Настройки', icon: Settings },
         ],
       },
@@ -104,7 +101,6 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
     groups.push(
       { label: 'Финанси', items: [
         { href: '/admin/plans', label: 'Планове', icon: Layers },
-        { href: '/admin/services', label: 'Кредити', icon: Gem },
         { href: '/admin/promo', label: 'Промо линкове', icon: Gift },
       ] },
       { label: 'Съдържание', items: [

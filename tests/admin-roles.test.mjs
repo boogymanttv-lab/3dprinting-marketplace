@@ -26,11 +26,9 @@ const EXPECTED = {
   'shops/[id]/badges': 'operator',
   'shops/[id]/plan': 'super_admin',
   'shops/bulk-plan': 'super_admin',
-  'credits/grant': 'super_admin',
   'email': 'super_admin',
   'promo': 'super_admin',
   'plans': 'super_admin',
-  'services': 'super_admin',
   'blog': 'super_admin',
 }
 
@@ -92,8 +90,18 @@ test('operators cannot reach super_admin actions', () => {
 })
 
 test('admin pages that are super_admin only redirect other roles', () => {
-  for (const page of ['blog', 'email', 'plans', 'promo', 'services']) {
+  for (const page of ['blog', 'email', 'plans', 'promo']) {
     const source = readFileSync(new URL(`../src/app/admin/${page}/page.tsx`, import.meta.url), 'utf8')
     assert.match(source, /role !== 'super_admin'\) redirect\('\/admin'\)/, page)
   }
+})
+
+test('retired credit routes are gone and credits cannot be created from the admin side', async () => {
+  const { existsSync } = await import('node:fs')
+  for (const gone of ['src/app/api/admin/credits/grant/route.ts', 'src/app/api/admin/services/route.ts', 'src/app/admin/services/page.tsx']) {
+    assert.equal(existsSync(new URL('../' + gone, import.meta.url)), false, gone)
+  }
+  const grepRpc = (await import('node:child_process')).execSync('git grep -l "add_credits" -- src', { cwd: new URL('..', import.meta.url), encoding: 'utf8' }).split('\n').filter(Boolean).sort()
+  // add_credits survives only for legacy Stripe topup webhooks and refunds of an already paid purchase.
+  assert.deepEqual(grepRpc, ['src/app/api/credits/purchase/route.ts', 'src/lib/billing/legacy-webhook.ts'])
 })
