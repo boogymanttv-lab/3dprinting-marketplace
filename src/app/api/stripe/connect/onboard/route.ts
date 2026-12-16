@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { authenticated, billingResponse } from '@/lib/stripe'
 import { createOnboardingLink, createSeller, refreshAccount } from '@/lib/billing/connect'
-import { shopStripeField, livePilotAllows, check } from '@/lib/billing/policy'
+import { shopStripeField, check } from '@/lib/billing/policy'
+import { assertConnectOpen } from '@/lib/billing/connect-status'
 
 export async function POST() {
   return billingResponse(async () => {
@@ -10,7 +11,7 @@ export async function POST() {
     const { data: shop } = await admin.from('shops').select(context.live ? 'id,stripe_connect_account_id:stripe_live_connect_account_id' : 'id,stripe_connect_account_id')
       .eq('owner_id', user.id).eq('is_active', true).maybeSingle().throwOnError()
     check(shop, 403)
-    if (context.live) check(livePilotAllows(process.env, 'CONNECT', shop.id), 403)
+    assertConnectOpen(process.env, shop.id)
     let id = shop.stripe_connect_account_id
     if (!id) {
       check(user.email, 400, 'Необходим е имейл за Stripe onboarding.')

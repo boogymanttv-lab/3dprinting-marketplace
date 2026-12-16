@@ -66,7 +66,7 @@ export default function SettingsPage() {
     expiresAt: string | null; hasStripeCustomer: boolean
   } | null>(null)
   const [connect, setConnect] = useState<{
-    onboarded: boolean; chargesEnabled: boolean; payoutsEnabled: boolean; hasAccount: boolean
+    state: string; message: string; hasAccount: boolean; canStart: boolean; canOpenDashboard: boolean
   } | null>(null)
   const [connectLoading, setConnectLoading] = useState(false)
   const [connectError, setConnectError] = useState('')
@@ -125,12 +125,11 @@ export default function SettingsPage() {
           hasStripeCustomer: !!(shopData.stripe_live_customer_id && shopData.stripe_live_subscription_id) ||
             !!(shopData.stripe_customer_id && shopData.stripe_subscription_id),
         })
-        setConnect({
-          hasAccount: !!(shopData.stripe_connect_account_id ?? shopData.stripe_live_connect_account_id),
-          onboarded: !!(shopData.stripe_connect_account_id ? shopData.stripe_connect_onboarded : shopData.stripe_live_connect_onboarded),
-          chargesEnabled: !!(shopData.stripe_connect_account_id ? shopData.stripe_connect_charges_enabled : shopData.stripe_live_connect_charges_enabled),
-          payoutsEnabled: !!(shopData.stripe_connect_account_id ? shopData.stripe_connect_payouts_enabled : shopData.stripe_live_connect_payouts_enabled),
-        })
+        // card-payment state comes from the server: it knows the feature flags, the pilot and the real Stripe state
+        fetch('/api/stripe/connect/status', { cache: 'no-store' })
+          .then(r => r.json())
+          .then(d => setConnect(d?.state ? d : null))
+          .catch(() => setConnect(null))
       }
     }
     load()
@@ -525,36 +524,40 @@ export default function SettingsPage() {
             {connect && (
               <div className="mt-2 rounded-xl border border-line bg-subtle p-4">
                 <h3 className="font-bold flex items-center gap-2 mb-1.5"><Landmark size={15} /> Плащания с карта от купувачи</h3>
-                <p className="text-xs mb-3 text-muted">
-                  Свържи се със Stripe, за да можеш да получаваш плащания с карта директно за поръчките си
-                  (в допълнение на наложен платеж). Платформата удържа {commissionPercent(COMMISSION.cardBps)} комисионна при картово плащане (0% при наложен платеж, еднакво за всички планове), а Stripe начислява
-                  отделни платежни такси на твоя акаунт.
-                </p>
-
-                {connect.chargesEnabled && connect.payoutsEnabled ? (
-                  <div className="mb-3 flex items-center gap-2 rounded-lg border border-success/20 bg-success-soft px-3 py-2.5 text-sm text-success">
-                    <CheckCircle2 size={14} /> Свързан — купувачите вече могат да плащат с карта
-                  </div>
-                ) : connect.hasAccount ? (
-                  <div className="mb-3 rounded-lg border border-warning/20 bg-warning-soft px-3 py-2.5 text-sm text-warning">
-                    Регистрацията в Stripe е започната, но не е завършена — довърши стъпките по-долу.
-                  </div>
-                ) : null}
-
-                {connectError && <p className="text-xs mb-3 text-danger">{connectError}</p>}
-
-                <div className="flex flex-wrap gap-3">
-                  {!(connect.chargesEnabled && connect.payoutsEnabled) && <button onClick={startConnectOnboarding} disabled={connectLoading}
-                    className={buttonClass('primary', 'md')}>
-                    {connectLoading ? 'Зареждане...' : connect.hasAccount ? 'Довърши регистрацията' : 'Свържи се със Stripe'}
-                  </button>}
-                  {connect.hasAccount && (
-                    <button onClick={openConnectDashboard} disabled={connectLoading}
-                      className={buttonClass('secondary', 'md')}>
-                      <ExternalLink size={15} /> Stripe табло
-                    </button>
-                  )}
-                </div>
+                {(connect.state === 'disabled' || connect.state === 'pilot_restricted') ? (
+                  <p className="text-sm text-muted">{connect.message}</p>
+                ) : (
+                  <>
+                    <p className="text-xs mb-3 text-muted">
+                      Свържи се със Stripe, за да получаваш плащания с карта директно за поръчките си
+                      (в допълнение на наложен платеж). Платформата удържа {commissionPercent(COMMISSION.cardBps)} комисионна при картово плащане (0% при наложен платеж, еднакво за всички планове), а Stripe начислява
+                      отделни платежни такси на твоя акаунт.
+                    </p>
+                    {connect.state === 'enabled' ? (
+                      <div className="mb-3 flex items-center gap-2 rounded-lg border border-success/20 bg-success-soft px-3 py-2.5 text-sm text-success">
+                        <CheckCircle2 size={14} /> {connect.message}
+                      </div>
+                    ) : connect.state === 'not_connected' ? null : (
+                      <div className={`mb-3 rounded-lg border px-3 py-2.5 text-sm ${connect.state === 'config_error' || connect.state === 'info_required'
+                        ? 'border-danger/20 bg-danger-soft text-danger' : 'border-warning/20 bg-warning-soft text-warning'}`}>
+                        {connect.message}
+                      </div>
+                    )}
+                    {connectError && <p className="text-xs mb-3 text-danger">{connectError}</p>}
+                    <div className="flex flex-wrap gap-3">
+                      {connect.canStart && <button onClick={startConnectOnboarding} disabled={connectLoading}
+                        className={buttonClass('primary', 'md')}>
+                        {connectLoading ? 'Зареждане...' : connect.state === 'not_connected' ? 'Свържи се със Stripe' : 'Довърши регистрацията'}
+                      </button>}
+                      {connect.canOpenDashboard && (
+                        <button onClick={openConnectDashboard} disabled={connectLoading}
+                          className={buttonClass('secondary', 'md')}>
+                          <ExternalLink size={15} /> Stripe табло
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </>
