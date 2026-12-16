@@ -281,7 +281,9 @@ Dashboard → Developers → Webhooks → `we_1UmxGyA0wL1SSeuBwTAEK9vH` (`…/ap
 
 Таблицата от т. 5 остава в сила. Не мога да чета реалните права: ключът е само във Vercel, а Stripe конекторът е към sandbox. Dashboard проверка (за собственика, ~3 мин): Developers → API keys → ключа, който е в `PRINTINGBG_STRIPE_LIVE_KEY` (разпознава се по последните 4 знака в Vercel → не го показвай никъде) → Edit permissions; сравни: Customers Write, Checkout Sessions Write, Subscriptions Write, Subscription Schedules Write, Invoices Write, Invoice Payments (ако е отделно) Read, Customer portal Write, Prices+Products Read, Account/Balance Read, Charges/PaymentIntents/Disputes Read, Application fees Read, плюс съществуващите Connect права. Не махай нищо. „Webhook Endpoints: Read“ не се използва от кода, но махането е отделно решение само след преглед. Без реални Checkout Sessions или фактури. Не се прави редакция или ротация без отделно одобрение.
 
-## B6. Група 3 — Vercel Production env (ИСКА ОТДЕЛНО ОДОБРЕНИЕ; не е изпълнена)
+## B6. Група 3 — Vercel Production env (ИЗПЪЛНЕНА)
+
+**Актуално (ФАКТ):** след отделно одобрение на собственика добавена `PRINTINGBG_LIVE_BUILD_PRICE` (Production, Sensitive/Encrypted) със стойност `price_1UnNRbA0wL1SSeuBN02SE9Ay`. `vercel env ls production` я показва. Не е правен deployment: `vercel ls` не показва нов deployment, Production остава `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`; променливата влиза в сила при следващия deployment (I-C). Не съществуват и не са добавяни `PRINTINGBG_LIVE_PILOT_SHOPS`, `PRINTINGBG_BILLING_LIFECYCLE`, `PRINTINGBG_PLAN_NOTIFICATIONS`; payment flags не са пипани.
 
 Само след проверена Build цена: `vercel env add PRINTINGBG_LIVE_BUILD_PRICE production` със стойност `price_…` (не тайна, но се въвежда през CLI, не се пише в чата). Не се прави deployment; променливата влиза в сила при следващия deployment (I-C). Всички payment flags остават `false`; не се създават `PRINTINGBG_LIVE_PILOT_SHOPS`, `BILLING_LIFECYCLE`, cron записи, оферти. Rollback: `vercel env rm PRINTINGBG_LIVE_BUILD_PRICE production`.
 Ограничение: кодът чете `PRINTINGBG_LIVE_BUILD_PRICE` само за Build; докато не е зададена, офертата за Build остава неприложима (безопасно).
@@ -322,7 +324,7 @@ Dashboard → Developers → Webhooks → `we_1UmxGyA0wL1SSeuBwTAEK9vH` (`…/ap
 | Business потвърден | PASS (ФАКТ, непроменен) |
 | Webhook 12 → 20 | **DONE**, проверено през API |
 | Runtime права | NOT TESTED |
-| `PRINTINGBG_LIVE_BUILD_PRICE` във Vercel | **NOT DONE** |
+| `PRINTINGBG_LIVE_BUILD_PRICE` във Vercel | **DONE** (без deployment) |
 | Maistorix | COMPLETED — OWNER CONFIRMED |
 | Resend / Vercel usage | NOT TESTED (ръчно, т. B8) |
 | Единствена локална промяна | `scripts/production-launch-readonly.mjs` (само четене; нови имена и Build проверка), `node --check` и реален run OK |
@@ -334,4 +336,8 @@ Git: HEAD при предаване виж по-долу; remote `ef0b550`; Prod
 
 Собственикът избира: (а) сам изпълнява B3 и праща `prod_…`/`price_…` на Build; или (б) одобрява да изпълня B3 през Dashboard в built-in браузъра (ще е нужно той да е влязъл с акаунта; пароли не въвеждам). После отделни одобрения за B4 и B6. След тях се дописват реалните ID-та и „след“ състоянието тук.
 
-**Статус към момента: Група 1 и 2 DONE. Остава Група 3 (Vercel env) с отделно одобрение. Финален статус READY FOR 005I-C — след тях.**
+## B12. Финален статус
+
+Групи 1–3 изпълнени и проверени. Финално състояние (ФАКТ): Build 4,99 € / Build Pro 9,90 € / Business 24,90 €; ID-тата на Pro и Business непроменени; platform webhook 20 събития; connected (11) и thin (8) непроменени; 0 одобрени оферти; 0 абонаменти; transition не е стартиран; без deployment, push, SQL, cron, имейли и плащания. Git: local HEAD = commit след този файл, remote `main` = `ef0b550`. Отворени и непроверени (не блокират 005I-C): правата на runtime ключа (B5), Resend и Vercel Spend Management (B8).
+
+**Статус: READY FOR 005I-C** (не е започната; чака изрично одобрение).
