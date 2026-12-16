@@ -223,3 +223,16 @@ OTP вход, поръчка с наложен платеж, известия п
 **Чака се:** одобрение за публикуване на тази корекция. Етап 4 остава неизпълнен до одобрение и ръчните проверки.
 
 *Без секретни ключове, пароли и лични данни.*
+
+### Dark deployment на корекцията (16.12.2026, ≈07:51 UTC)
+
+| | |
+|---|---|
+| Commit | `13176e2` (код на корекцията `0264548`), дървото чисто |
+| **Нов deployment** | **`dpl_2MM65CPPf5jftfVvooeEBekutnFJ`** — `https://3dprinting-marketplace-oobiemexv-boogy1.vercel.app`, **READY**, без домейн |
+| Build | успешен (`Compiled successfully`, 34 s); `Stripe Live runtime account verified` (новият 3DPrintingBG акаунт) |
+| Флагове | `CONNECT`, `CARD`, `SUBSCRIPTIONS`, `CREDITS`, `PAID_EMAIL` = **false** |
+| Текущ production (www) | още `dpl_BRrYeszPtugTQhnBN9Kj53d7xbEz` — **promotion не е правен**; това е и rollback целта |
+| Pre-promotion smoke | невъзможен — Deployment Protection връща 302; защитата не е пипана. Проверката на новата навигация е след promotion |
+
+**Чака се:** отделно одобрение за promotion на `dpl_2MM65CPPf5jftfVvooeEBekutnFJ`.
