@@ -70,14 +70,14 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
               <tr key={u.id} className="border-b border-line last:border-0">
                 <td className="px-4 py-3">
                   <div className="font-semibold">{u.full_name || '—'}</div>
-                  {u.has_shop && <span className="text-xs" style={{ color: 'var(--accent)' }}>има магазин</span>}
+                  {u.has_shop && <span className="text-xs text-gold">има магазин</span>}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-1.5">
                     {u.email_confirmed
-                      ? <CheckCircle2 size={14} style={{ color: 'var(--success)' }} />
-                      : <XCircle size={14} style={{ color: 'var(--danger)' }} />}
-                    <span style={{ color: 'var(--muted)' }}>{u.email}</span>
+                      ? <CheckCircle2 size={14} className="text-success" />
+                      : <XCircle size={14} className="text-danger" />}
+                    <span className="text-muted">{u.email}</span>
                   </div>
                 </td>
                 <td className="px-4 py-3">
@@ -97,18 +97,17 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
                       value={u.role}
                       disabled={loadingId === u.id || u.id === viewerId}
                       onChange={e => changeRole(u.id, e.target.value as UserRole)}
-                      className="text-xs px-2 py-1.5 rounded-lg outline-none"
-                      style={{ background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' }}
+                      className="text-xs px-2 py-1.5 rounded-lg outline-none bg-subtle border border-line text-ink"
                     >
                       {(Object.keys(ROLE_LABELS) as UserRole[]).map(r => (
                         <option key={r} value={r}>{ROLE_LABELS[r]}</option>
                       ))}
                     </select>
                   ) : (
-                    <span className="text-xs font-semibold" style={{ color: 'var(--muted)' }}>{ROLE_LABELS[u.role]}</span>
+                    <span className="text-xs font-semibold text-muted">{ROLE_LABELS[u.role]}</span>
                   )}
                 </td>
-                <td className="px-4 py-3" style={{ color: 'var(--muted)' }}>
+                <td className="px-4 py-3 text-muted">
                   {new Date(u.created_at).toLocaleDateString('bg-BG')}
                 </td>
                 <td className="px-4 py-3">
@@ -131,8 +130,7 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
                           onClick={() => deleteUser(u.id, u.email)}
                           disabled={loadingId === u.id}
                           title="Изтрий завинаги"
-                          className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                          style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: 'none', cursor: 'pointer' }}
+                          className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-danger-soft text-danger"
                         >
                           <Trash2 size={13} />
                         </button>

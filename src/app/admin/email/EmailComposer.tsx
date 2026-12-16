@@ -44,9 +44,9 @@ export function EmailComposer({ allCount, sellersCount, buyersCount }: Props) {
   }
 
   return (
-    <div className="rounded-2xl border p-5 space-y-4 max-w-2xl" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+    <div className="rounded-2xl border p-5 space-y-4 max-w-2xl bg-white border-line">
       <div>
-        <label className="text-xs font-semibold block mb-2" style={{ color: 'var(--muted)' }}>Получатели</label>
+        <label className="text-xs font-semibold block mb-2 text-muted">Получатели</label>
         <div className="flex gap-2 flex-wrap">
           {([
             ['all', `Всички (${allCount})`],
@@ -67,13 +67,13 @@ export function EmailComposer({ allCount, sellersCount, buyersCount }: Props) {
       </div>
 
       <div>
-        <label className="text-xs font-semibold block mb-2" style={{ color: 'var(--muted)' }}>Тема</label>
+        <label className="text-xs font-semibold block mb-2 text-muted">Тема</label>
         <input value={subject} onChange={e => setSubject(e.target.value)} maxLength={150}
           className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle} />
       </div>
 
       <div>
-        <label className="text-xs font-semibold block mb-2" style={{ color: 'var(--muted)' }}>Съобщение</label>
+        <label className="text-xs font-semibold block mb-2 text-muted">Съобщение</label>
         <textarea value={message} onChange={e => setMessage(e.target.value)} rows={9}
           className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none resize-y" style={inputStyle} />
       </div>

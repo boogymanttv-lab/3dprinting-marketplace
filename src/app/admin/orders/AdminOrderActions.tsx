@@ -51,8 +51,7 @@ export function AdminOrderActions({ orderId, status, canDelete }: Props) {
         value={status}
         disabled={loading}
         onChange={e => changeStatus(e.target.value)}
-        className="text-xs rounded-lg px-2 py-1.5 outline-none"
-        style={{ background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)', cursor: 'pointer' }}
+        className="text-xs rounded-lg px-2 py-1.5 outline-none bg-subtle border border-line text-ink"
       >
         {STATUSES.map(s => (
           <option key={s} value={s}>{ORDER_STATUS_LABELS[s]}</option>
@@ -65,16 +64,14 @@ export function AdminOrderActions({ orderId, status, canDelete }: Props) {
             <button
               onClick={deleteOrder}
               disabled={loading}
-              className="text-xs px-2 py-1.5 rounded-lg font-bold"
-              style={{ background: 'var(--danger)', color: '#fff', border: 'none', cursor: 'pointer' }}
+              className="text-xs px-2 py-1.5 rounded-lg font-bold bg-danger text-white"
             >
               Сигурен?
             </button>
             <button
               onClick={() => setConfirmDelete(false)}
               disabled={loading}
-              className="text-xs px-2 py-1.5 rounded-lg"
-              style={{ border: '1px solid var(--border)', color: 'var(--muted)', background: 'transparent', cursor: 'pointer' }}
+              className="text-xs px-2 py-1.5 rounded-lg border border-line text-muted hover:text-ink"
             >
               ✕
             </button>
@@ -84,8 +81,7 @@ export function AdminOrderActions({ orderId, status, canDelete }: Props) {
             onClick={() => setConfirmDelete(true)}
             disabled={loading}
             title="Изтрий поръчката завинаги"
-            className="text-xs px-2 py-1.5 rounded-lg"
-            style={{ border: '1px solid rgba(239,68,68,0.3)', color: 'var(--danger)', background: 'transparent', cursor: 'pointer' }}
+            className="text-xs px-2 py-1.5 rounded-lg border border-danger/30 text-danger hover:bg-danger-soft"
           >
             
           </button>

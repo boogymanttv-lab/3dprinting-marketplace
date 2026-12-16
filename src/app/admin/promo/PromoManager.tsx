@@ -62,43 +62,42 @@ export function PromoManager({ rows, plans }: { rows: PromoRow[]; plans: { id: s
 
   return (
     <div className="space-y-6">
-      <form onSubmit={create} className="rounded-2xl border p-5 space-y-4 max-w-2xl"
-        style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+      <form onSubmit={create} className="rounded-2xl border p-5 space-y-4 max-w-2xl bg-white border-line">
         <p className="text-sm font-bold">Нов промо линк</p>
         <div className="grid grid-cols-2 gap-3">
-          <label className="text-xs" style={{ color: 'var(--muted)' }}>
+          <label className="text-xs text-muted">
             <span className="block mb-1">План</span>
             <select value={form.plan_id} onChange={set('plan_id')} className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle}>
               {plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
-          <label className="text-xs" style={{ color: 'var(--muted)' }}>
+          <label className="text-xs text-muted">
             <span className="block mb-1">Безплатни дни</span>
             <input type="number" min={1} max={365} value={form.days} onChange={set('days')}
               className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
           </label>
-          <label className="text-xs" style={{ color: 'var(--muted)' }}>
+          <label className="text-xs text-muted">
             <span className="block mb-1">Макс. регистрации (по избор)</span>
             <input type="number" min={1} value={form.max_uses} onChange={set('max_uses')} placeholder="без лимит"
               className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
           </label>
-          <label className="text-xs" style={{ color: 'var(--muted)' }}>
+          <label className="text-xs text-muted">
             <span className="block mb-1">Линкът важи до (по избор)</span>
             <input type="date" value={form.valid_until} onChange={set('valid_until')}
               className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
           </label>
-          <label className="text-xs" style={{ color: 'var(--muted)' }}>
+          <label className="text-xs text-muted">
             <span className="block mb-1">Код (по избор, иначе се генерира)</span>
             <input value={form.code} onChange={set('code')} placeholder="напр. FIVERR30" maxLength={20}
               className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
           </label>
-          <label className="text-xs" style={{ color: 'var(--muted)' }}>
+          <label className="text-xs text-muted">
             <span className="block mb-1">Бележка (по избор)</span>
             <input value={form.note} onChange={set('note')} placeholder="за кого/къде е"
               className="w-full text-sm px-3 py-2 rounded-lg outline-none" style={inputStyle} />
           </label>
         </div>
-        {error && <p className="text-xs" style={{ color: 'var(--danger)' }}>{error}</p>}
+        {error && <p className="text-xs text-danger">{error}</p>}
         <button type="submit" disabled={loading} className="text-sm font-bold px-5 py-2.5 rounded-xl"
           style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.6 : 1 }}>
           {loading ? 'Създаване...' : 'Създай линк'}
@@ -111,24 +110,24 @@ export function PromoManager({ rows, plans }: { rows: PromoRow[]; plans: { id: s
             <thead>
               <tr className="border-b border-line last:border-0">
                 {['Линк', 'План', 'Регистрации', 'Магазини', 'Валиден до', 'Статус', ''].map(h => (
-                  <th key={h} className="text-left px-4 py-3 font-semibold whitespace-nowrap" style={{ color: 'var(--muted)' }}>{h}</th>
+                  <th key={h} className="text-left px-4 py-3 font-semibold whitespace-nowrap text-muted">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-8 text-center" style={{ color: 'var(--muted)' }}>Още няма линкове.</td></tr>
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-muted">Още няма линкове.</td></tr>
               )}
               {rows.map(r => (
                 <tr key={r.id} className="border-b border-line last:border-0">
                   <td className="px-4 py-3">
                     <div className="font-mono font-bold">{r.code}</div>
-                    {r.note && <div className="text-xs" style={{ color: 'var(--muted)' }}>{r.note}</div>}
+                    {r.note && <div className="text-xs text-muted">{r.note}</div>}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">{r.plan_name} · {r.days} дни</td>
                   <td className="px-4 py-3 whitespace-nowrap">{r.uses}{r.max_uses ? ` / ${r.max_uses}` : ''}</td>
                   <td className="px-4 py-3 whitespace-nowrap" title="Отворили магазин с промото">{r.redeemed}</td>
-                  <td className="px-4 py-3 whitespace-nowrap" style={{ color: 'var(--muted)' }}>
+                  <td className="px-4 py-3 whitespace-nowrap text-muted">
                     {r.valid_until ? new Date(r.valid_until).toLocaleDateString('bg-BG') : '—'}
                   </td>
                   <td className="px-4 py-3">
@@ -142,8 +141,7 @@ export function PromoManager({ rows, plans }: { rows: PromoRow[]; plans: { id: s
                       style={{ color: copied === r.code ? 'var(--green)' : 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer' }}>
                       {copied === r.code ? '✓ Копирано!' : 'Копирай линка'}
                     </button>
-                    <button onClick={() => toggle(r.id, !r.is_active)} className="text-xs"
-                      style={{ color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer' }}>
+                    <button onClick={() => toggle(r.id, !r.is_active)} className="text-xs text-muted hover:text-ink">
                       {r.is_active ? 'Спри' : 'Включи'}
                     </button>
                   </td>

@@ -92,7 +92,7 @@ export function BlogAdmin({ posts }: { posts: PostRow[] }) {
       )}
 
       {form && (
-        <div className="rounded-2xl border p-5 space-y-4" style={{ background: 'var(--card)', borderColor: 'var(--accent)' }}>
+        <div className="rounded-2xl border p-5 space-y-4 bg-white border-gold">
           <p className="font-bold">{form.id ? 'Редакция на статия' : 'Нова статия'}</p>
 
           <label className="block text-xs" style={labelStyle}>
@@ -150,15 +150,14 @@ export function BlogAdmin({ posts }: { posts: PostRow[] }) {
               style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: busy ? 0.6 : 1 }}>
               {busy ? 'Запис...' : 'Запази'}
             </button>
-            <button onClick={() => setForm(null)} className="text-sm px-4 py-2.5 rounded-xl"
-              style={{ border: '1px solid var(--border)', color: 'var(--muted)', background: 'transparent' }}>
+            <button onClick={() => setForm(null)} className="text-sm px-4 py-2.5 rounded-xl border border-line text-muted hover:text-ink">
               Отказ
             </button>
           </div>
         </div>
       )}
 
-      <div className="rounded-2xl border divide-y overflow-hidden" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+      <div className="rounded-2xl border divide-y overflow-hidden bg-white border-line">
         {posts.length === 0 && <p className="p-5 text-sm" style={labelStyle}>Още няма статии.</p>}
         {posts.map(p => (
           <div key={p.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm flex-wrap">
@@ -171,12 +170,10 @@ export function BlogAdmin({ posts }: { posts: PostRow[] }) {
             </div>
             <div className="flex gap-2 items-center">
               {p.is_published && (
-                <Link href={`/blog/${p.slug}`} target="_blank" className="text-xs font-semibold" style={{ color: 'var(--muted)' }}>Виж</Link>
+                <Link href={`/blog/${p.slug}`} target="_blank" className="text-xs font-semibold text-muted">Виж</Link>
               )}
-              <button onClick={() => edit(p)} className="text-xs font-semibold px-3 py-1.5 rounded-lg"
-                style={{ border: '1px solid var(--border)', color: 'var(--text)', background: 'transparent', cursor: 'pointer' }}>Редактирай</button>
-              <button onClick={() => remove(p)} className="text-xs font-semibold px-3 py-1.5 rounded-lg"
-                style={{ border: '1px solid rgba(239,68,68,0.4)', color: 'var(--danger)', background: 'transparent', cursor: 'pointer' }}>Изтрий</button>
+              <button onClick={() => edit(p)} className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-line text-ink hover:bg-subtle">Редактирай</button>
+              <button onClick={() => remove(p)} className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-danger/40 text-danger hover:bg-danger-soft">Изтрий</button>
             </div>
           </div>
         ))}

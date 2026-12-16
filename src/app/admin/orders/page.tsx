@@ -88,7 +88,7 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
               <thead>
                 <tr className="border-b border-line last:border-0">
                   {['Обява', 'Купувач', 'Магазин', 'Сума', 'Плащане', 'Статус', 'Дата', 'Действия'].map(h => (
-                    <th key={h} className="text-left px-4 py-3 font-semibold whitespace-nowrap" style={{ color: 'var(--muted)' }}>{h}</th>
+                    <th key={h} className="text-left px-4 py-3 font-semibold whitespace-nowrap text-muted">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -101,41 +101,41 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
                         {items.length > 1 ? (
                           <>
                             <div className="font-semibold">{items.length} артикула</div>
-                            <div className="text-xs truncate" style={{ color: 'var(--muted)' }}>
+                            <div className="text-xs truncate text-muted">
                               {items.map(i => `${i.listing_title} ×${i.quantity}`).join(', ')}
                             </div>
                           </>
                         ) : (
                           <>
                             <div className="font-semibold truncate">{o.listing_title}</div>
-                            <div className="text-xs" style={{ color: 'var(--muted)' }}>× {o.quantity}</div>
+                            <div className="text-xs text-muted">× {o.quantity}</div>
                           </>
                         )}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="font-medium">{o.buyer?.full_name ?? '—'}</div>
-                        <div className="text-xs" style={{ color: 'var(--muted)' }}>{o.buyer?.email}</div>
+                        <div className="text-xs text-muted">{o.buyer?.email}</div>
                         {o.buyer_phone && (
-                          <div className="text-xs" style={{ color: 'var(--muted)' }}>{o.buyer_phone}</div>
+                          <div className="text-xs text-muted">{o.buyer_phone}</div>
                         )}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {o.shop ? (
-                          <Link href={`/stores/${o.shop.slug}`} target="_blank" style={{ color: 'var(--accent)', textDecoration: 'none' }}>
+                          <Link href={`/stores/${o.shop.slug}`} target="_blank" className="text-gold">
                             {o.shop.name}
                           </Link>
                         ) : '—'}
                       </td>
-                      <td className="px-4 py-3 font-bold whitespace-nowrap" style={{ color: 'var(--accent)' }}>
+                      <td className="px-4 py-3 font-bold whitespace-nowrap text-gold">
                         {formatPrice(o.total_amount)}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ color: 'var(--muted)' }}>
+                      <td className="px-4 py-3 whitespace-nowrap text-muted">
                         {PAYMENT_METHOD_LABELS[o.payment_method as PaymentMethod]}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <OrderState status={o.status as OrderStatus} method={o.payment_method} intent={o.stripe_payment_intent_id} />
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ color: 'var(--muted)' }}>
+                      <td className="px-4 py-3 whitespace-nowrap text-muted">
                         {formatDate(o.created_at)}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
@@ -149,9 +149,9 @@ export default async function AdminOrdersPage({ searchParams }: Props) {
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl border p-16 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+        <div className="rounded-2xl border p-16 text-center bg-white border-line">
           <p className="font-bold text-lg mb-1">Няма поръчки</p>
-          <p className="text-sm" style={{ color: 'var(--muted)' }}>
+          <p className="text-sm text-muted">
             {filterStatus && filterStatus !== 'all' ? 'Няма поръчки с този статус' : 'Все още няма поръчки в платформата'}
           </p>
         </div>

@@ -143,7 +143,7 @@ export function SearchBar({ defaultValue = '', autoFocus, onNavigate, size = 'md
           {/* Categories */}
           {results.categories.length > 0 && (
             <div>
-              <p className="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--muted)' }}>
+              <p className="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-muted">
                 Категории
               </p>
               {results.categories.map((cat, i) => (
@@ -161,7 +161,7 @@ export function SearchBar({ defaultValue = '', autoFocus, onNavigate, size = 'md
                   }}
                 >
                   <span className="font-semibold">{cat.name}</span>
-                  <span className="text-xs ml-auto" style={{ color: 'var(--muted)' }}>Категория</span>
+                  <span className="text-xs ml-auto text-muted">Категория</span>
                 </button>
               ))}
             </div>
@@ -170,8 +170,8 @@ export function SearchBar({ defaultValue = '', autoFocus, onNavigate, size = 'md
           {/* Listings */}
           {results.listings.length > 0 && (
             <div>
-              {results.categories.length > 0 && <div className="mx-4 my-1" style={{ borderTop: '1px solid var(--border)' }} />}
-              <p className="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--muted)' }}>
+              {results.categories.length > 0 && <div className="mx-4 my-1 border-t border-line" />}
+              <p className="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-muted">
                 Обяви
               </p>
               {results.listings.map((listing, i) => {
@@ -190,22 +190,21 @@ export function SearchBar({ defaultValue = '', autoFocus, onNavigate, size = 'md
                     }}
                   >
                     {/* Thumbnail */}
-                    <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center"
-                      style={{ background: 'var(--bg3)' }}>
+                    <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center bg-subtle">
                       {listing.images?.[0]
                         ? <img src={listing.images[0]} alt="" className="w-full h-full object-cover" />
                         : null
                       }
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>
+                      <p className="text-sm font-semibold truncate text-ink">
                         {highlight(listing.title, query)}
                       </p>
-                      <p className="text-xs" style={{ color: 'var(--muted)' }}>
+                      <p className="text-xs text-muted">
                         {listing.shop?.name}
                       </p>
                     </div>
-                    <span className="text-sm font-black flex-shrink-0" style={{ color: 'var(--accent)' }}>
+                    <span className="text-sm font-black flex-shrink-0 text-gold">
                       {formatPrice(listing.price, listing.currency)}
                     </span>
                   </button>
@@ -244,7 +243,7 @@ function highlight(text: string, query: string) {
   return (
     <span>
       {text.slice(0, idx)}
-      <span style={{ color: 'var(--accent)', fontWeight: 700 }}>{text.slice(idx, idx + query.length)}</span>
+      <span className="font-semibold text-gold">{text.slice(idx, idx + query.length)}</span>
       {text.slice(idx + query.length)}
     </span>
   )

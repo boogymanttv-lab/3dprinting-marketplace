@@ -79,13 +79,13 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
                 <tr key={l.id} className="border-b border-line last:border-0">
                   <td className="px-4 py-3">
                     <div className="font-semibold">{l.title}</div>
-                    <div className="text-xs" style={{ color: 'var(--muted)' }}>{l.category_name ?? '—'}</div>
+                    <div className="text-xs text-muted">{l.category_name ?? '—'}</div>
                     {l.moderation_status === 'flagged' && l.moderation_note && (
-                      <div className="text-xs mt-1" style={{ color: 'var(--warning)' }}>{l.moderation_note}</div>
+                      <div className="text-xs mt-1 text-warning">{l.moderation_note}</div>
                     )}
                   </td>
-                  <td className="px-4 py-3" style={{ color: 'var(--muted)' }}>{l.shop_name}</td>
-                  <td className="px-4 py-3 font-semibold" style={{ color: 'var(--accent)' }}>
+                  <td className="px-4 py-3 text-muted">{l.shop_name}</td>
+                  <td className="px-4 py-3 font-semibold text-gold">
                     {formatPrice(l.price, l.currency)}
                   </td>
                   <td className="px-4 py-3">
@@ -94,7 +94,7 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <Link href={`/listings/${l.id}`} target="_blank" title="Виж"
-                        className="p-1.5 rounded-lg" style={{ background: 'var(--bg3)', color: 'var(--text)' }}>
+                        className="p-1.5 rounded-lg bg-subtle text-ink">
                         <ExternalLink size={14} />
                       </Link>
                       {l.moderation_status === 'flagged' && (
@@ -109,12 +109,12 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
                       {canEdit && (
                         <>
                           <Link href={`/admin/listings/${l.id}/edit`} title="Редактирай"
-                            className="p-1.5 rounded-lg" style={{ background: 'rgba(10,10,10,0.05)', color: 'var(--muted)' }}>
+                            className="p-1.5 rounded-lg bg-subtle text-muted">
                             <Pencil size={14} />
                           </Link>
                           <button onClick={() => handleDelete(l.id)} title="Изтрий"
                             disabled={loadingId === l.id}
-                            className="p-1.5 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: 'none', cursor: 'pointer' }}>
+                            className="p-1.5 rounded-lg bg-danger-soft text-danger">
                             <Trash2 size={14} />
                           </button>
                         </>
@@ -130,11 +130,11 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
 
       {flagModalId && (
         <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.6)' }}>
-          <div className="w-full max-w-md rounded-2xl border p-6" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
-            <h3 className="font-bold text-lg mb-3 flex items-center gap-2" style={{ color: 'var(--warning)' }}>
+          <div className="w-full max-w-md rounded-2xl border p-6 bg-white border-line">
+            <h3 className="font-bold text-lg mb-3 flex items-center gap-2 text-warning">
               <Flag size={18} /> Върни за редакция
             </h3>
-            <p className="text-sm mb-3" style={{ color: 'var(--muted)' }}>
+            <p className="text-sm mb-3 text-muted">
               Обявата ще бъде скрита от сайта и продавачът ще получи имейл с причината.
             </p>
             <textarea
@@ -142,13 +142,11 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
               onChange={e => setNote(e.target.value)}
               rows={3}
               placeholder="напр. Снимките не отговарят на продукта..."
-              className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none resize-none mb-4"
-              style={{ background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' }}
+              className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none resize-none mb-4 bg-subtle border border-line text-ink"
             />
             <div className="flex gap-3">
               <button onClick={() => setFlagModalId(null)}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold"
-                style={{ border: '1px solid var(--border)', color: 'var(--muted)', background: 'transparent', cursor: 'pointer' }}>
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold border border-line text-muted hover:text-ink">
                 Отказ
               </button>
               <button onClick={submitFlag} disabled={!note.trim() || loadingId === flagModalId}

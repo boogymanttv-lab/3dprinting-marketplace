@@ -75,13 +75,12 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
   return (
     <div className="max-w-2xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
-        <Link href="/admin/listings" className="p-2 rounded-lg"
-          style={{ background: 'var(--bg3)', color: 'var(--text)', textDecoration: 'none' }}>
+        <Link href="/admin/listings" className="p-2 rounded-lg bg-subtle text-ink">
           <ArrowLeft size={18} />
         </Link>
         <div>
           <h1 className="text-xl font-black">Редакция от админ</h1>
-          <p className="text-sm" style={{ color: 'var(--muted)' }}>Магазин: {listing.shop_name}</p>
+          <p className="text-sm text-muted">Магазин: {listing.shop_name}</p>
         </div>
       </div>
 
@@ -92,11 +91,11 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
       )}
 
       {listing.images.length > 0 && (
-        <div className="rounded-2xl border p-5 mb-5" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+        <div className="rounded-2xl border p-5 mb-5 bg-white border-line">
           <h2 className="font-bold mb-3 text-sm">Снимки (само преглед)</h2>
           <div className="grid grid-cols-4 gap-3">
             {listing.images.map((src, i) => (
-              <div key={i} className="aspect-square rounded-xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
+              <div key={i} className="aspect-square rounded-xl overflow-hidden border border-line">
                 <img src={src} alt="" className="w-full h-full object-cover" />
               </div>
             ))}
@@ -105,34 +104,34 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
       )}
 
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="rounded-2xl border p-5 space-y-4" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+        <div className="rounded-2xl border p-5 space-y-4 bg-white border-line">
           <div>
-            <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Заглавие *</label>
+            <label className="text-sm block mb-1.5 text-muted">Заглавие *</label>
             <input className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
               value={form.title} onChange={update('title')} />
           </div>
 
           <div>
-            <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Описание</label>
+            <label className="text-sm block mb-1.5 text-muted">Описание</label>
             <textarea className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none resize-none" style={inputStyle}
               value={form.description} onChange={update('description')} rows={4} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Цена (€) *</label>
+              <label className="text-sm block mb-1.5 text-muted">Цена (€) *</label>
               <input type="number" min="0.01" step="0.01" className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
                 value={form.price} onChange={update('price')} />
             </div>
             <div>
-              <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Количество</label>
+              <label className="text-sm block mb-1.5 text-muted">Количество</label>
               <input type="number" min="1" className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
                 value={form.quantity} onChange={update('quantity')} />
             </div>
           </div>
 
           <div>
-            <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Материал</label>
+            <label className="text-sm block mb-1.5 text-muted">Материал</label>
             <select className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none appearance-none" style={inputStyle}
               value={form.material} onChange={e => setForm(f => ({ ...f, material: e.target.value as MaterialType | '' }))}>
               <option value="">— Не е приложимо / друго —</option>
@@ -143,7 +142,7 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
           </div>
 
           <div>
-            <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Категория</label>
+            <label className="text-sm block mb-1.5 text-muted">Категория</label>
             <select className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none appearance-none" style={inputStyle}
               value={form.category_id} onChange={update('category_id')}>
               <option value="">— Без категория —</option>
@@ -154,12 +153,12 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
           </div>
 
           <div>
-            <label className="text-sm block mb-1.5" style={{ color: 'var(--muted)' }}>Град</label>
+            <label className="text-sm block mb-1.5 text-muted">Град</label>
             <input className="w-full rounded-lg px-3.5 py-2.5 text-sm outline-none" style={inputStyle}
               value={form.city} onChange={update('city')} />
           </div>
 
-          <div className="flex items-center justify-between py-2 px-3 rounded-xl" style={{ background: 'var(--bg3)' }}>
+          <div className="flex items-center justify-between py-2 px-3 rounded-xl bg-subtle">
             <p className="text-sm font-semibold">Активна обява</p>
             <button type="button" onClick={() => setForm(f => ({ ...f, is_active: !f.is_active }))}
               className="relative w-12 h-6 rounded-full transition-colors flex-shrink-0"
@@ -178,8 +177,7 @@ export function AdminListingEditForm({ listing, categories }: { listing: Listing
         )}
 
         <div className="flex gap-3">
-          <Link href="/admin/listings" className="flex-1 py-3.5 rounded-xl font-bold text-sm text-center"
-            style={{ border: '1.5px solid var(--border)', color: 'var(--muted)', textDecoration: 'none' }}>
+          <Link href="/admin/listings" className="flex-1 py-3.5 rounded-xl font-bold text-sm text-center border border-line text-muted hover:text-ink">
             Отказ
           </Link>
           <button type="submit" disabled={loading}

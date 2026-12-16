@@ -55,12 +55,12 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     <article className="max-w-3xl mx-auto px-4 py-12">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
-      <p className="text-xs mb-4" style={{ color: 'var(--muted)' }}>
+      <p className="text-xs mb-4 text-muted">
         <Link href="/" className="hover:underline">Начало</Link> / <Link href="/blog" className="hover:underline">Блог</Link>
       </p>
 
       <h1 className="text-2xl md:text-3xl font-black tracking-tight mb-3">{post.title}</h1>
-      <p className="text-xs mb-8" style={{ color: 'var(--muted)' }}>
+      <p className="text-xs mb-8 text-muted">
         {new Date(post.published_at).toLocaleDateString('bg-BG')} · {readMinutes(post.content)} мин. четене
       </p>
 
@@ -72,12 +72,12 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
       <RichText content={post.content} />
 
       {related.length > 0 && (
-        <div className="mt-12 pt-6 border-t" style={{ borderColor: 'var(--border)' }}>
-          <h2 className="text-sm font-bold mb-3" style={{ color: 'var(--muted)' }}>Още от блога</h2>
+        <div className="mt-12 pt-6 border-t border-line">
+          <h2 className="text-sm font-bold mb-3 text-muted">Още от блога</h2>
           <ul className="space-y-2">
             {related.map(r => (
               <li key={r.id}>
-                <Link href={`/blog/${r.slug}`} className="text-sm font-semibold hover:underline" style={{ color: 'var(--accent)' }}>
+                <Link href={`/blog/${r.slug}`} className="text-sm font-semibold hover:underline text-gold">
                   {r.title}
                 </Link>
               </li>
@@ -86,8 +86,8 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         </div>
       )}
 
-      <div className="mt-10 pt-6 border-t" style={{ borderColor: 'var(--border)' }}>
-        <Link href="/blog" className="text-sm font-semibold" style={{ color: 'var(--accent)' }}>
+      <div className="mt-10 pt-6 border-t border-line">
+        <Link href="/blog" className="text-sm font-semibold text-gold">
           ← Обратно към блога
         </Link>
       </div>

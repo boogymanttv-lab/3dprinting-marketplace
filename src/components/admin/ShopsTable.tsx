@@ -113,19 +113,17 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
   return (
     <>
     {isSuperAdmin && (selected.size > 0 || bulkMsg) && (
-      <div className="rounded-2xl border p-4 mb-4 space-y-3"
-        style={{ background: 'var(--card)', borderColor: 'var(--accent)' }}>
+      <div className="rounded-2xl border p-4 mb-4 space-y-3 bg-white border-gold">
         {selected.size > 0 && (
           <>
             <div className="flex items-center justify-between flex-wrap gap-2">
               <p className="text-sm font-bold">Избрани: {selected.size} магазина</p>
-              <button onClick={() => setSelected(new Set())} className="text-xs"
-                style={{ color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer' }}>
+              <button onClick={() => setSelected(new Set())} className="text-xs text-muted hover:text-ink">
                 Изчисти избора
               </button>
             </div>
             <div className="flex items-end gap-3 flex-wrap">
-              <label className="text-xs" style={{ color: 'var(--muted)' }}>
+              <label className="text-xs text-muted">
                 <span className="block mb-1">План</span>
                 <select value={bulk.plan_id} onChange={e => setBulk(b => ({ ...b, plan_id: e.target.value }))}
                   className="text-xs px-2 py-1.5 rounded-lg outline-none" style={dateStyle}>
@@ -134,13 +132,13 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
               </label>
               {bulk.plan_id !== 'free' && (
                 <>
-                  <label className="text-xs" style={{ color: 'var(--muted)' }}>
+                  <label className="text-xs text-muted">
                     <span className="block mb-1">От</span>
                     <input type="date" value={bulk.starts_at}
                       onChange={e => setBulk(b => ({ ...b, starts_at: e.target.value }))}
                       className="text-xs px-2 py-1 rounded-lg outline-none" style={dateStyle} />
                   </label>
-                  <label className="text-xs" style={{ color: 'var(--muted)' }}>
+                  <label className="text-xs text-muted">
                     <span className="block mb-1">До</span>
                     <input type="date" value={bulk.expires_at}
                       onChange={e => setBulk(b => ({ ...b, expires_at: e.target.value }))}
@@ -190,7 +188,7 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                   </td>
                 )}
                 <td className="px-4 py-3 font-semibold">{shop.name}</td>
-                <td className="px-4 py-3" style={{ color: 'var(--muted)' }}>{shop.owner_email ?? '—'}</td>
+                <td className="px-4 py-3 text-muted">{shop.owner_email ?? '—'}</td>
                 <td className="px-4 py-3">
                   {isSuperAdmin && editingId === shop.id ? (
                     <div className="space-y-1.5" style={{ minWidth: 190 }}>
@@ -205,13 +203,13 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                       </select>
                       {draft.plan_id !== 'free' && (
                         <>
-                          <label className="flex items-center justify-between gap-2 text-xs" style={{ color: 'var(--muted)' }}>
+                          <label className="flex items-center justify-between gap-2 text-xs text-muted">
                             От
                             <input type="date" value={draft.starts_at}
                               onChange={e => setDraft(d => ({ ...d, starts_at: e.target.value }))}
                               className="text-xs px-2 py-1 rounded-lg outline-none" style={dateStyle} />
                           </label>
-                          <label className="flex items-center justify-between gap-2 text-xs" style={{ color: 'var(--muted)' }}>
+                          <label className="flex items-center justify-between gap-2 text-xs text-muted">
                             До
                             <input type="date" value={draft.expires_at}
                               onChange={e => setDraft(d => ({ ...d, expires_at: e.target.value }))}
@@ -219,7 +217,7 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                           </label>
                         </>
                       )}
-                      {error && <p className="text-xs" style={{ color: 'var(--danger)' }}>{error}</p>}
+                      {error && <p className="text-xs text-danger">{error}</p>}
                       <div className="flex gap-1.5">
                         <button onClick={() => savePlan(shop.id)} disabled={loadingId === shop.id}
                           className="text-xs font-bold px-3 py-1.5 rounded-lg"
@@ -227,8 +225,7 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                           Запази
                         </button>
                         <button onClick={() => setEditingId(null)}
-                          className="text-xs px-2.5 py-1.5 rounded-lg"
-                          style={{ border: '1px solid var(--border)', color: 'var(--muted)', background: 'transparent' }}>
+                          className="text-xs px-2.5 py-1.5 rounded-lg border border-line text-muted hover:text-ink">
                           ✕
                         </button>
                       </div>
@@ -238,28 +235,26 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                       <div className="flex items-center gap-1.5">
                         <span className="font-semibold">{plans.find(p => p.id === shop.plan_id)?.name ?? shop.plan_id}</span>
                         {!shop.stripe_subscription_id && shop.plan_id !== 'free' && (
-                          <span className="text-xs px-1.5 py-0.5 rounded-full flex-shrink-0"
-                            style={{ background: 'rgba(10,10,10,0.05)', color: 'var(--muted)' }}
+                          <span className="text-xs px-1.5 py-0.5 rounded-full flex-shrink-0 bg-subtle text-muted"
                             title="Планът е зададен ръчно от админ, без Stripe плащане">
                             ръчно
                           </span>
                         )}
                         {isSuperAdmin && (
-                          <button onClick={() => startEdit(shop)} className="text-xs font-semibold"
-                            style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer' }}>
+                          <button onClick={() => startEdit(shop)} className="text-xs font-semibold text-gold hover:underline">
                             Промени
                           </button>
                         )}
                       </div>
                       {shop.plan_id !== 'free' && shop.plan_expires_at && (
-                        <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>
+                        <p className="text-xs mt-0.5 text-muted">
                           {shop.plan_starts_at ? `${fmt(shop.plan_starts_at)} → ` : 'до '}{fmt(shop.plan_expires_at)}
                         </p>
                       )}
                     </div>
                   )}
                 </td>
-                <td className="px-4 py-3" style={{ color: 'var(--muted)' }}>{shop.city ?? '—'}</td>
+                <td className="px-4 py-3 text-muted">{shop.city ?? '—'}</td>
                 <td className="px-4 py-3">
                   <span className="text-xs px-2 py-1 rounded-full"
                     style={{
@@ -271,7 +266,7 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                 </td>
                 <td className="px-4 py-3">
                   <Link href={`/stores/${shop.slug}`} target="_blank"
-                    className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+                    className="text-xs font-semibold text-gold">
                     Виж →
                   </Link>
                 </td>

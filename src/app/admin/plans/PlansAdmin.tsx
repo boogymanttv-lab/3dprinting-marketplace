@@ -82,10 +82,10 @@ export function PlansAdmin({ plans }: { plans: AdminPlanRow[] }) {
         const newMax = d.max_listings.trim() === '' ? null : parseInt(d.max_listings, 10)
         const lowered = newMax !== null && (p.max_listings === null || newMax < p.max_listings)
         return (
-          <div key={p.id} className="rounded-2xl border p-5 space-y-3" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+          <div key={p.id} className="rounded-2xl border p-5 space-y-3 bg-white border-line">
             <div className="flex items-center justify-between gap-2">
               <p className="font-bold">{p.name} <span className="text-xs font-normal" style={label}>({p.id})</span></p>
-              <span className="text-xs px-2.5 py-1 rounded-full" style={{ background: 'var(--bg3)', color: 'var(--muted)' }}>
+              <span className="text-xs px-2.5 py-1 rounded-full bg-subtle text-muted">
                 {p.shops} {p.shops === 1 ? 'магазин' : 'магазина'}
               </span>
             </div>
@@ -116,7 +116,7 @@ export function PlansAdmin({ plans }: { plans: AdminPlanRow[] }) {
             <p className="text-xs" style={label}>Празно поле за обяви = без лимит.</p>
 
             {!isFree && (!p.has_stripe_monthly || !p.has_stripe_yearly) && (
-              <p className="text-xs" style={{ color: 'var(--warning)' }}>
+              <p className="text-xs text-warning">
                 Няма Stripe цена за {[!p.has_stripe_monthly && 'месечно', !p.has_stripe_yearly && 'годишно'].filter(Boolean).join(' и ')} —
                 натисни Запази, за да се създаде.
               </p>
