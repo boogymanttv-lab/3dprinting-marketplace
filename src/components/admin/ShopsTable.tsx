@@ -16,6 +16,11 @@ export interface AdminShopRow {
   plan_starts_at: string | null
   plan_expires_at: string | null
   total_sales: number
+  review_count: number
+  rating: number
+  verified_at: string | null
+  top_at: string | null
+  connect_verified: boolean
   created_at: string
   owner_email: string | null
 }
@@ -33,6 +38,17 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState({ plan_id: 'free', starts_at: '', expires_at: '' })
   const [error, setError] = useState('')
+
+  async function setBadge(id: string, badge: 'verified' | 'top', value: boolean) {
+    setLoadingId(id + badge)
+    setError('')
+    const res = await fetch(`/api/admin/shops/${id}/badges`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ badge, value }),
+    })
+    setLoadingId(null)
+    if (!res.ok) { setError((await res.json().catch(() => null))?.error ?? 'Баджът не беше записан.'); return }
+    router.refresh()
+  }
 
   const toDateInput = (iso: string | null) => (iso ? iso.slice(0, 10) : '')
   const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('bg-BG') : '—')
@@ -267,6 +283,20 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                     className="text-xs font-semibold text-gold">
                     Виж →
                   </Link>
+                  <div className="mt-2 space-y-1 text-xs text-muted">
+                    <p>{shop.total_sales} продажби · {shop.review_count} отзива · {shop.rating > 0 ? shop.rating.toFixed(1) : '—'}</p>
+                    {(['verified', 'top'] as const).map(kind => {
+                      const on = kind === 'top' ? !!shop.top_at : !!shop.verified_at
+                      return (
+                        <label key={kind} className="flex items-center gap-1.5">
+                          <input type="checkbox" checked={on} disabled={loadingId === shop.id + kind}
+                            onChange={e => setBadge(shop.id, kind, e.target.checked)} />
+                          {kind === 'top' ? 'Топ производител' : 'Проверен'}
+                          {kind === 'verified' && shop.connect_verified && <span title="Потвърден през Stripe Connect">(Stripe)</span>}
+                        </label>
+                      )
+                    })}
+                  </div>
                 </td>
               </tr>
             ))}

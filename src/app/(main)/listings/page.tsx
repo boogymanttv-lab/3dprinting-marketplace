@@ -65,7 +65,7 @@ const getFacets = unstable_cache(async (): Promise<CatalogFacets> => {
 
 function catalogQuery(filters: CatalogFilters, categoryIds: string[], cityName: string | null, head = false) {
   let query = createAdminClient().from('listings')
-    .select('*, shop:shops!inner(id, name, city, rating, is_active), category:categories(id, name, slug)', { count: 'exact', head })
+    .select('*, shop:shops!inner(id, name, city, rating, is_active, created_at, verified_at, top_at, stripe_connect_charges_enabled), category:categories(id, name, slug)', { count: 'exact', head })
     .eq('is_active', true).eq('shop.is_active', true).eq('is_request_order', false)
   if (filters.q) query = query.textSearch('title', filters.q, { type: 'websearch' })
   if (categoryIds.length) query = query.in('category_id', categoryIds)

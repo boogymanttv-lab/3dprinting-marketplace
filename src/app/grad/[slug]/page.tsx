@@ -73,7 +73,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
       .limit(48),
     supabase
       .from('shops')
-      .select('*, plan:plans(name)')
+      .select('*')
       .eq('is_active', true)
       .ilike('city', `%${city.name}%`)
       .order('rating', { ascending: false })

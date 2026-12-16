@@ -16,7 +16,7 @@ import { ImageGallery, ShareButton, PhoneReveal } from './ListingActions'
 import { ListingCard } from '@/components/listings/ListingCard'
 import { CatalogItemImpression, CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import { RecordRecentlyViewed } from '@/components/listings/RecordRecentlyViewed'
-import { VerifiedSellerBadge } from '@/components/shops/VerifiedSellerBadge'
+import { ShopBadges } from '@/components/shops/ShopBadge'
 import type { Metadata } from 'next'
 
 // Публична страница — без cookies, кешира се 60 сек. и се сервира от CDN
@@ -107,7 +107,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
     listing.category_id
       ? supabase
           .from('listings')
-          .select('*, shop:shops!inner(id, name, city, rating, is_active), category:categories(id, name, slug)')
+          .select('*, shop:shops!inner(id, name, city, rating, is_active, created_at, verified_at, top_at, stripe_connect_charges_enabled), category:categories(id, name, slug)')
           .eq('category_id', listing.category_id)
           .eq('is_active', true)
           .eq('shop.is_active', true)
@@ -253,7 +253,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
                   <Link href={`/stores/${l.shop.slug}`} className="hover:underline">{l.shop.name}</Link>
-                  {l.shop.stripe_connect_charges_enabled && <VerifiedSellerBadge />}
+                  <ShopBadges shop={l.shop} />
                 </p>
                 <p className="flex items-center gap-1 text-[13px] text-muted">
                   {l.shop.rating > 0 && <><Star size={12} aria-hidden="true" className="fill-gold text-gold" />{l.shop.rating.toFixed(1)} · </>}

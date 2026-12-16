@@ -26,7 +26,7 @@ const getCategoryView = cache(async (slug: string, sub: unknown) => {
   const subCategory = sub === undefined ? undefined : scope[0]
   const subCategories = categories.filter(item => item.parent_id === category.id)
   const { data: listings, error: listingError } = await db.from('listings')
-    .select('*, shop:shops!inner(id, name, city, rating, is_active), category:categories(id, name, slug)')
+    .select('*, shop:shops!inner(id, name, city, rating, is_active, created_at, verified_at, top_at, stripe_connect_charges_enabled), category:categories(id, name, slug)')
     .eq('is_active', true)
     .eq('shop.is_active', true)
     .eq('is_request_order', false)

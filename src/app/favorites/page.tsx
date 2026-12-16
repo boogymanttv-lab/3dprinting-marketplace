@@ -19,7 +19,7 @@ export default async function FavoritesPage() {
 
   const { data: favorites } = await supabase
     .from('favorites')
-    .select('listing_id, listing:listings(*, shop:shops(id, name, city, rating), category:categories(id, name, slug))')
+    .select('listing_id, listing:listings(*, shop:shops(id, name, city, rating, created_at, verified_at, top_at, stripe_connect_charges_enabled), category:categories(id, name, slug))')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
 

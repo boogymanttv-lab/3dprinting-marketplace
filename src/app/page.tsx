@@ -41,7 +41,7 @@ const getCategories = unstable_cache(async () => {
 // A short, curated slice of the catalog (same order as /listings "Препоръчани").
 const getFeatured = unstable_cache(async () => {
   const { data, error } = await createAdminClient().from('listings')
-    .select('*, shop:shops!inner(id, name, city, rating, is_active), category:categories(id, name, slug)')
+    .select('*, shop:shops!inner(id, name, city, rating, is_active, created_at, verified_at, top_at, stripe_connect_charges_enabled), category:categories(id, name, slug)')
     .eq('is_active', true).eq('shop.is_active', true).eq('is_request_order', false)
     .order('promo_rank', { ascending: false }).order('created_at', { ascending: false }).order('id')
     .limit(FEATURED_COUNT)

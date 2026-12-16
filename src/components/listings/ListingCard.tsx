@@ -7,6 +7,7 @@ import { formatPrice } from '@/lib/utils'
 import { activePromoRank } from '@/lib/credits'
 import { MapPin, Package } from 'lucide-react'
 import { FavoriteButton } from './FavoriteButton'
+import { CornerShopBadge } from '@/components/shops/ShopBadge'
 import { trackCatalogSelection, type CatalogList } from '@/lib/analytics'
 
 interface ListingCardProps {
@@ -50,6 +51,7 @@ export function ListingCard({ listing, list, index, headingLevel: Heading = 'h3'
             </span>
           )}
 
+          <CornerShopBadge shop={listing.shop} className="top-2.5 right-12" />
           <FavoriteButton listingId={listing.id} />
         </div>
 

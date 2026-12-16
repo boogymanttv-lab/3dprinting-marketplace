@@ -65,6 +65,8 @@ export interface Shop {
   stripe_connect_account_id?: string | null
   stripe_connect_onboarded?: boolean
   stripe_connect_charges_enabled?: boolean
+  verified_at?: string | null
+  top_at?: string | null
   stripe_live_connect_charges_enabled?: boolean
   stripe_connect_payouts_enabled?: boolean
   total_sales: number

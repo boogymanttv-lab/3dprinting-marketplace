@@ -10,7 +10,7 @@ import type { Listing } from '@/types'
 import Image from 'next/image'
 import { MapPin, Star, Package, ShoppingBag, ExternalLink, CalendarDays, FileText, Flag, PencilRuler, Store } from 'lucide-react'
 import { ShareButton, PhoneReveal } from './StoreActions'
-import { VerifiedSellerBadge } from '@/components/shops/VerifiedSellerBadge'
+import { ShopBadges } from '@/components/shops/ShopBadge'
 import { Container } from '@/components/ui/Layout'
 import { Badge } from '@/components/ui/Badge'
 import { ButtonLink } from '@/components/ui/Button'
@@ -63,7 +63,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
 
   const { data: shop, error } = await supabase
     .from('shops')
-    .select('*, plan:plans(name, id), owner:profiles(full_name, created_at)')
+    .select('*, owner:profiles(full_name, created_at)')
     .eq('slug', slug)
     .eq('is_active', true)
     .maybeSingle()
@@ -75,7 +75,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
   const [{ data: listings, error: listingError }, { data: reviews }, { data: ratings }] = await Promise.all([
     supabase
       .from('listings')
-      .select('*, shop:shops(id, name, city, rating), category:categories(id, name, slug)')
+      .select('*, shop:shops(id, name, city, rating, created_at, verified_at, top_at, stripe_connect_charges_enabled), category:categories(id, name, slug)')
       .eq('shop_id', shop.id)
       .eq('is_active', true)
       .eq('is_request_order', false)
@@ -168,8 +168,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-2xl leading-tight font-semibold tracking-[-0.02em] text-ink md:text-[32px]">{shop.name}</h1>
-                  {shop.stripe_connect_charges_enabled && <VerifiedSellerBadge size="md" />}
-                  {shop.plan?.id && shop.plan.id !== 'free' && <Badge variant="gold">{shop.plan.name}</Badge>}
+                  <ShopBadges shop={shop} />
                 </div>
                 <ul className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
                   {shop.city && (

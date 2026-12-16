@@ -6,6 +6,8 @@ import { Container, Section } from '@/components/ui/Layout'
 import { CookieSettingsButton } from '@/components/CookieConsent'
 import { analyticsEnabled } from '@/lib/analytics'
 
+import { BADGE_INFO, TOP_CRITERIA } from '@/lib/shop-badges'
+
 export const metadata: Metadata = {
   title: 'Помощен център',
   description: 'Отговори на честите въпроси, как работи платформата, безопасни сделки, планове за производители и правила на 3DPrintingBG.',
@@ -67,6 +69,18 @@ export default function HelpPage() {
               </ul>
             </section>
           ))}
+          <section id="badges" aria-labelledby="help-badges" className="rounded-xl border border-line bg-white p-6">
+            <h2 id="help-badges" className="text-xl font-semibold text-ink">Баджове на производителите</h2>
+            <p className="mt-2 text-sm text-muted">Баджовете са информация, не гаранция. Никой бадж не се купува и не зависи от абонаментен план.</p>
+            <dl className="mt-5 grid gap-4 sm:grid-cols-2">
+              {(['new', 'verified', 'top', 'sponsored'] as const).map(k => (
+                <div key={k}><dt className="font-medium text-ink">{BADGE_INFO[k].label}</dt><dd className="mt-0.5 text-sm text-muted">{BADGE_INFO[k].description}</dd></div>
+              ))}
+            </dl>
+            <p className="mt-5 text-sm font-medium text-ink">Критерии за „Топ производител“</p>
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-muted">{TOP_CRITERIA.map(c => <li key={c}>{c}</li>)}</ul>
+          </section>
+
           {analyticsEnabled && <section aria-labelledby="help-privacy-settings" className="rounded-xl border border-line bg-subtle p-6">
             <h2 id="help-privacy-settings" className="font-semibold text-ink">Бисквитки и аналитика</h2>
             <p className="mt-1 text-sm text-muted">Можеш да промениш избора си за аналитичните бисквитки по всяко време.</p>

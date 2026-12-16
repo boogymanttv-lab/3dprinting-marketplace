@@ -7,7 +7,7 @@ import type { Metadata } from 'next'
 import { Badge } from '@/components/ui/Badge'
 import { buttonClass, ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/States'
-import { VerifiedSellerBadge } from '@/components/shops/VerifiedSellerBadge'
+import { CornerShopBadge } from '@/components/shops/ShopBadge'
 import { SearchImpression } from '@/components/analytics/CatalogAnalytics'
 import { unstable_cache } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -57,7 +57,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
 
   let query = supabase
     .from('shops')
-    .select('*, plan:plans(name, id)')
+    .select('*')
     .eq('is_active', true)
 
   if (typeof params.city === 'string' && params.city) {
@@ -170,24 +170,19 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {shops.map(shop => (
             <li key={shop.id}>
-              <Link href={`/stores/${shop.slug}`} className="flex h-full flex-col rounded-xl border border-line bg-white p-5 transition-colors hover:border-line-strong">
+              <Link href={`/stores/${shop.slug}`} className="relative flex h-full flex-col rounded-xl border border-line bg-white p-5 transition-colors hover:border-line-strong">
+                <CornerShopBadge shop={shop} />
                 <div className="flex items-start gap-3">
                   <span className="relative inline-flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-subtle text-base font-semibold text-muted">
                     {shop.logo_url ? <Image src={shop.logo_url} alt={`${shop.name} лого`} fill sizes="48px" className="object-cover" /> : shop.name.slice(0, 1).toUpperCase()}
                   </span>
                   <div className="min-w-0">
-                    <h2 className="truncate font-medium text-ink">{shop.name}</h2>
+                    <h2 className="truncate pr-20 font-medium text-ink">{shop.name}</h2>
                     <p className="mt-0.5 flex items-center gap-1 text-[13px] text-muted">
                       {shop.city && <><MapPin size={12} aria-hidden="true" />{shop.city}</>}
                     </p>
                   </div>
                 </div>
-                {(shop.stripe_connect_charges_enabled || (shop.plan?.id && shop.plan.id !== 'free')) && (
-                  <p className="mt-3 flex flex-wrap items-center gap-2">
-                    {shop.stripe_connect_charges_enabled && <VerifiedSellerBadge />}
-                    {shop.plan?.id && shop.plan.id !== 'free' && <Badge variant="gold">{shop.plan.name}</Badge>}
-                  </p>
-                )}
                 {shop.description && <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-muted">{shop.description}</p>}
                 <dl className="mt-auto flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-[13px] text-muted" style={{ marginTop: 'auto' }}>
                   {shop.rating > 0 && <div className="flex items-center gap-1"><Star size={12} aria-hidden="true" className="fill-gold text-gold" /><dt className="sr-only">Оценка</dt><dd className="tabular-nums">{shop.rating.toFixed(1)} ({shop.review_count})</dd></div>}
