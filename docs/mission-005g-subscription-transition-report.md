@@ -1,13 +1,13 @@
 # Мисия 005G — Бизнес модел, преход към абонаменти и финални корекции
 
-Дата: 2026-12-16. Клон: `redesign/mission-005a-premium-minimal`. Всичко е **само локално и в Sandbox**. Production е ползван **само за четене**. Нищо не е пуснато, пушнато, deploy-нато или промотирано. Грейс периодът **не е стартиран**. Няма реални плащания, няма реални имейли, няма Live Stripe промени.
+Дата: 2026-12-16. Клон: `redesign/mission-005a-premium-minimal`. **Обновление след одобрението на собственика (виж т. 17):** SQL 005g-01..03 са приложени в Production и е направен dark deployment `dpl_8BBt6RudEQzmbEfsYQDAmNsxv5th` (без домейн, **без promotion**). Т. 0–16 описват работата преди това одобрение и остават верни, освен местата, отбелязани в т. 17. Нищо не е пушнато или промотирано. Грейс периодът **не е стартиран**. Няма реални плащания, няма реални имейли, няма Live Stripe промени.
 
 ## 0. Накратко
 
 | Какво | Състояние |
 |---|---|
 | Единен каталог на плановете (Free 3 / Build 10 / Build Pro 25 / Business без лимит) | Готов в код (`src/lib/plans/catalog.ts`) и в SQL, със тестове, че съвпадат |
-| SQL миграции 005g-01..03 + rollback | Написани, тествани в Sandbox и в Production-верен PostgreSQL. **Не са приложени в Production** |
+| SQL миграции 005g-01..03 + rollback | Тествани в Sandbox и в Production-верен PostgreSQL. **Приложени в Production на 2026-12-16 (т. 17)**, грейсът не е стартиран |
 | Грейс период (30 дни, конфигурируем) | Реализиран в базата, **не е стартиран**, стартира се само от `super_admin` и само веднъж |
 | Състояния на обявите (в т.ч. „Скрита поради лимит") | Готови; има филтър, обяснение и връщане с един клик |
 | Известия (в платформата + имейл) | Готови, идемпотентни, с lease/retry. Cron маршрутът е **изключен** и **не е във `vercel.json`** |
@@ -132,7 +132,7 @@ Sandbox (`acct_1UhCsLPRwYpkvvAO`): проверих за дубликати и �
 - Активни обяви по магазин: 0 → 9 магазина; 1–3 → 15; 4–10 → 6; 11–25 → 0; над 25 → 0. Общо 55 активни обяви (максимум 10 на магазин).
 - Ефект при финален Free = 3: **14 обяви в 6 магазина** биха били скрити, ако останат на Free и не купят план. С Build (10), Build Pro или Business: 0 скрити.
 - Оценка: 6 от 30 магазина (20%) биха били засегнати от по-малкия лимит; всички останали не. Приход **не е гарантиран**. Нито един магазин още не е платил, няма данни за готовност за плащане, така че не давам прогноза за приход. Реалният ефект зависи от решението на засегнатите 6 магазина.
-- Production **не съдържа** обектите от 005G (колоната `hidden_reason`, функциите `plan_transition_*`): потвърдено.
+- Към момента на анализа Production не съдържаше обектите от 005G. **Вече ги съдържа** (т. 17).
 
 ## 10. SQL миграции (всички с Production guard, additive, НЕ са приложени)
 
@@ -199,7 +199,7 @@ Sandbox (`acct_1UhCsLPRwYpkvvAO`): проверих за дубликати и �
 
 ## 15. Git и работно дърво
 
-Работен път: `C:\Users\welle\.codex\worktrees\mission-004c9-stripe-sync\3dprinting_marketplace`. 005G комити (след `18008af`): `657fa19`, `61a28a0`, `4687f55`, `30cb837`, `403cce6`, `edf3ffc`, `d6aa388`, `33f6615`, `d97b672` и комитът на този доклад. Работното дърво е чисто след него. Нищо не е пушнато.
+Работен път: `C:\Users\welle\.codex\worktrees\mission-004c9-stripe-sync\3dprinting_marketplace`. 005G комити (след `18008af`): `657fa19`, `61a28a0`, `4687f55`, `30cb837`, `403cce6`, `edf3ffc`, `d6aa388`, `33f6615`, `d97b672` и комитът на този доклад. Работното дърво е чисто след него (добавени са комитите от т. 17). Нищо не е пушнато.
 
 **Локален адрес за визуален преглед:** `http://localhost:3106` (Sandbox production билд със canonical домейн за SEO тестове; стартиран от мен, спира се с `Stop-Process` на процеса, слушащ порт 3106). Страници: `/plans`, `/dashboard`, `/dashboard/listings`, `/dashboard/listings/limit` (с Sandbox review акаунтите, данните са в `~/.3dprintingbg-sandbox-review-accounts.txt`). В Sandbox грейсът не е стартиран, затова таблото „Предстоят промени" се вижда само докато тестът го стартира временно.
 
@@ -207,3 +207,57 @@ Sandbox (`acct_1UhCsLPRwYpkvvAO`): проверих за дубликати и �
 
 - Sandbox **не е огледало на Production за плащания** (различни планове, няма `billing_live_*`). Затова за Production-вярното поведение ползвам PGlite тест с реалните Production файлове, плюс `test/support/005g-sandbox-shim.sql`, който създава в Sandbox липсващите обекти със Production стойности. Sandbox вече съдържа тези обекти и 005g SQL (постоянно, само Sandbox).
 - Неточност от моя страна: при проверка на файла с Sandbox акаунтите командата за маскиране не скри паролите и те се появиха в изхода на инструмента. Това са само Sandbox акаунти за преглед (без връзка с Production), но ги смятай за разкрити и ги сменяй, ако искаш.
+
+## 17. Прилагане на SQL и dark deployment в Production (одобрено от собственика, 2026-12-16)
+
+Одобрение: SQL 005g-01, 02, 03 и подготовка на dark deployment. **Promotion, плащания, грейс период, cron и имейл известия не са включени и не са правени.** Смяната на план в приложението (upgrade/downgrade) **остава задължителна задача преди активиране на таксуването**; не е разработвана паралелно.
+
+### Sandbox акаунти
+Паролите на трите Sandbox review акаунта (buyer, maker, admin) са сменени с нови случайни, записани само в локалния файл и никога показани. Старите сесии са прекратени (редовете в `auth.sessions` са 0; потвърдено, че новата парола работи). Само Sandbox; нищо в Production.
+
+### Резервно копие
+`D:\printingbg-recovery\backups\pre-005g-sql-20261216-<време>` (EFS криптирана папка), SHA-256 на архива `fbfc7e2d57514e7f2aac2cd5b6efac5ee7470ccbef12637f549708133e1ac2e0`, 1141 записа, политики, функции и тригери включени, Git `f10e3f9`. Броячи в архива: 72 потребители, 30 магазина, 72 обяви, 21 поръчки / 23 реда, 0 съобщения, 2 кредитни транзакции, 317 обекта в storage.
+
+### Актуални Production данни и rollback
+Преди промяната: Production (www) = `dpl_4HknLEoujjJHYFF6M4EiiNwMFcpb`, Ready. **Rollback на кода:** `vercel promote dpl_4HknLEoujjJHYFF6M4EiiNwMFcpb` (текущият; още по-назад `dpl_2MM65CPPf5jftfVvooeEBekutnFJ`). Базата не се възстановява от бекъпа при код rollback; SQL rollback е `005g-rollback.sql` (не-разрушителен), нужен само при отделно решение.
+
+### Миграции (всяка в своя транзакция, през `production-migrate.mjs`, проверен проект и TLS)
+| Файл | Резултат |
+|---|---|
+| `005g-01-plan-catalog.sql` | COMMIT, post-check минава. Нови: ред `build` в `plans` (4,99 / 10) и в `billing_live_offers` (499 / 10, неодобрен); ограничението на checkout вече допуска build, pro, business |
+| `005g-02-listing-states-and-limits.sql` | COMMIT, post-check минава. Единственото съобщение е безвредно „NOTICE: trigger guard_listing_hidden_state does not exist, skipping" (`drop trigger if exists`) |
+| `005g-03-plan-notification-delivery.sql` | COMMIT, post-check минава |
+
+### Сравнение на данните преди и след
+Съдържанието на таблиците е сравнено с отпечатък (брой редове и MD5 на всеки ред, без новите колони/редове): `profiles` 72, `shops` 30, `listings` 72, `orders` 21, `order_items` 23, `conversations` 4, `messages` 0, `reviews`, `request_offers`, `requests`, `credit_transactions`, `favorites`, `billing_checkouts` (0), `listing_purge_log` (1), `categories`, `plans` (без `build`), `billing_live_offers` (без `build`). **Всички отпечатъци са идентични** преди и след. Допълнително: 72 обяви, 55 активни, 0 архивирани, 0 върнати от модератор; офертите са free 0/3, build 499/10, pro 990/25, business 2490/без лимит. **Загубени данни: няма.**
+
+### Състояние след миграциите
+- `plan_transition.started_at` е **NULL**, фазата е `not_started`.
+- **0 обяви** с `hidden_reason`/`hidden_at`; 0 известия; 0 избора; **0 одобрени платени оферти**.
+- Всеки от 30-те магазина има текущ лимит 10 (сегашното правило); по-късно (при официален преход) 6 магазина / 14 обяви биха били засегнати — само показател, нищо не е скрито.
+- Права: `anon`/`authenticated` нямат EXECUTE върху `plan_transition_start`, `plan_transition_apply_all`, `claim_plan_notifications`; нямат SELECT върху `plan_notifications`/`plan_transition`; `authenticated` има само `my_listing_limits()`; `service_role` има нужните. И трите нови таблици са с RLS.
+- Тригери на `listings` (всички включени): `billing_protect_stock`, `enforce_live_listing_limit`, `guard_listing_entitlements`, `guard_listing_hidden_state` (нов), `guard_listing_moderation`, `set_updated_at`.
+- **Live флагове:** `PRINTINGBG_ENABLE_LIVE_CARD`, `_CONNECT`, `_CREDITS`, `_SUBSCRIPTIONS`, `PRINTINGBG_ENABLE_PAID_EMAIL` са `false` (проверени във Vercel Production, файлът с променливите е изтрит веднага). Променливите `PRINTINGBG_PLAN_TRANSITION` и `PRINTINGBG_PLAN_NOTIFICATIONS` **не съществуват** → cron маршрутът е изключен, имейл за известия не се праща. `vercel.json` няма нов cron.
+
+### Съвместимост със сегашния публичен код
+- Production-верен PostgreSQL тест (`tests/005g-subscription-postgres.test.mjs`, вече включва и тези сценарии) с действията на **сегашния** код като продавач (роля `authenticated`): създаване на 10 активни обяви, 11-тата се отказва със същото съобщение за лимит; редакция на активна обява на лимита; архивиране (освобождава място), ново създаване; активиране на архивирана на лимита се отказва, в рамките на лимита минава; изтриване; модераторската и защитата на правата (`is_request_order`) остават. Минава.
+- Сегашният лимит е непроменен (10 за всички), т.е. поведението за продавачите е същото; единствената разлика е, че вече се налага и в базата за всички магазини.
+- Production, публични GET заявки със сегашния код: `/`, `/listings`, `/stores`, `/plans`, `/custom`, `/blog`, `/sitemap.xml`, страница на обява → 200; `/dashboard`, `/dashboard/listings`, `/dashboard/listings/new` → 307 (вход); `/api/cron/plan-transition` → 404.
+- Не съм правил Production записи за тест (нито създаване, нито архивиране на реална обява); сценариите са върху Production-верен PostgreSQL с реалните SQL файлове.
+
+### Dark deployment
+| | |
+|---|---|
+| **Нов deployment** | **`dpl_8BBt6RudEQzmbEfsYQDAmNsxv5th`** — `https://3dprinting-marketplace-n4ub0zxj5-boogy1.vercel.app`, **Ready**, без домейн |
+| Код | Git `503f07b` (чисто дърво); след него има само този документ |
+| Production (www) | още `dpl_4HknLEoujjJHYFF6M4EiiNwMFcpb` — **promotion не е правен**; `www/plans` още показва старите планове |
+| Проверка | Deployment Protection връща 302 за адреса на новия deployment (не е отслабвана); HTTP тест преди promotion не е възможен без bypass, който не създавам. Билдът е минал (включва проверката на Live Stripe акаунта) |
+
+### Оставащи ограничения
+1. **Promotion** — само с отделно одобрение. Новият код чете `hidden_reason` и новите функции; те вече са в базата, така че няма зависимост, която да липсва.
+2. **Смяна на план (upgrade/downgrade)** не е реализирана — задължителна преди активиране на монетизацията (т. 4).
+3. Live Build продукт/цена, одобрени оферти, Live вебхукове, имейл домейн и cron не са направени и са отделно одобрение (т. 14).
+4. Грейс периодът **не е стартиран**; стартира се само от `super_admin` след споделените условия (т. 14).
+5. Fast-forward на GitHub `main` не е правен (`origin/main` = `29ddcee`).
+6. Остават ръчните Production проверки и изключването на старата 3DPrintingBG webhook дестинация от 005F.
+7. След promotion трябва да се провери реално: страницата `/plans`, таблото, създаване/архивиране на обява и че таблото не показва преход (фазата е `not_started`).
