@@ -1271,7 +1271,7 @@ SQL: `supabase/production/005j-00-foundation.sql` (+grants, изглед), `005j
 - **Не е проверено:** реален Stripe Sandbox webhook до ledger през релето (връзката е покрита от тестове и код, но не от жив Stripe event); изпращане на реален имейл (Sandbox — записващ транспорт); PDF на документите (не е реализиран, документът е запис + имейл + CSV).
 
 ### D32.6 Файлове и commit
-SQL: `supabase/production/005j-03-commission-ledger.sql` (D32.1), `005j-04-invoicing-flow.sql`. Код: `src/lib/billing/{ledger,invoicing,invoice-format,finance-views}.ts`, промени в `webhook.ts`, `email.ts`, `navigation.ts`; `src/app/{dashboard/invoices,admin/billing,api/cron/commission-invoices,api/dashboard/invoices/export,api/admin/billing/export}`; `vercel.json`. Тестове: `tests/005j-invoicing.test.mjs`, `005j-ledger.test.mjs`, `billing.test.mjs` (stub). Commit: виж `git log` (Phase 3).
+SQL: `supabase/production/005j-03-commission-ledger.sql` (D32.1), `005j-04-invoicing-flow.sql`. Код: `src/lib/billing/{ledger,invoicing,invoice-format,finance-views}.ts`, промени в `webhook.ts`, `email.ts`, `navigation.ts`; `src/app/{dashboard/invoices,admin/billing,api/cron/commission-invoices,api/dashboard/invoices/export,api/admin/billing/export}`; `vercel.json`. Тестове: `tests/005j-invoicing.test.mjs`, `005j-ledger.test.mjs`, `billing.test.mjs` (stub). Commit: `8d06544`.
 
 ### D32.7 Блокери и следващи стъпки
 - **Счетоводител/юрист:** данъчен режим и ставка, издател (име, ЕИК, адрес, ДДС), серия и нумерация, дали сумата по Stripe за абонамент е с ДДС (чернови ги третират като нето), срок и момент на издаване, обработка на „дължима, но невърната“ (компенсиране със следващата фактура или Stripe връщане на комисионна — изисква решение; Live правата не се разширяват без отделно одобрение).
