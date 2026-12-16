@@ -6,7 +6,7 @@ import { Container, Section } from '@/components/ui/Layout'
 import { CookieSettingsButton } from '@/components/CookieConsent'
 import { analyticsEnabled } from '@/lib/analytics'
 
-import { BADGE_INFO, TOP_CRITERIA } from '@/lib/shop-badges'
+import { BADGE_INFO, TOP_CRITERIA, VERIFIED_CRITERIA } from '@/lib/shop-badges'
 
 export const metadata: Metadata = {
   title: 'Помощен център',
@@ -77,6 +77,8 @@ export default function HelpPage() {
                 <div key={k}><dt className="font-medium text-ink">{BADGE_INFO[k].label}</dt><dd className="mt-0.5 text-sm text-muted">{BADGE_INFO[k].description}</dd></div>
               ))}
             </dl>
+            <p className="mt-5 text-sm font-medium text-ink">Критерии за „Проверен производител“</p>
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-muted">{VERIFIED_CRITERIA.map(c => <li key={c}>{c}</li>)}</ul>
             <p className="mt-5 text-sm font-medium text-ink">Критерии за „Топ производител“</p>
             <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-muted">{TOP_CRITERIA.map(c => <li key={c}>{c}</li>)}</ul>
           </section>

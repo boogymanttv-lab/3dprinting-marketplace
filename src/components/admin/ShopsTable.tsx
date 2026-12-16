@@ -38,16 +38,28 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState({ plan_id: 'free', starts_at: '', expires_at: '' })
   const [error, setError] = useState('')
+  const [badgeMsg, setBadgeMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
-  async function setBadge(id: string, badge: 'verified' | 'top', value: boolean) {
+  async function setBadge(id: string, badge: 'verified' | 'top', value: boolean, shopName: string) {
     setLoadingId(id + badge)
-    setError('')
-    const res = await fetch(`/api/admin/shops/${id}/badges`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ badge, value }),
-    })
-    setLoadingId(null)
-    if (!res.ok) { setError((await res.json().catch(() => null))?.error ?? 'Баджът не беше записан.'); return }
-    router.refresh()
+    setBadgeMsg(null)
+    const label = badge === 'top' ? '„Топ производител“' : '„Проверен производител“'
+    try {
+      const res = await fetch(`/api/admin/shops/${id}/badges`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ badge, value }),
+      })
+      if (!res.ok) {
+        const msg = (await res.json().catch(() => null))?.error ?? 'Баджът не беше записан.'
+        setBadgeMsg({ ok: false, text: `${shopName}: ${msg}` })
+        return
+      }
+      setBadgeMsg({ ok: true, text: value ? `${shopName}: баджът ${label} е присъден.` : `${shopName}: баджът ${label} е премахнат.` })
+      router.refresh()
+    } catch {
+      setBadgeMsg({ ok: false, text: `${shopName}: няма връзка със сървъра. Баджът не беше записан.` })
+    } finally {
+      setLoadingId(null)
+    }
   }
 
   const toDateInput = (iso: string | null) => (iso ? iso.slice(0, 10) : '')
@@ -126,6 +138,12 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
 
   return (
     <>
+    {badgeMsg && (
+      <p role={badgeMsg.ok ? 'status' : 'alert'} aria-live="polite"
+        className={`mb-4 rounded-xl border px-4 py-3 text-sm ${badgeMsg.ok ? 'border-success/30 bg-success-soft text-success' : 'border-danger/30 bg-danger-soft text-danger'}`}>
+        {badgeMsg.text}
+      </p>
+    )}
     {isSuperAdmin && (selected.size > 0 || bulkMsg) && (
       <div className="rounded-2xl border p-4 mb-4 space-y-3 bg-white border-gold">
         {selected.size > 0 && (
@@ -290,9 +308,9 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                       return (
                         <label key={kind} className="flex items-center gap-1.5">
                           <input type="checkbox" checked={on} disabled={loadingId === shop.id + kind}
-                            onChange={e => setBadge(shop.id, kind, e.target.checked)} />
+                            onChange={e => setBadge(shop.id, kind, e.target.checked, shop.name)} />
                           {kind === 'top' ? 'Топ производител' : 'Проверен'}
-                          {kind === 'verified' && shop.connect_verified && <span title="Потвърден през Stripe Connect">(Stripe)</span>}
+                          {kind === 'verified' && shop.connect_verified && <span title="Активна Stripe Connect сметка. Сама по себе си не дава бадж.">(има Stripe)</span>}
                         </label>
                       )
                     })}
