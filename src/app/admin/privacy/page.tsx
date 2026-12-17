@@ -5,7 +5,7 @@ import { recordAudit } from '@/lib/foundation/audit'
 import { PRIVACY_LABELS } from '@/lib/foundation/privacy'
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
 import { ActionForm } from '@/components/legal/ActionForm'
-import { ErasePanel, RetentionRun } from '@/components/legal/PrivacyClient'
+import { ConnectClosePanel, ErasePanel, RetentionRun } from '@/components/legal/PrivacyClient'
 
 export const dynamic = 'force-dynamic'
 // G7 + G5: requests (identity check, reasoned close or one extension, guarded erasure, export) and retention policies. Reads are audited as counts only; the page shows
@@ -18,6 +18,11 @@ export default async function AdminPrivacyPage() {
   const [{ data: reqs }, { data: pol }] = await Promise.all([
     admin.from('privacy_requests').select('id, subject_id, kind, status, due_at, extended_until, identity_verified_at, decision, note, created_at').order('created_at', { ascending: false }).limit(50),
     admin.from('retention_policies').select('key, label, days, enabled, last_run_at, last_count').order('key')])
+  const live = process.env.STRIPE_MODE === 'live'
+  const acct = live ? 'stripe_live_connect_account_id' : 'stripe_connect_account_id'
+  const erasers = (reqs ?? []).filter(r => r.kind === 'erasure' && r.subject_id && !['completed', 'rejected'].includes(r.status)).map(r => r.subject_id as string)
+  const { data: linked } = erasers.length ? await admin.from('shops').select(`id, owner_id, ${acct}`).in('owner_id', erasers).not(acct, 'is', null) : { data: [] }
+  const linkedShop = new Map(((linked ?? []) as unknown as { id: string; owner_id: string }[]).map(s => [s.owner_id, s.id]))
   await recordAudit({ actorId: user.id, actorRole: role, action: 'admin.read.privacy', entityType: 'privacy', metadata: { requests: reqs?.length ?? 0 } })
   const nowMs = await Promise.resolve(new Date().getTime())
   const card = 'mb-6 rounded-xl border border-line bg-white p-5'
@@ -37,6 +42,7 @@ export default async function AdminPrivacyPage() {
               {!r.identity_verified_at && <ActionForm compact endpoint={`/api/admin/privacy/${r.id}`} method="PATCH" fixed={{ verify: true }} submit="Потвърди самоличността" success="Потвърдена." fields={[]} />}
               {staff && ['access', 'portability'].includes(r.kind) && r.identity_verified_at && <a className="inline-block text-sm underline" href={`/api/admin/privacy/${r.id}/export`}>Изтегли експорт</a>}
               {staff && r.kind === 'erasure' && r.subject_id && <ErasePanel requestId={r.id} userPrefix={r.subject_id.slice(0, 8)} verified={!!r.identity_verified_at} />}
+              {staff && r.kind === 'erasure' && r.subject_id && linkedShop.has(r.subject_id) && <ConnectClosePanel requestId={r.id} shopPrefix={linkedShop.get(r.subject_id)!.slice(0, 8)} verified={!!r.identity_verified_at} />}
               <ActionForm compact endpoint={`/api/admin/privacy/${r.id}`} method="PATCH" submit="Запиши" success="Записано." fields={[
                 { name: 'status', label: 'Статус', type: 'select', options: [['in_progress', 'В обработка'], ['completed', 'Приключена'], ['rejected', 'Отхвърлена']] },
                 { name: 'decision', label: 'Мотиви (задължителни при приключване или удължаване)', type: 'textarea', max: 1000 },

@@ -3,6 +3,7 @@ import { refreshAccount } from '@/lib/billing/connect'
 import { checkout } from '@/lib/billing/checkout'
 import { livePilotAllows, check, orderAmounts } from '@/lib/billing/policy'
 import { COMMISSION } from '@/lib/plans/catalog'
+import { loadCardEligibility } from '@/lib/foundation/card-eligibility'
 
 export async function POST(request: Request) {
   return billingResponse(async () => {
@@ -34,6 +35,8 @@ export async function POST(request: Request) {
     const { quantity, amount, unit, fee } = orderAmounts(listing.price, body.quantity, listing.quantity, COMMISSION.cardBps)
     const account = shop.stripe_connect_account_id
     check(await refreshAccount(context, shop.id, account), 409, 'Магазинът още не приема картови плащания.')
+    // U5: card payments only for eligible sellers (Stripe capabilities always; declared type and confirmed status while the legal rule is on).
+    check((await loadCardEligibility(admin, shop.id, context.live)).eligible, 409, 'Магазинът още не приема картови плащания.')
     return checkout(context, {
       kind: 'order_payment', attempt: body.attempt, account_id: account, shop_id: shop.id, amount, fee,
       payload: {

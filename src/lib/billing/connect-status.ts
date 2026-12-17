@@ -1,12 +1,10 @@
-import type Stripe from 'stripe'
 import { BillingError, livePilotAllows } from './policy'
-import { sellerReadiness } from './connect'
 
 // The seller-facing state of card payments (Stripe Connect). The panel must never offer onboarding while the feature is off or the shop is
 // outside the pilot, and must show the real Stripe state once it is on. A refused action was previously reported as "Невалидни платежни данни".
 export type ConnectState =
   | 'disabled' | 'pilot_restricted' | 'not_connected' | 'onboarding_incomplete'
-  | 'verification_pending' | 'info_required' | 'enabled' | 'config_error'
+  | 'verification_pending' | 'info_required' | 'enabled' | 'config_error' | 'closed'
 
 export const connectMessages: Record<ConnectState, string> = {
   disabled: 'Картовите плащания предстоят.',
@@ -16,6 +14,7 @@ export const connectMessages: Record<ConnectState, string> = {
   verification_pending: 'Stripe проверява данните ти. Не се изискват допълнителни действия от теб в момента.',
   info_required: 'Stripe изисква допълнителна информация или поправка на данни, за да активира плащанията.',
   enabled: 'Свързан — купувачите вече могат да плащат с карта.',
+  closed: 'Stripe акаунтът е затворен. Свържи нов, за да приемаш плащания с карта.',
   config_error: 'Не можем да получим състоянието на плащанията от Stripe. Опитай по-късно.',
 }
 
@@ -31,16 +30,7 @@ export function assertConnectOpen(env: NodeJS.ProcessEnv, shopId: string) {
   if (availability !== 'open') throw new BillingError(403, connectMessages[availability])
 }
 
-export function accountState(account: Stripe.V2.Core.Account, live: boolean): ConnectState {
-  const { compatible, ready } = sellerReadiness(account, live)
-  if (!compatible) return 'config_error'
-  if (ready) return 'enabled'
-  const entries = Array.isArray(account.requirements?.entries) ? account.requirements.entries : []
-  const status = account.requirements?.summary?.minimum_deadline?.status
-  if (status === 'past_due' || entries.some(entry => entry.errors?.length || entry.minimum_deadline?.status === 'past_due')) return 'info_required'
-  if (status === 'currently_due' || entries.some(entry => entry.minimum_deadline?.status === 'currently_due')) return 'onboarding_incomplete'
-  return 'verification_pending'
-}
+export { accountState } from './connect'
 
 // Whether the panel may offer the onboarding button for a state.
 export function canStartOnboarding(state: ConnectState) {

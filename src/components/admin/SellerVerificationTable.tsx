@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { sellerTypeLabels, verificationLabels, VERIFICATION_STATUSES, type SellerTypeState, type VerificationStatus } from '@/lib/foundation/seller'
 
-export interface SellerRow { shop_id: string; name: string; slug: string; seller_type: SellerTypeState; verification_status: VerificationStatus; declared_trader: boolean | null; declared_at: string | null }
+export interface SellerRow { stripe_state?: string | null; stripe_type_review?: boolean; shop_id: string; name: string; slug: string; seller_type: SellerTypeState; verification_status: VerificationStatus; declared_trader: boolean | null; declared_at: string | null }
 
 export function SellerVerificationTable({ rows }: { rows: SellerRow[] }) {
   const router = useRouter()
@@ -24,7 +24,7 @@ export function SellerVerificationTable({ rows }: { rows: SellerRow[] }) {
       <div className="overflow-x-auto rounded-xl border border-line bg-white">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted">
-            <tr><th className="p-3 font-medium">Магазин</th><th className="p-3 font-medium">Тип</th><th className="p-3 font-medium">Декларация</th><th className="p-3 font-medium">Статус</th></tr>
+            <tr><th className="p-3 font-medium">Магазин</th><th className="p-3 font-medium">Тип</th><th className="p-3 font-medium">Декларация</th><th className="p-3 font-medium">Статус</th><th className="p-3 font-medium">Stripe</th></tr>
           </thead>
           <tbody>
             {rows.map(r => (
@@ -40,6 +40,7 @@ export function SellerVerificationTable({ rows }: { rows: SellerRow[] }) {
                     {VERIFICATION_STATUSES.map(s => <option key={s} value={s}>{verificationLabels[s]}</option>)}
                   </select>
                 </td>
+                <td className="p-3 text-muted">{r.stripe_state ?? '—'}{r.stripe_type_review ? <span className="block text-danger">Типът в Stripe се различава от декларирания — за преглед</span> : null}</td>
               </tr>
             ))}
           </tbody>

@@ -1,5 +1,6 @@
 // 005J Phase 3b: REAL Stripe Sandbox events -> the app's own webhook routes (the Stripe CLI relay is not installed, so this does the relay's job).
 //   node scripts/sandbox-webhook-replay.mjs refund <ch_...> <amount_cents> [with_fee]   creates a real SANDBOX refund (platform sk_test_ key)
+//   node scripts/sandbox-webhook-replay.mjs thin <acct_...> [count]                       Phase 6: real v2 account events -> /api/stripe/connect/thin-webhook
 //   node scripts/sandbox-webhook-replay.mjs replay <acct_...> <ch_...>                   re-delivers the real events about that charge, re-signed with the LOCAL test secrets
 // Test mode only. Events are fetched from Stripe's authenticated API (so they are Stripe's own payloads), then signed with the secrets given to the local
 // app through PRINTINGBG_SANDBOX_WEBHOOK_SECRET / PRINTINGBG_SANDBOX_CONNECT_WEBHOOK_SECRET (exactly what the existing relay does after verifying upstream).
@@ -38,4 +39,16 @@ if (cmd === 'refund') {
     console.log(e.type, e.id.slice(0, 12), res.status); await res.body?.cancel()
   }
   if (!wanted.length) console.log('no events found')
-} else throw new Error('usage: refund|replay')
+} else if (cmd === 'thin') {
+  // Phase 6: the real v2 account events (thin notifications) of a connected account, re-signed with the LOCAL thin secret and delivered twice.
+  //   node scripts/sandbox-webhook-replay.mjs thin <acct_...> [count]
+  const secret = process.env.PRINTINGBG_SANDBOX_THIN_WEBHOOK_SECRET
+  if (!secret?.startsWith('whsec_')) throw new Error('Local thin test secret missing')
+  const events = await stripe.v2.core.events.list({ object_id: a, limit: Number(b ?? 3) }, { apiVersion: '2026-11-18.endive' })
+  for (const e of events.data) for (const round of [1, 2]) {
+    const raw = JSON.stringify({ id: e.id, object: 'v2.core.event', type: e.type, livemode: false, created: e.created, related_object: e.related_object })
+    const header = Stripe.webhooks.generateTestHeaderString({ payload: raw, secret })
+    const res = await fetch(app + '/api/stripe/connect/thin-webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': header }, body: raw })
+    console.log(e.type, e.id.slice(0, 14), 'delivery', round, res.status); await res.body?.cancel()
+  }
+} else throw new Error('usage: refund|replay|thin')

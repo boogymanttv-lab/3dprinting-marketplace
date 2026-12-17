@@ -292,8 +292,10 @@ export async function sendBroadcast(
   recipients: string[],
   subject: string,
   message: string,
-  unsubscribeUrls?: Map<string, string>
+  unsubscribeUrls: Map<string, string>
 ): Promise<{ sent: number; failed: number }> {
+  // G2: marketing mail can never be sent without a per-recipient unsubscribe link (callers cannot bypass consent handling by omitting it).
+  if (recipients.some(to => !/^https:\/\//.test(unsubscribeUrls?.get(to) ?? ''))) throw new Error('unsubscribe_link_required')
   const resend = await getResend()
   if (!resend) return { sent: 0, failed: recipients.length }
 
@@ -319,7 +321,7 @@ export async function sendBroadcast(
     try {
       const { error } = await resend.batch.send(
         chunk.map(to => {
-          const u = unsubscribeUrls?.get(to)
+          const u = unsubscribeUrls.get(to)
           // G2: with consent enforcement on, every message carries a one-click unsubscribe link and header.
           return u ? { from: FROM, to, subject, html: html.replace(/<\/div>\s*$/, `<p style="text-align:center;font-size:11px"><a href="${u}" style="color:#80a2ae">Отпиши се от маркетингови съобщения</a></p></div>`),
             headers: { 'List-Unsubscribe': `<${u}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : { from: FROM, to, subject, html }

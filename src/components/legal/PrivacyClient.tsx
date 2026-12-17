@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CONSENT_TEXT_VERSION } from '@/lib/foundation/consent'
-import { BLOCKER_LABELS } from '@/lib/foundation/privacy'
+import { BLOCKER_LABELS, CONNECT_BLOCKER_LABELS } from '@/lib/foundation/privacy'
 
 const btn = 'rounded-lg border border-line bg-white px-3 py-1.5 text-sm text-ink disabled:opacity-50'
 const dark = 'rounded-lg bg-ink px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50'
@@ -58,4 +58,23 @@ export function UnsubscribeButton({ token }: { token: string }) {
   async function go() { const r = await fetch(`/api/marketing/unsubscribe?t=${encodeURIComponent(token)}`, { method: 'POST' }).catch(() => null); setState(r?.ok ? 'done' : 'error') }
   return state === 'done' ? <p role="status" className="text-ink">Отписан си от маркетингови съобщения.</p>
     : <div className="space-y-2"><button type="button" className={dark} onClick={go}>Отпиши ме</button>{state === 'error' && <p role="status" className="text-danger">Неуспешно. Опитай отново.</p>}</div>
+}
+
+/** G4: ends the platform's link to the seller's Stripe account (archive, stop card payments, notify). The Stripe account itself is never touched or closed. */
+export function ConnectClosePanel({ requestId, shopPrefix, verified }: { requestId: string; shopPrefix: string; verified: boolean }) {
+  const router = useRouter(); const [res, setRes] = useState<{ blockers: { code: string; count: number }[]; can_unlink: boolean } | null>(null)
+  const [confirm, setConfirm] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false)
+  async function call(payload: object) {
+    setBusy(true); setMsg('')
+    const r = await fetch(`/api/admin/privacy/${requestId}/connect-close`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }); const j = await r.json().catch(() => ({}))
+    setBusy(false); return { r, j }
+  }
+  return <div className="mt-2 space-y-2 rounded-lg border border-line bg-subtle p-3 text-sm">
+    <p className="text-muted">Прекратяване на връзката със Stripe. Акаунтът в Stripe остава на производителя; не се местят пари.</p>
+    <button type="button" className={btn} disabled={busy} onClick={async () => { const { j } = await call({ action: 'check' }); if (j.blockers) setRes(j); else setMsg('Проверката не успя.') }}>Провери (само четене)</button>
+    {res && (res.can_unlink ? <p className="text-ink">Няма блокери.</p> : <ul className="list-disc pl-5 text-danger">{res.blockers.map(b => <li key={b.code}>{CONNECT_BLOCKER_LABELS[b.code] ?? b.code} ({b.count})</li>)}</ul>)}
+    {res?.can_unlink && verified && <div className="flex flex-wrap items-center gap-2"><input className="rounded-lg border border-line px-2 py-1" placeholder={`Въведи UNLINK:${shopPrefix}`} value={confirm} onChange={e => setConfirm(e.target.value)} />
+      <button type="button" className={dark} disabled={busy || confirm !== `UNLINK:${shopPrefix}`} onClick={async () => { const { r, j } = await call({ action: 'execute', confirm }); setMsg(r.ok ? 'Връзката е прекратена.' : `Отказано: ${j.error ?? r.status}`); if (r.ok) router.refresh() }}>Прекрати връзката</button></div>}
+    {res?.can_unlink && !verified && <p className="text-muted">Първо потвърди самоличността.</p>}
+    {msg && <p role="status" className="text-ink">{msg}</p>}</div>
 }

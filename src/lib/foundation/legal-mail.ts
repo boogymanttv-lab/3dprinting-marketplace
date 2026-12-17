@@ -5,7 +5,7 @@ import { guardHoldUntil, MailDeferred, MailPermanent, recipientAllowed } from '@
 // Mission 005J Phase 4: one outbox for legal e-mails (withdrawal confirmation, safety decisions, terms/restriction notices, complaint answers).
 // Queueing is idempotent by dedupe key. Sending follows the existing worker rules: Live needs PRINTINGBG_ENABLE_LEGAL_EMAIL=true, Sandbox uses a
 // recording transport, the recipient allow-list holds mail back, provider quota defers without burning attempts.
-export type LegalMailKind = 'withdrawal_buyer' | 'withdrawal_seller' | 'safety_reporter' | 'safety_seller' | 'terms_notice' | 'restriction_notice' | 'complaint_response'
+export type LegalMailKind = 'withdrawal_buyer' | 'withdrawal_seller' | 'safety_reporter' | 'safety_seller' | 'terms_notice' | 'restriction_notice' | 'complaint_response' | 'connect_closed'
 
 export async function queueLegalMail(admin: SupabaseClient, m: { dedupe: string; kind: LegalMailKind; to?: string | null; subject: string; body: string }) {
   if (!m.to) return null
@@ -54,5 +54,6 @@ export const mailText = {
   safetySeller: (title: string, decision: string) => ({ subject: 'Мерки по твоя обява', body: `По сигнал за обява „${title}“ е взето решение за мярка. Мотиви: ${decision}. Можеш да подадеш жалба от Таблото → Жалби и заявки.` }),
   terms: (title: string, effective: string, url: string) => ({ subject: `Промяна в условията: ${title}`, body: `Публикувана е нова версия на „${title}“. Влиза в сила на ${effective}. Прочети я: ${url}` }),
   restriction: (reason: string, effective: string) => ({ subject: 'Ограничение на профила ти', body: `Ограничение влиза в сила на ${effective}. Мотиви: ${reason}. Можеш да подадеш жалба от Таблото → Жалби и заявки.` }),
+  connectClosed: () => ({ subject: 'Връзката със Stripe е прекратена', body: 'По твоя заявка за изтриване връзката на магазина ти със Stripe е прекратена и картовите плащания през платформата са спрени. Самият Stripe акаунт е твой и остава у теб: ако искаш да го затвориш, направи го от своето Stripe табло. Не сме местили и не местим пари.' }),
   complaint: (response: string) => ({ subject: 'Отговор по твоята жалба', body: `Отговор: ${response}` }),
 }

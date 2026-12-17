@@ -8,6 +8,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { formatPrice, formatRelativeTime } from '@/lib/utils'
 import { OrderForm } from './OrderForm'
+import { loadCardEligibility } from '@/lib/foundation/card-eligibility'
 import { ReviewsList } from './ReviewsList'
 import { MATERIAL_LABELS, CONDITION_LABELS, type Listing } from '@/types'
 import { buttonClass } from '@/components/ui/Button'
@@ -127,6 +128,10 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   const l = listing as Listing & { shop: NonNullable<Listing['shop']> & { phone?: string } }
   const city = l.is_request_order ? undefined : findCityByName(l.city)
   const shareUrl = `${SITE_URL}/listings/${id}`
+  // U5: the card button needs Stripe-enabled charges AND an eligible seller (declared type / confirmed status only while the unconfirmed rule is on).
+  const cardBase = !!l.shop?.stripe_connect_charges_enabled ||
+    (process.env.STRIPE_MODE === 'live' && !!l.shop?.stripe_live_connect_charges_enabled && livePilotAllows(process.env, 'CARD', l.shop.id))
+  const cardAllowed = cardBase && (await loadCardEligibility(createAdminClient(), l.shop.id, process.env.STRIPE_MODE === 'live')).eligible
 
   const similarListings = (similarRes.data ?? []) as Listing[]
 
@@ -244,9 +249,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               <OrderForm
                 listing={l as Listing}
                 shopHasInvoice={!!l.shop?.eik}
-                cardEnabled={!!l.shop?.stripe_connect_charges_enabled ||
-                  (process.env.STRIPE_MODE === 'live' && !!l.shop?.stripe_live_connect_charges_enabled &&
-                    livePilotAllows(process.env, 'CARD', l.shop.id))}
+                cardEnabled={cardAllowed}
                 shopName={l.shop?.name ?? ''}
               />
             </div>

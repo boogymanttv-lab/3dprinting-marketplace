@@ -47,7 +47,7 @@ const merchant = (card, payouts = 'active') => ({ applied: true, capabilities: {
 
 test('real Stripe account state maps to the seller states', () => {
   assert.equal(status.accountState(account(), true), 'enabled')
-  assert.equal(status.accountState(account({ closed: true }), true), 'config_error')
+  assert.equal(status.accountState(account({ closed: true }), true), 'closed', 'a closed Stripe account is reported as closed (U5)')
   assert.equal(status.accountState(account({ livemode: false }), true), 'config_error', 'a Sandbox account is never shown as Live')
   assert.equal(status.accountState(account({ dashboard: 'express' }), true), 'config_error')
   const due = (deadline, errors = []) => ({ summary: { minimum_deadline: { status: deadline } }, entries: [{ minimum_deadline: { status: deadline }, errors }] })

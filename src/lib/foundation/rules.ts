@@ -3,7 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 
 export const RULE_KEYS = ['require_seller_declaration', 'card_requires_confirmed_seller', 'show_seller_badge', 'withdrawal_button',
   'gpsr_listing_fields', 'dac7_reporting', 'seller_type_form', 'seller_status_before_order', 'ranking_transparency',
-  'personalised_items', 'safety_reports', 'terms_notice', 'seller_complaints', 'legal_mail', 'privacy_requests', 'data_retention', 'marketing_consent'] as const
+  'personalised_items', 'safety_reports', 'terms_notice', 'seller_complaints', 'legal_mail', 'privacy_requests', 'data_retention'] as const
 export type RuleKey = (typeof RULE_KEYS)[number]
 
 /** Unconfirmed legal rules. Every rule is OFF unless its row says otherwise; a read failure also means OFF. */

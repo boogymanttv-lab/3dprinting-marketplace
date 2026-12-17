@@ -97,6 +97,7 @@ test('server price, quantity, fee rounding and direct charge account survive cli
     '@/lib/stripe':{authenticated:async()=>context,billingResponse:f=>f()},
     '@/lib/billing/policy':policy,'@/lib/billing/checkout':checkout,'@/lib/billing/connect':connect,
     '@/lib/plans/catalog':load('lib/plans/catalog'),
+    '@/lib/foundation/card-eligibility':{loadCardEligibility:async()=>({eligible:true,reasons:[]})},
   })
   const result = await api.POST({json:async()=>({listingId:'listing',attempt:randomUUID(),shopId:'other',price:1,fee:0,
     quantity:2,phone:'private',deliveryType:'in_person'})})

@@ -11,11 +11,11 @@ export default async function AdminSellersPage() {
   const { user, role } = await getCurrentUserAndRole()
   if (!user || !hasMinRole(role, 'operator')) redirect('/admin')
   const { data } = await createAdminClient().from('seller_profiles')
-    .select('shop_id, seller_type, verification_status, declared_trader, declared_at, shop:shops(name, slug)').order('created_at', { ascending: false }).limit(1000)
+    .select('shop_id, seller_type, verification_status, declared_trader, declared_at, stripe_state, stripe_type_review, shop:shops(name, slug)').order('created_at', { ascending: false }).limit(1000)
   await recordAudit({ actorId: user.id, actorRole: role, action: 'admin.read.sellers', entityType: 'seller_profile', metadata: { rows: data?.length ?? 0 } })
   const rows: SellerRow[] = (data ?? []).map(r => {
     const shop = Array.isArray(r.shop) ? r.shop[0] : r.shop
-    return { shop_id: r.shop_id, name: shop?.name ?? '—', slug: shop?.slug ?? '', seller_type: r.seller_type, verification_status: r.verification_status, declared_trader: r.declared_trader, declared_at: r.declared_at }
+    return { stripe_state: r.stripe_state, stripe_type_review: r.stripe_type_review, shop_id: r.shop_id, name: shop?.name ?? '—', slug: shop?.slug ?? '', seller_type: r.seller_type, verification_status: r.verification_status, declared_trader: r.declared_trader, declared_at: r.declared_at }
   })
   return (
     <div>

@@ -66,8 +66,8 @@ const q = async (db, sql, p) => (await db.query(sql, p)).rows
 
 test('rules and retention policies install OFF; periods are unset placeholders and re-applying changes nothing', async () => {
   const db = await boot()
-  const r = await q(db, `select key, enabled from legal_rules where key in ('privacy_requests','data_retention','marketing_consent')`)
-  assert.equal(r.length, 3); assert.ok(r.every(x => x.enabled === false))
+  const r = await q(db, `select key, enabled from legal_rules where key in ('privacy_requests','data_retention')`)
+  assert.equal(r.length, 2); assert.ok(r.every(x => x.enabled === false))
   const p = await q(db, `select * from retention_policies`); assert.ok(p.length >= 5 && p.every(x => x.enabled === false && x.days === null))
   await assert.rejects(db.query(`update retention_policies set days = 5`), /check/)
 })
@@ -192,7 +192,7 @@ test('routes: flows are behind their rule and role; erasure never hard-deletes t
   for (const f of ['admin/privacy/[id]/erase', 'account/privacy', 'admin/retention', 'cron/retention']) assert.ok(!/deleteUser|\.delete\(\)/.test(r(f)), f)
   assert.match(r('admin/privacy/[id]/erase'), /ban_duration/); assert.match(r('admin/incidents'), /adminGate\('super_admin'\)/); assert.match(r('admin/retention'), /adminGate\('super_admin'\)/)
   const cron = r('cron/retention'); assert.match(cron, /PRINTINGBG_RETENTION_CLEANUP/); assert.match(cron, /auto_apply === true/)
-  assert.match(r('admin/email'), /ruleEnabled\('marketing_consent'\)/); assert.match(r('admin/email'), /marketing_opted_in/)
+  assert.match(r('admin/email'), /marketing_recipients/); assert.ok(!/ruleEnabled/.test(r('admin/email')), 'consent is not behind a rule')
   assert.match(r('account/delete'), /ruleEnabled\('privacy_requests'\)/); assert.match(r('account/delete'), /deleteUser/, 'the old flow stays while the rule is off')
   assert.match(src('src/app/admin/users/page.tsx'), /admin\.read\.users_list/)
   assert.ok(existsSync(new URL('../src/app/api/marketing/unsubscribe/route.ts', import.meta.url))); assert.ok(!/unsubscribe/.test(src('src/lib/foundation/rules.ts')), 'unsubscribing is never behind a rule')

@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sendBroadcast } from '@/lib/email'
-import { ruleEnabled } from '@/lib/foundation/rules'
 import { unsubscribeUrl } from '@/lib/foundation/privacy'
 import { recordAudit } from '@/lib/foundation/audit'
 
@@ -30,6 +29,7 @@ export async function POST(request: Request) {
   if (audience === 'test') {
     if (!user.email) return NextResponse.json({ error: 'Няма имейл.' }, { status: 400 })
     recipients = [user.email]
+    unsub = new Map([[user.email, `${process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'}/account/privacy`]])
   } else {
     const { data: profiles } = await admin
       .from('profiles')
@@ -37,27 +37,26 @@ export async function POST(request: Request) {
       .eq('is_deactivated', false)
       .not('email', 'is', null)
 
-    let ids = new Set((profiles ?? []).map(p => p.id))
+    let ids = new Set((profiles ?? []).map(p => p.id as string))
     if (audience === 'sellers' || audience === 'buyers') {
       const { data: shops } = await admin.from('shops').select('owner_id')
       const owners = new Set((shops ?? []).map(s => s.owner_id))
       ids = new Set([...ids].filter(id => (audience === 'sellers' ? owners.has(id) : !owners.has(id))))
     }
-    let pool = (profiles ?? []).filter(p => ids.has(p.id) && p.email)
-    // G2: with `marketing_consent` on, only people whose latest marketing_email decision is "granted" get a broadcast, each with a one-click unsubscribe link.
-    if (await ruleEnabled('marketing_consent')) {
-      const origin = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
-      if (!unsubscribeUrl(origin, user.id)) return NextResponse.json({ error: 'Липсва настройка за отписване (PRINTINGBG_UNSUBSCRIBE_SECRET).' }, { status: 409 })
-      const ok = await Promise.all(pool.map(async p => ((await admin.rpc('marketing_opted_in', { p_user: p.id })).data === true ? p : null)))
-      pool = ok.filter((p): p is NonNullable<typeof p> => p !== null)
-      unsub = new Map(pool.map(p => [p.email as string, unsubscribeUrl(origin, p.id)!]))
-    }
-    recipients = [...new Set(pool.map(p => p.email as string))]
+    // G2: a broadcast goes ONLY to people whose latest marketing_email decision is "granted", each with a one-click unsubscribe link. No rule switch can
+    // turn this off: sendBroadcast itself refuses a recipient without a link. Transactional mail does not use this route.
+    const origin = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
+    if (!unsubscribeUrl(origin, user.id)) return NextResponse.json({ error: 'Липсва настройка за отписване (PRINTINGBG_UNSUBSCRIBE_SECRET).' }, { status: 409 })
+    const { data: opted } = await admin.rpc('marketing_recipients')
+    let pool = ((opted ?? []) as { user_id: string; email: string }[]).filter(p => ids.has(p.user_id))
+    unsub = new Map(pool.map(p => [p.email, unsubscribeUrl(origin, p.user_id)!]))
+    pool = pool.filter(p => unsub!.has(p.email))
+    recipients = [...new Set(pool.map(p => p.email))]
   }
 
   if (recipients.length === 0) return NextResponse.json({ error: 'Няма получатели.' }, { status: 400 })
 
   const result = await sendBroadcast(recipients, subject, message, unsub)
-  await recordAudit({ actorId: user.id, actorRole: role, action: 'admin.broadcast', entityType: 'email', metadata: { audience, recipients: recipients.length, consent_enforced: !!unsub } })
+  await recordAudit({ actorId: user.id, actorRole: role, action: 'admin.broadcast', entityType: 'email', metadata: { audience, recipients: recipients.length, consent_enforced: true } })
   return NextResponse.json({ ...result, total: recipients.length })
 }

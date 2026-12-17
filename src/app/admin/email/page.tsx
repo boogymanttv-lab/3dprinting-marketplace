@@ -27,7 +27,7 @@ export default async function AdminEmailPage() {
   return (
     <div>
       <DashboardHeader title="Масов имейл" description={<>
-          Изпрати съобщение до регистрираните потребители. Първо прати тест на себе си.
+          Маркетингово съобщение само до хората, които са се съгласили да получават такива (с връзка за отписване). Първо прати тест на себе си.
         </>} />
       <EmailComposer allCount={allCount} sellersCount={sellersCount} buyersCount={buyersCount} />
     </div>

@@ -15,7 +15,6 @@ end $$;
 
 insert into public.legal_rules(key, enabled, config, description) values
   ('privacy_requests', false, '{"response_days":30}', 'Automated GDPR request flow (access, portability, erasure ...). Response period is an unconfirmed placeholder.'),
-  ('marketing_consent', false, '{}', 'Marketing broadcasts go only to people with an explicit current marketing_email consent and carry a one-click unsubscribe link.'),
   ('data_retention', false, '{"auto_apply":false,"authority_notice_hours":72}', 'Retention cleanup master switch. auto_apply=false means reports only (dry run).')
 on conflict (key) do nothing;
 
