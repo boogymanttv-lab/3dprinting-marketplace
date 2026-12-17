@@ -1497,3 +1497,57 @@ Production, push, deployment, реални плащания и нови плат
 - **Условно GO (след т. 1–4):** `005i-02`, expand 00…07, dark deployment, promote — без активиране на функции.
 - **NO-GO за активиране** на правила/плащания (карти за производители, фактуриране, retention, DAC7, Live абонаменти) до отговорите Ю1–Ю20, С1–С12, Б1–Б6.
 - Други остатъци: R9 (условна), реален KYC на производител, тест на стария сайт за действия на запис, потвърждение на региони/DPA в G10.
+
+## D38. Production Preflight & Backup (само за четене върху Production; 2026-12-17)
+Само четене: фиксирани каталожни заявки в `READ ONLY` транзакция (`scripts/production-launch-readonly.mjs database`, нов `scripts/production-d38-readonly.mjs` — фиксиран набор заявки, без редове с данни). Backup през одобрения launcher (`-Mode backup`). Нито една SQL мутация, deployment, push, имейл, плащане, Live webhook или нов разход. Няма синтетични събития към Live endpoints.
+
+### D38.1 Какво е действително публикувано
+| Елемент | Стойност |
+|---|---|
+| Production deployment | `dpl_Dmtp7FiyMKQj7rJ7hqornutqzmCR`, **Ready**, създаден 2026-12-16 23:50 (EET), източник **CLI** (авто-deploy от Git е изключен), alias `www.3dprintingbg.com` отговаря 200 през Vercel (fra1) |
+| Commit на deployment-а | `0bf1149` („docs(005I-D): Production Connect UI PASS…“), клон `redesign/mission-005a-premium-minimal` |
+| Локален HEAD | `7d81c16` — `0bf1149` е негов предшественик; **29 локални commit-а (D31–D38) не са публикувани** (нищо от 005J не работи на Production) |
+| Production DB | Supabase `gyzjiwuaczfjrkztwjzm`, PostgreSQL 17.6, TLS verify-full към Supabase CA, `transaction_read_only=on`, не е Sandbox (няма `billing_sandbox`) |
+| Размер / обекти | 34 MB; 72 потребители, 30 магазина, 72 обяви, 21 поръчки, 23 реда, 2 кредитни транзакции, 320 обекта в Storage; 38 таблици в `public`, **RLS включен на всички 38**, 50 политики (public+storage), 20 тригера, 52 функции в каталога; разширения: pg_cron, pg_stat_statements, pg_trgm, pgcrypto, supabase_vault, uuid-ossp |
+| Състояние на схемата | 005i (автоматизации) **приложена**; **005i-02 НЕ е приложена**; **нито един обект на 005j-00…08** (няма `audit_log`, `seller_profiles`, `commission_charges`, `shops_public`, `is_shop_owner`, няма `rollback_archive_*`) → няма и таблица `legal_rules`, т.е. **всички правила/флагове на 005J са неактивни по конструкция** |
+| Потвърден пропуск (P-промо) | `guard_listing_entitlements()` на Production **не** съдържа проверка за `is_featured` (само `is_request_order`, `promo_rank`, `promo_until`) → продавач може сам да постави „Промо“; `shops` е със SELECT за `anon`/`authenticated` върху всичките 40 колони включително `owner_id`; `ad_campaigns` има само SELECT за `authenticated` |
+| Vercel env (само имена, стойности не са четени) | 26 имена, вкл. `PRINTINGBG_ENABLE_LIVE_CARD/CONNECT/CREDITS/SUBSCRIPTIONS`, `PRINTINGBG_ENABLE_PAID_EMAIL`, `PRINTINGBG_BILLING_LIFECYCLE`, `PRINTINGBG_FINANCIAL_HEALTH`, `PRINTINGBG_LIVE_PORTAL`, `STRIPE_MODE`. **Стойностите не са проверявани в тази сесия** (последно потвърдени от собственика в предишните етапи) |
+
+### D38.2 Резервно копие
+`D:\printingbg-recovery\backups\pre-005j-20261217-045447` — нова празна директория извън репото и извън облачна синхронизация, **EFS криптирана** (Encrypted), ACL само потребителят, SYSTEM, Administrators. Съдържание: `database.dump` (pg_dump 18.7, custom формат, един експортиран snapshot, 2 397 747 B), `database-manifest.json`, `storage-snapshot.json` (320 обекта).
+- SHA-256 на dump = стойността в манифеста (`10f73767…85903e8d`) ✔
+- `pg_restore --list`: 1 271 записа; политики, функции, тригери присъстват, липсващи таблици: 0 ✔
+- Редове по данни в dump-а за `shops` 30, `listings` 72, `orders` 21, `order_items` 23, `profiles` 72, `credit_transactions` 2 = манифеста и каталожните броячи ✔
+- Схемата от dump-а е възстановена успешно в изолирана база (D38.4). **Пълно възстановяване на ДАННИТЕ не е репетирано** (няма локален PostgreSQL сървър; пренасянето на лични данни към Sandbox облак е недопустимо). Остава за **отделно одобрение** (изолиран Windows/VM host, `scripts/recovery/*`).
+- Storage обектите (файловете) не са в dump-а; в архива е само инвентарът. Binary копие на Storage не е правено (не е поискано).
+
+### D38.3 Възстановяване и PITR (без включване на платени добавки)
+- Сървърът има `archive_mode=on`, активен `archive_command` (WAL-G), `pg_stat_archiver`: **39 977 архивирани WAL файла, 0 неуспешни**, последен ≈ 5 минути преди проверката; `wal_level=logical`, `data_checksums=on`. Това е **косвено** доказателство за работещо WAL архивиране.
+- **Не мога да потвърдя** от базата дали е платен PITR add-on, нито ден/срок на Supabase дневните копия: това се вижда само в Dashboard → Database → Backups (изисква вход на собственика). Нищо не е включвано и не е правена заявка за add-on. Докато не е потвърдено, **единствено гарантираното възстановяване е днешният криптиран dump** + ръчен rollback на SQL (D38.5).
+
+### D38.4 Репетиция на миграциите върху изолирано копие (`scripts/production-d38-copy-rehearsal.mjs`)
+Копие = **само схема** от днешния Production dump (без нито един ред Production данни), във временна база `d38_copy` на Sandbox клъстера (38 таблици, същият брой както Production). `auth`/`storage` са тези на Sandbox хоста (ограничение). Синтетични потребители/магазин, ролите `authenticated` и `anon` с реални JWT claims, RLS и grants както в Production.
+| Стъпка | Резултат |
+|---|---|
+| Базова линия (Production схема), стара версия | 12/13 операции; „купувач вмъква директно поръчка“ е **отказан и на Production** (004c-14, по дизайн; поръчките са през RPC) |
+| `005i-02` | приложена; продавач за `is_featured=true` → **BLOCKED 42501**; редакция на заглавие остава разрешена; admin/service път разрешен; **стара версия 12/13 (без регресия)** |
+| expand `005j-00…07` | всичките 8 файла приложени; 38 → 71 таблици; **стара версия 12/13 (без регресия)**: запис в магазин, обява, профил, заявка, любими, разговор; публично четене на магазини/обяви/планове |
+| contract `005j-08` | приложена; **стара версия 9/13**: счупени са запис на `shops` (UPDATE), четене на собствен магазин и публично четене на `shops` — „permission denied for table shops“ → **потвърдено: старият код не трябва да работи след 08** |
+| `005j-08-rollback` | `shops` SELECT и `owner_id` върнати; **стара версия отново 12/13** |
+| re-contract → `005j-rollback` директно от contract състояние | успешно: 71 → 38 таблици, `shops` SELECT върнат, 31 нови таблици преместени в `rollback_archive_*` (без изтриване) |
+| forward → rollback (×2) | и двете успешни; нов архив за всяко изпълнение |
+| `005i-02-rollback` | връща функцията към днешното състояние; продавач отново **може** да постави `is_featured` (= Production сега) |
+Нито една стъпка не е прилагана върху Production. Копието `d38_copy` е изтрито след тестовете.
+
+### D38.5 Безопасен ред при rollback след contract (потвърден)
+1. Спри трафика към новите функции (feature flags/правила OFF; платените имейли и сесии изключени — без промяна на данни).
+2. Ако 005j-08 е приложена: **първо** `005j-08-rollback.sql` (връща SELECT на `shops`/`owner_id`; старият сайт работи отново), после при нужда `005j-rollback.sql` (атомарен, данните се **преместват**, не се изтриват).
+3. Върни кода (предишния Ready deployment `0bf1149`, Instant Rollback във Vercel).
+4. `005i-02-rollback.sql` само ако е изрично решено (връща пропуска за „Промо“).
+5. При загуба на данни извън тези стъпки: dump `pre-005j-20261217-045447` (+ PITR, ако е потвърден).
+Проверено на копието: 08-rollback без 005j-rollback, 005j-rollback директно от contract, повторен forward след rollback.
+
+### D38.6 Блокери и GO/NO-GO
+- **GO за отделно одобрение на Production миграцията `005i-02` (и само нея):** една `create or replace function`, затваря „безплатно Промо“; без промяна на данни; репетирана, откат готов; старият сайт не е засегнат (12/13 = базова линия). **Не е приложена.** Изисква вашето изрично одобрение.
+- **NO-GO за 005j-00…08 на Production:** (1) потвърждение на PITR/дневни копия в Dashboard; (2) репетиция на **възстановяване на данни** от dump (изолиран host, ваше одобрение); (3) Live „Send test event“ към трите Live destination-а (не е правено); (4) 005j-08 едва след като новият сайт е публикуван и старият изведен; (5) push + deployment на новия код със собствено одобрение; (6) отговорите Ю1–Ю20, С1–С12, Б1–Б6 преди активиране на правила; (7) стойностите на Vercel флаговете да се потвърдят от собственика.
+- Нищо не е pushed/deployed; Production неизменен (единствените операции са четене и локален backup).
