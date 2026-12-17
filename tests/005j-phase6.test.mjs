@@ -132,3 +132,13 @@ test('source: card payments are gated server-side; onboarding needs a declared t
   const cron = r('app/api/cron/connect-sync/route.ts'); assert.match(cron, /PRINTINGBG_CONNECT_SYNC/); assert.ok(!/accounts\.(create|update|close)|transfers|payouts|refunds/.test(cron))
   assert.match(src('supabase/production/005j-07-connect.sql'), /Production/); assert.ok(!/update public\.seller_profiles set seller_type|verification_status =/.test(src('supabase/production/005j-07-connect.sql').replace(/--.*$/gm, '')))
 })
+
+test('G4: ending the Stripe link keeps late events, refund recovery and history working (they are keyed by the stored checkout, not by the shop link)', () => {
+  const r = f => src('src/lib/billing/' + f)
+  assert.ok(!/stripe_connect_account_id|connect_account_id/.test(r('webhook.ts')), 'webhook events resolve the account from billing_checkouts')
+  assert.ok(!/connect_account_id/.test(r('reconcile.ts')), 'ledger reconcile uses the account stored on each paid checkout')
+  assert.match(r('reconcile.ts'), /account_id/)
+  const sql = src('supabase/production/005j-07-connect.sql').replace(/--.*$/gm, '')
+  const body = sql.slice(sql.indexOf('function public.connect_unlink('), sql.indexOf('marketing_recipients'))
+  assert.ok(!/(update|delete from|insert into)\s+(public\.)?(billing_|commission_|orders|listings)/i.test(body), 'the unlink function never writes financial or order records')
+})
