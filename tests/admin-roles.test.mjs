@@ -47,6 +47,7 @@ const EXPECTED = {
   'restrictions': 'operator',
   'retention': 'super_admin',
   'safety-reports/[id]': 'operator',
+  'email-delivery': 'operator',
   'seller-verification/[id]/decide': 'operator',
   'seller-verification/notify': 'super_admin',
   'terms-notices': 'super_admin',

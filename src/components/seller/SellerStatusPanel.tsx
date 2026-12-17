@@ -14,6 +14,12 @@ interface StatusData {
   verification?: { status: string; deadline_at: string | null; overdue: boolean; note: string | null } | null
 }
 
+// The Bulgarian short date already ends with a period ("8.01.2027 г."): never add a second one.
+function verificationText(v: { deadline_at: string | null; overdue: boolean }) {
+  const text = 'Моля, потвърди статута на магазина си' + (v.deadline_at ? ` до ${new Date(v.deadline_at).toLocaleDateString('bg-BG')}` : ' (срокът започва да тече от получаването на известието)') + (v.overdue ? ' (срокът е изтекъл; магазинът ти не е ограничен автоматично, администратор ще прегледа случая)' : '')
+  return text.endsWith('.') ? text : text + '.'
+}
+
 /** U2: seller type + declaration + private details. Invisible unless the `seller_type_form` rule is on and a declaration text is ACTIVE. */
 export function SellerStatusPanel() {
   const [data, setData] = useState<StatusData | null>(null)
@@ -53,7 +59,7 @@ export function SellerStatusPanel() {
         <span className="text-xs text-muted">Проверка: {verificationLabels[status]}</span>
       </div>
       {data.verification && <p role="status" className="rounded-lg border border-line bg-subtle p-3 text-sm text-ink">
-        Моля, потвърди статута на магазина си{data.verification.deadline_at ? ` до ${new Date(data.verification.deadline_at).toLocaleDateString('bg-BG')}` : ' (срокът започва да тече от получаването на известието)'}{data.verification.overdue ? ' (срокът е изтекъл; магазинът ти не е ограничен автоматично, администратор ще прегледа случая)' : ''}.
+        {verificationText(data.verification)}
         {data.verification.note ? <span className="mt-1 block text-muted">Забележка от администратор: {data.verification.note}</span> : null}</p>}
       <fieldset className="space-y-2">
         <legend className="sr-only">Тип производител</legend>

@@ -39,7 +39,7 @@ export default async function AdminSellerVerificationPage() {
           <p className="mt-2 text-muted">Причини: {c.reasons.length ? c.reasons.map((r: string) => REASON_LABELS[r] ?? r).join('; ') : 'няма — готов за потвърждение'}</p>
           <ol className="mt-3 space-y-1 text-muted">{(events ?? []).filter(e => e.case_id === c.id).map(e => <li key={e.id}>{when(e.created_at)} · {e.actor_role} · {e.action}{e.note ? ` — ${e.note}` : ''}</li>)}</ol>
           <div className="mt-4"><ActionForm endpoint={`/api/admin/seller-verification/${c.id}/decide`} submit="Запиши" success="Записано." fields={[
-            { name: 'decision', label: 'Решение', type: 'select', required: true, options: [['confirm', 'Потвърди статута'], ['request_info', 'Поискай информация'], ['close', 'Приключи без потвърждение'], ['resend_notice', 'Изпрати известието отново (само при недоставено)']] },
+            { name: 'decision', label: 'Решение', type: 'select', required: true, options: [['confirm', 'Потвърди статута'], ['request_info', 'Поискай информация'], ['close', 'Приключи без потвърждение'], ['resend_notice', 'Изпрати известието отново (само при недоставено)'], ['resolve_notice_conflict', 'Прегледах противоречивата доставка (запис в историята)']] },
             { name: 'note', label: 'Бележка (задължителна освен при потвърждение; поне 10 знака)', type: 'textarea', max: 1000 }]} /></div>
         </li>))}
       </ul>

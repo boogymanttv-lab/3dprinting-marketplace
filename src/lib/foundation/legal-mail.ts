@@ -19,7 +19,7 @@ export async function ownerEmail(admin: SupabaseClient, shopId: string) {
   return (await admin.auth.admin.getUserById(shop.owner_id)).data.user?.email ?? null
 }
 
-type Transport = (message: ReturnType<typeof renderLegalMail>, key: string) => Promise<void>
+type Transport = (message: ReturnType<typeof renderLegalMail>, key: string) => Promise<string | void>
 export async function drainLegalMail(admin: SupabaseClient, options: { testTransport?: Transport; limit?: number } = {}) {
   const sandbox = process.env.STRIPE_MODE === 'sandbox'
   if (sandbox !== Boolean(options.testTransport) || (!sandbox && (process.env.STRIPE_MODE !== 'live' || process.env.PRINTINGBG_ENABLE_LEGAL_EMAIL !== 'true'))) throw new Error('Legal mail worker mode mismatch.')
@@ -33,8 +33,10 @@ export async function drainLegalMail(admin: SupabaseClient, options: { testTrans
     if (holdUntil) { await set({ hold_until: holdUntil.toISOString() }); report.deferred++; continue }
     if (!recipientAllowed(row.to_email)) { await set({ hold_until: guardHoldUntil().toISOString() }); report.deferred++; continue }
     try {
-      await (options.testTransport ?? sendLegalMail)(renderLegalMail({ to: row.to_email, subject: row.subject, body: row.body }), 'legal-mail/' + row.id)
+      const providerId = await (options.testTransport ?? sendLegalMail)(renderLegalMail({ to: row.to_email, subject: row.subject, body: row.body }), 'legal-mail/' + row.id)
       await set({ state: 'sent', sent_at: new Date().toISOString(), attempts: row.attempts + 1 })
+      // D58: link the provider message id so webhook events (delivered, bounced, ...) find this row; events that arrived first are applied now. A failure here never undoes the send.
+      if (providerId) await admin.rpc('legal_mail_set_provider_id', { p_id: row.id, p_msg: providerId }).then(() => {}, () => {})
       if (sandbox) report.testSent++; else report.sent++
     } catch (e) {
       if (e instanceof MailDeferred) { holdUntil = e.until; await set({ hold_until: e.until.toISOString() }); report.deferred++ }

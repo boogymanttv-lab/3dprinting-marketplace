@@ -1,3 +1,4 @@
+import { sendWithBudget } from '@/lib/email-budget'
 import { classifySendError, guardHoldUntil, MailDeferred, MailPermanent, recipientAllowed } from '../email-delivery'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { syncPublicListings } from '@/lib/cache-sync'
@@ -84,7 +85,7 @@ export async function sendPlanMail(message: PlanMail, key: string) {
   if (process.env.STRIPE_MODE !== 'live' || process.env.PRINTINGBG_PLAN_NOTIFICATIONS !== 'true') throw new Error('Plan notification sending is disabled.')
   const { Resend } = await import('resend')
   const resend = new Resend(process.env.RESEND_API_KEY)
-  const result = await resend.emails.send({ from: `${process.env.NEXT_PUBLIC_APP_NAME ?? '3DPrintingBG'} <noreply@3dprintingbg.com>`, ...message }, { idempotencyKey: key })
+  const result = await sendWithBudget({ source: 'plan_notification', priority: 'high', key }, () => resend.emails.send({ from: `${process.env.NEXT_PUBLIC_APP_NAME ?? '3DPrintingBG'} <noreply@3dprintingbg.com>`, ...message }, { idempotencyKey: key }), r => r.data?.id ?? null)
   if (result.error) throw classifySendError(result.error)
   if (!result.data?.id) throw new Error('Email transport failed.')
 }

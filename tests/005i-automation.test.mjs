@@ -76,7 +76,7 @@ function fakeDb(jobs, profiles) {
   } }
 }
 const notifications = (env) => load('lib/plans/notifications', {
-  '../email-delivery': { ...delivery, recipientAllowed: to => delivery.recipientAllowed(to, env) }, '@supabase/supabase-js': {}, '@/lib/cache-sync': { syncPublicListings() {} },
+  '../email-delivery': { ...delivery, recipientAllowed: to => delivery.recipientAllowed(to, env) }, '@supabase/supabase-js': {}, '@/lib/email-budget': { sendWithBudget: (_o, send) => send() }, '@/lib/cache-sync': { syncPublicListings() {} },
   '@/lib/plans/catalog': { catalogPlan: () => ({ id: 'build', name: 'Build', maxListings: 10 }) },
 }, env)
 const job = (n) => ({ id: 'n' + n, shop_id: 's', user_id: 'u' + n, kind: 'payment_failed', payload: {}, lease: 'l' + n, attempts: 1 })

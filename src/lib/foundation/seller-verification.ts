@@ -6,10 +6,10 @@ import { ruleConfig } from '@/lib/foundation/rules'
 // administrator starts the procedure). Reminders and the overdue flag only inform; nothing here limits a shop, a listing or a payment right, and Stripe's entity type never sets a legal status
 // (it only raises a review reason). Cards for producers who are not confirmed + Stripe-complete stay governed by the existing rule `card_requires_confirmed_seller`.
 export const REASON_LABELS: Record<string, string> = { not_declared: 'Няма декларирани тип и данни', stripe_not_complete: 'Stripe верификацията не е завършена', stripe_problem: 'Проблем със Stripe акаунта',
-  entity_type_mismatch: 'Типът в Stripe се различава от декларирания', no_profile: 'Липсва профил', deadline_passed: 'Срокът е изтекъл (само сигнал, без ограничение)', notice_failed: 'Известието не е доставено — срокът още не тече' }
+  entity_type_mismatch: 'Типът в Stripe се различава от декларирания', no_profile: 'Липсва профил', deadline_passed: 'Срокът е изтекъл (само сигнал, без ограничение)', notice_failed: 'Известието не е доставено — срокът още не тече', notice_conflict: 'Противоречиви данни за доставката след старт на срока — нужен е преглед' }
 export const CASE_STATUS: Record<string, string> = { awaiting_seller: 'Очаква действие от производителя', needs_review: 'Нужен е преглед (несъответствие)', ready_for_review: 'Готов за потвърждение', confirmed: 'Потвърден', closed: 'Приключен без потвърждение' }
-export const DECISIONS = ['confirm', 'request_info', 'close', 'resend_notice'] as const
-export const NOTICE_STATE: Record<string, string> = { pending_notice: 'Известието предстои', queued: 'Известието е на опашка', sent: 'Известието е изпратено', delivered: 'Известието е доставено', failed: 'Известието не е доставено' }
+export const DECISIONS = ['confirm', 'request_info', 'close', 'resend_notice', 'resolve_notice_conflict'] as const
+export const NOTICE_STATE: Record<string, string> = { pending_notice: 'Известието предстои', queued: 'Известието е на опашка', sent: 'Известието е изпратено', delayed: 'Доставката на известието се забавя', bounced: 'Известието е върнато (bounce)', delivered: 'Известието е доставено', failed: 'Известието не е доставено' }
 export const NOTICE_BASES = ['queued', 'sent', 'delivered'] as const
 
 export async function verificationConfig() {

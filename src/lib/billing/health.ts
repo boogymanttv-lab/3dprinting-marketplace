@@ -18,7 +18,10 @@ export type HealthSummary = {
   cron?: Record<string, CronRow>
   legal_mail?: { other_sent_today?: Num; pending?: Num; oldest_pending_seconds?: Num; failed_24h?: Num; stuck_claims?: Num; sent_today?: Num }
   complaints?: { escalated_waiting?: Num; escalated_over_72h?: Num; unnotified_events?: Num }
-  verification?: { notice_failed?: Num; open?: Num; overdue?: Num; review_waiting_over_7d?: Num; unnotified_events?: Num }
+  delivery?: { bounced_24h?: Num; delayed_over_1h?: Num; conflicts?: Num; orphan_events?: Num; sent_without_events?: Num }
+  budget?: { stale_reserved?: Num; daily_used?: Num; daily_limit?: Num; monthly_used?: Num; monthly_limit?: Num }
+  direct_queue?: { pending?: Num; failed_24h?: Num; oldest_pending_seconds?: Num }
+  verification?: { notice_conflicts?: Num; notice_failed?: Num; open?: Num; overdue?: Num; review_waiting_over_7d?: Num; unnotified_events?: Num }
 }
 
 // Which scheduled tasks are expected to run, and how often (seconds), from the same flags the routes use.
@@ -27,6 +30,7 @@ export function expectedTasks(env: NodeJS.ProcessEnv) {
   if (env.STRIPE_MODE === 'live' && env.PRINTINGBG_ENABLE_PAID_EMAIL === 'true') tasks['paid-email'] = 300
   if (env.PRINTINGBG_BILLING_LIFECYCLE === 'true') { tasks.reconcile = 900; tasks.limits = 900; if (env.PRINTINGBG_PLAN_NOTIFICATIONS === 'true') tasks.notify = 900 }
   if (env.PRINTINGBG_LEGAL_MAIL === 'true') tasks['legal-mail'] = 900
+  if (env.PRINTINGBG_EMAIL_BUDGET === 'on') tasks['email-queue'] = 900
   if (env.PRINTINGBG_ORDER_COMPLAINTS === 'true') tasks['order-complaints'] = 1800
   if (env.PRINTINGBG_SELLER_VERIFICATION === 'true') tasks['seller-verification'] = 86400
   return tasks
@@ -66,9 +70,21 @@ export function evaluateHealth(summary: HealthSummary | null, env: NodeJS.Proces
   else if (n(lm.oldest_pending_seconds) > 1800) add('warning', 'legal_mail_backlog', `oldest waiting ${Math.round(n(lm.oldest_pending_seconds) / 60)} min`)
   if (n(lm.sent_today) + n(lm.other_sent_today) >= 90) add('warning', 'mail_quota_near', `${n(lm.sent_today) + n(lm.other_sent_today)} counted mails today of the 100/day provider quota`)
   if (n(lm.stuck_claims) > 0) add('warning', 'legal_mail_stuck', `${n(lm.stuck_claims)} claimed but not finished`)
+  const dl = summary.delivery ?? {}, bg = summary.budget ?? {}, dq = summary.direct_queue ?? {}
+  if (n(dl.bounced_24h) > 0) add('warning', 'email_bounced', `${n(dl.bounced_24h)} e-mail(s) bounced or failed at the provider in 24 h`)
+  if (n(dl.delayed_over_1h) > 0) add('warning', 'email_delayed', `${n(dl.delayed_over_1h)} e-mail(s) delayed by the provider for over 1 h`)
+  if (n(dl.conflicts) > 0) add('warning', 'email_event_conflict', `${n(dl.conflicts)} e-mail(s) with contradictory delivery events (history kept; review)`)
+  if (n(dl.orphan_events) > 0) add('warning', 'email_orphan_events', `${n(dl.orphan_events)} provider event(s) for unknown messages older than 1 h`)
+  if (n(dl.sent_without_events) > 0) add('warning', 'email_no_delivery_events', `${n(dl.sent_without_events)} sent e-mail(s) without any delivery event after 2 h (is the webhook configured?)`)
+  if (n(bg.daily_limit) > 0 && n(bg.daily_used) >= 0.9 * n(bg.daily_limit)) add('warning', 'email_budget_daily_near', `${n(bg.daily_used)} of ${n(bg.daily_limit)} daily e-mails reserved or sent`)
+  if (n(bg.monthly_limit) > 0 && n(bg.monthly_used) >= 0.9 * n(bg.monthly_limit)) add('warning', 'email_budget_monthly_near', `${n(bg.monthly_used)} of ${n(bg.monthly_limit)} monthly e-mails reserved or sent`)
+  if (n(bg.stale_reserved) > 0) add('warning', 'email_budget_stale', `${n(bg.stale_reserved)} e-mail reservation(s) never confirmed (counted conservatively for 24 h)`)
+  if (n(dq.failed_24h) > 0) add('critical', 'email_queue_failed', `${n(dq.failed_24h)} queued order/status mail(s) failed for good in 24 h`)
+  if (n(dq.oldest_pending_seconds) > 21600) add('warning', 'email_queue_backlog', `oldest queued mail waits ${Math.round(n(dq.oldest_pending_seconds) / 3600)} h`)
   if (n(cp.unnotified_events) > 0) add('warning', 'complaint_notices_pending', `${n(cp.unnotified_events)} complaint event(s) without a queued notice`)
   if (n(cp.escalated_over_72h) > 0) add('warning', 'complaint_escalated_waiting', `${n(cp.escalated_over_72h)} escalated complaint(s) waiting more than 72 h for an administrator`)
   if (n(vf.unnotified_events) > 0) add('warning', 'verification_notices_pending', `${n(vf.unnotified_events)} verification event(s) without a queued notice`)
+  if (n(vf.notice_conflicts) > 0) add('warning', 'verification_notice_conflict', `${n(vf.notice_conflicts)} case(s) with a bounced/contradictory notice after the clock started; administrator review needed (no overdue is set)`)
   if (n(vf.notice_failed) > 0) add('warning', 'verification_notice_failed', `${n(vf.notice_failed)} verification notice(s) not delivered; the 30-day clock has not started`)
   if (n(vf.review_waiting_over_7d) > 0) add('warning', 'verification_review_waiting', `${n(vf.review_waiting_over_7d)} case(s) waiting more than 7 days for review`)
 

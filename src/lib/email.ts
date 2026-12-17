@@ -2,7 +2,9 @@
 // Install: npm install resend
 // Docs: https://resend.com/docs
 
-import { classifySendError } from './email-delivery'
+import { createHash } from 'node:crypto'
+import { MailDeferred, classifySendError } from './email-delivery'
+import { budgetEnabled, enqueueDirect, sendWithBudget, type DirectPayload, type EmailPriority } from './email-budget'
 
 const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? '3DPrintingBG'
 const APP_URL  = process.env.NEXT_PUBLIC_APP_URL  ?? 'https://www.3dprintingbg.com'
@@ -16,6 +18,24 @@ async function getResend() {
     return new Resend(process.env.RESEND_API_KEY)
   } catch {
     return null
+  }
+}
+
+// D58: every Resend send goes through the shared budget (see email-budget.ts). Workers with their own queue let MailDeferred bubble up; direct mails keep what matters.
+type Resend = NonNullable<Awaited<ReturnType<typeof getResend>>>
+async function sendOne(resend: Resend, source: string, priority: EmailPriority, message: DirectPayload & { text?: string }, key?: string): Promise<string | null> {
+  // every send has a stable idempotency key (workers pass theirs; direct mails derive it from their content), so a retry after a crash is de-duplicated by the provider and reuses its budget unit
+  const k = key ?? (!budgetEnabled() ? undefined : 'direct/' + createHash('sha256').update([source, message.to, message.subject, message.html].join('\u0001')).digest('hex').slice(0, 48))
+  const r = await sendWithBudget({ source, priority, key: k }, () => resend.emails.send(message, k ? { idempotencyKey: k } : undefined), x => x.data?.id ?? null)
+  if (r.error) throw classifySendError(r.error)
+  return r.data?.id ?? null
+}
+// Direct (no outbox) mails: quota -> critical/high mails go to the durable queue (sent later by /api/cron/email-queue, no duplicates); normal/bulk mails are skipped, never sent over the limit.
+async function sendDirect(resend: Resend, source: string, priority: EmailPriority, message: DirectPayload) {
+  try { await sendOne(resend, source, priority, message) } catch (e) {
+    if (!(e instanceof MailDeferred)) throw e
+    if (priority === 'critical' || priority === 'high') await enqueueDirect(source, priority, message, e.until)
+    else console.warn('[email] skipped (quota):', source)
   }
 }
 
@@ -166,9 +186,9 @@ export async function sendPaidOrderEmail(message: ReturnType<typeof renderPaidOr
   }
   const resend = await getResend()
   if (!resend) throw new Error('Email transport unavailable.')
-  const result = await resend.emails.send(message,{ idempotencyKey:key })
-  if (result.error) throw classifySendError(result.error)
-  if (!result.data?.id) throw new Error('Email transport failed.')
+  const id = await sendOne(resend, 'paid_order', 'critical', message, key)
+  if (!id) throw new Error('Email transport failed.')
+  return id
 }
 
 // ─── Legal mail (Mission 005J Phase 4) ───
@@ -181,9 +201,18 @@ export async function sendLegalMail(message: ReturnType<typeof renderLegalMail>,
   if (process.env.STRIPE_MODE !== 'live' || process.env.PRINTINGBG_ENABLE_LEGAL_EMAIL !== 'true') throw new Error('Legal email sending is disabled.')
   const resend = await getResend()
   if (!resend) throw new Error('Email transport unavailable.')
-  const result = await resend.emails.send(message, { idempotencyKey: key })
-  if (result.error) throw classifySendError(result.error)
-  if (!result.data?.id) throw new Error('Email transport failed.')
+  const id = await sendOne(resend, 'legal_mail', 'critical', message, key)
+  if (!id) throw new Error('Email transport failed.')
+  return id
+}
+
+// D58: sends one row of the durable direct-mail queue. The budget reservation is made by drainDirectQueue (one per row), so this calls the provider directly.
+export async function sendQueuedMail(message: DirectPayload, key: string): Promise<string | null> {
+  const resend = await getResend()
+  if (!resend) throw new Error('Email transport unavailable.')
+  const r = await resend.emails.send(message, { idempotencyKey: key })
+  if (r.error) throw classifySendError(r.error)
+  return r.data?.id ?? null
 }
 
 // ─── Invoices / credit notes (Mission 005J Phase 3) ───
@@ -202,9 +231,9 @@ export async function sendInvoiceEmail(message: ReturnType<typeof renderInvoiceE
   if (process.env.STRIPE_MODE !== 'live' || process.env.PRINTINGBG_ENABLE_INVOICE_EMAIL !== 'true') throw new Error('Invoice email sending is disabled.')
   const resend = await getResend()
   if (!resend) throw new Error('Email transport unavailable.')
-  const result = await resend.emails.send(message, { idempotencyKey: key })
-  if (result.error) throw classifySendError(result.error)
-  if (!result.data?.id) throw new Error('Email transport failed.')
+  const id = await sendOne(resend, 'invoice', 'high', message, key)
+  if (!id) throw new Error('Email transport failed.')
+  return id
 }
 
 export async function sendOrderConfirmation(
@@ -226,8 +255,8 @@ export async function sendOrderConfirmation(
   const sellerTpl = orderNotificationSeller({ ...data, shopName: data.shopName })
 
   await Promise.all([
-    resend.emails.send({ from: FROM, to: buyerEmail,  ...buyerTpl  }),
-    resend.emails.send({ from: FROM, to: sellerEmail, ...sellerTpl }),
+    sendDirect(resend, 'order_confirmation_buyer', 'critical', { from: FROM, to: buyerEmail, ...buyerTpl }),
+    sendDirect(resend, 'order_confirmation_seller', 'critical', { from: FROM, to: sellerEmail, ...sellerTpl }),
   ])
 }
 
@@ -246,7 +275,7 @@ export async function sendStatusUpdate(
   if (!resend) return
 
   const tpl = orderStatusUpdate(data)
-  await resend.emails.send({ from: FROM, to: buyerEmail, ...tpl })
+  await sendDirect(resend, 'order_status', 'high', { from: FROM, to: buyerEmail, ...tpl })
 }
 
 export async function sendPlanChanged(
@@ -274,7 +303,7 @@ export async function sendPlanChanged(
       <a href="${APP_URL}/dashboard/listings" style="display: block; text-align: center; color: #f08a24; padding: 10px; text-decoration: none; font-weight: 600;">Към „Мои обяви“</a>
     </div>
   `
-  await resend.emails.send({
+  await sendDirect(resend, 'plan_changed', 'normal', {
     from: FROM,
     to: ownerEmail,
     subject: `Планът на ${data.shopName} е сменен на ${data.planName}`,
@@ -319,14 +348,15 @@ export async function sendBroadcast(
   for (let i = 0; i < recipients.length; i += 100) {
     const chunk = recipients.slice(i, i + 100)
     try {
-      const { error } = await resend.batch.send(
+      // One reservation per batch of up to 100 mails (bulk priority: it never takes the room of order, legal or invoice mail). Over the budget -> the rest is reported as not sent.
+      const { error } = await sendWithBudget({ source: 'broadcast', priority: 'bulk', units: chunk.length }, () => resend.batch.send(
         chunk.map(to => {
           const u = unsubscribeUrls.get(to)
           // G2: with consent enforcement on, every message carries a one-click unsubscribe link and header.
           return u ? { from: FROM, to, subject, html: html.replace(/<\/div>\s*$/, `<p style="text-align:center;font-size:11px"><a href="${u}" style="color:#80a2ae">Отпиши се от маркетингови съобщения</a></p></div>`),
             headers: { 'List-Unsubscribe': `<${u}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : { from: FROM, to, subject, html }
         })
-      )
+      ))
       if (error) failed += chunk.length
       else sent += chunk.length
     } catch {
@@ -346,5 +376,5 @@ export async function sendListingFlagged(
   if (!resend) return
 
   const tpl = listingFlagged(data)
-  await resend.emails.send({ from: FROM, to: ownerEmail, ...tpl })
+  await sendDirect(resend, 'listing_flagged', 'normal', { from: FROM, to: ownerEmail, ...tpl })
 }
