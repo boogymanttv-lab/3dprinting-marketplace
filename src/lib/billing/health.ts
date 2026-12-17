@@ -32,6 +32,7 @@ export function expectedTasks(env: NodeJS.ProcessEnv) {
   if (env.PRINTINGBG_LEGAL_MAIL === 'true') tasks['legal-mail'] = 900
   if (env.PRINTINGBG_EMAIL_BUDGET === 'on') tasks['email-queue'] = 900
   if (env.PRINTINGBG_ADS === 'on') tasks['ads'] = 3600
+  if (env.PRINTINGBG_MANUFACTURING === 'on') tasks['manufacturing'] = 3600
   if (env.PRINTINGBG_ORDER_COMPLAINTS === 'true') tasks['order-complaints'] = 1800
   if (env.PRINTINGBG_SELLER_VERIFICATION === 'true') tasks['seller-verification'] = 86400
   return tasks

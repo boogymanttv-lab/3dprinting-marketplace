@@ -2,6 +2,7 @@ import { OrderNotifications } from '@/components/orders/OrderNotifications'
 import { cardSessionId, orderUuid, orderNumber, paymentLabel } from '@/lib/order-display'
 import { OrderStatusBadge, OrderTimeline } from '@/components/orders/OrderState'
 import { OrderRefresh } from '@/components/orders/OrderRefresh'
+import { ProductionTimeline } from '@/components/manufacturing/ProductionTimeline'
 import { createClient } from '@/lib/supabase/server'
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -212,6 +213,7 @@ function OrderDetail({ order, reviewed }: { order: Order; reviewed: boolean }) {
           <section aria-labelledby="progress-title" className="rounded-xl border border-line bg-white p-5">
             <h2 id="progress-title" className="mb-5 text-sm font-medium text-ink">Етап</h2>
             <OrderTimeline status={status} />
+            <ProductionTimeline orderId={order.id} />
             <WithdrawalSection orderId={order.id} />
             <OrderComplaintSection orderId={order.id} party="buyer" />
           </section>

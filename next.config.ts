@@ -4,6 +4,8 @@ import { liveSettings } from './src/lib/billing/policy'
 import { verifyHostedSandbox } from './src/lib/billing/sandbox-db'
 
 const nextConfig: NextConfig = {
+  // 006: one switch (PRINTINGBG_MANUFACTURING=on) for the server and, inlined at build time, for the browser notification feed.
+  env: { NEXT_PUBLIC_PRINTINGBG_MANUFACTURING: process.env.PRINTINGBG_MANUFACTURING ?? '' },
   images: {
     remotePatterns: [
       {

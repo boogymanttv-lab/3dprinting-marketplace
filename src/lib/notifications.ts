@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { orderNumber } from '@/lib/order-display'
+import { manufacturingItems } from '@/lib/manufacturing/feed'
 
 export type NotificationKind = 'message' | 'payment' | 'order' | 'moderation' | 'offer'
 
@@ -84,6 +85,8 @@ export async function getNotificationFeed(db: SupabaseClient, userId: string): P
   for (const n of (statusNotes.data ?? []) as { id: string; order_id: string; status: string; created_at: string }[]) {
     items.push({ id: `ost-${n.id}`, kind: 'order', title: `Поръчка ${orderNumber(n.order_id)} ${STATUS_TEXT[n.status] ?? 'е променена'}`, href: `/dashboard/my-orders?order=${n.order_id}`, at: n.created_at })
   }
+
+  if (process.env.NEXT_PUBLIC_PRINTINGBG_MANUFACTURING === 'on') items.push(...await manufacturingItems(db, userId, shop?.id ?? null))
 
   items.sort((a, b) => new Date(b.at ?? 0).getTime() - new Date(a.at ?? 0).getTime())
   return { items, count: items.length, unreadMessages }

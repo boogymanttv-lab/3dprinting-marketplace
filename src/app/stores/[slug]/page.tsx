@@ -14,6 +14,7 @@ import { ShareButton, PhoneReveal } from './StoreActions'
 import { ShopBadges } from '@/components/shops/ShopBadge'
 import { SellerBadge } from '@/components/seller/SellerBadge'
 import { Container } from '@/components/ui/Layout'
+import { ShopCapabilitiesCard } from '@/components/manufacturing/ShopCapabilitiesCard'
 import { ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/States'
 import type { Metadata } from 'next'
@@ -312,6 +313,8 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
             </dl>
             {shop.phone && <div className="mt-4"><PhoneReveal phone={shop.phone} /></div>}
           </section>
+
+          <ShopCapabilitiesCard shopId={shop.id} />
 
           <section aria-labelledby="store-custom" className="rounded-xl border border-line bg-subtle p-5">
             <h2 id="store-custom" className="flex items-center gap-2 text-sm font-medium text-ink"><PencilRuler size={15} aria-hidden="true" /> Нужно ти е нещо по поръчка?</h2>

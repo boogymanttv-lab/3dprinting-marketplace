@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { adsEnabled } from '@/lib/ads'
+import { manufacturingEnabled } from '@/lib/manufacturing/spec'
 import { DashboardFrame } from './DashboardFrame'
 import type { DashboardArea, DashboardContext } from './navigation'
 
@@ -34,6 +35,7 @@ export async function DashboardShell({ children }: { children: ReactNode }) {
     shop: shop ? { name: shop.name, slug: shop.slug, plan: (Array.isArray(plan) ? plan[0]?.name : plan?.name) ?? null } : null,
     unread: unread.count,
     ads: adsEnabled(),
+    manufacturing: manufacturingEnabled(),
   }
   const saved = store.get('dash_area')?.value
   const initialArea: DashboardArea = saved === 'maker' || saved === 'admin' ? saved : 'buyer'

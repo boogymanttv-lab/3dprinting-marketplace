@@ -28,6 +28,7 @@ const EXPECTED = {
   'ads/[id]': 'operator',
   'ads/review': 'operator',
   'ads/placements': 'super_admin',
+  'manufacturing': 'operator',
   'shops/[id]/badges': 'operator',
   'shops/[id]/plan': 'super_admin',
   'shops/bulk-plan': 'super_admin',

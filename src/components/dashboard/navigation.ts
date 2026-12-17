@@ -1,6 +1,6 @@
 import {
   BarChart3, Bell, ClipboardList, FileText, Gift, Megaphone, Heart, Inbox, Layers, LayoutDashboard, Mail, MessageCircle,
-  Package, Settings, ShieldAlert, ShoppingBag, Star, Store, Users, Wallet, type LucideIcon, ShieldCheck } from 'lucide-react'
+  Package, Settings, ShieldAlert, ShoppingBag, Star, Store, Users, Wallet, type LucideIcon, ShieldCheck, Factory, Wrench } from 'lucide-react'
 import type { UserRole } from '@/types'
 
 export type DashboardArea = 'buyer' | 'maker' | 'admin'
@@ -26,6 +26,8 @@ export interface DashboardContext {
   unread: number
   /** 005J: the seller advertising area is shown only while PRINTINGBG_ADS is on. */
   ads?: boolean
+  /** 006: manufacturing area (capabilities, production) shown only while PRINTINGBG_MANUFACTURING is on. */
+  manufacturing?: boolean
 }
 
 const RANK: Record<UserRole, number> = { user: 0, moderator: 1, operator: 2, super_admin: 3 }
@@ -62,6 +64,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
           { href: '/dashboard/listings', label: 'Продукти и обяви', icon: Package, match: ['/dashboard/listings/'] },
           { href: '/dashboard/orders', label: 'Поръчки', icon: ShoppingBag },
           { href: '/dashboard/requests', label: 'Заявки и оферти', icon: ClipboardList },
+          ...(context.manufacturing ? [{ href: '/dashboard/production', label: 'Производство', icon: Factory }, { href: '/dashboard/capabilities', label: 'Възможности', icon: Wrench }] : []),
           { href: '/messages', label: 'Съобщения', icon: MessageCircle },
         ],
       },
@@ -107,6 +110,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
       ...(atLeast(role, 'operator') ? [
         { href: '/admin/orders', label: 'Поръчки', icon: ShoppingBag },
         { href: '/admin/requests', label: 'Заявки', icon: Inbox },
+        ...(context.manufacturing ? [{ href: '/admin/manufacturing', label: 'Производствена мрежа', icon: Factory }] : []),
       ] : []),
       { href: '/admin/listings?status=flagged', label: 'Модерация', icon: ShieldAlert },
     ],
