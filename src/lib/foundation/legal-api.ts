@@ -31,4 +31,11 @@ export async function ownShop(supabase: Awaited<ReturnType<typeof createClient>>
 }
 export const rpcError = (message: string) =>
   /not_found/.test(message) ? reply({ error: 'Not found' }, 404) : /rate_limited/.test(message) ? reply({ error: 'Too many requests' }, 429)
-  : /required|too_short|invalid|cancelled|not_published/.test(message) ? reply({ error: message.replace(/^.*?([a-z_]+)$/, '$1') }, 400) : reply({ error: 'Unavailable' }, 503)
+  : /required|too_short|invalid|cancelled|not_published|closed|already_extended|blocked|not_verified/.test(message) ? reply({ error: message.replace(/^.*?([a-z_]+)$/, '$1') }, 400) : reply({ error: 'Unavailable' }, 503)
+/** Role gate without a rule switch: internal registers (incidents, retention settings) are staff tools, not legal flows. */
+export async function adminGate(min: UserRole = 'super_admin') {
+  const { user, role } = await getCurrentUserAndRole()
+  if (!user) return { res: reply({ error: 'Unauthorized' }, 401) } as const
+  if (!hasMinRole(role, min)) return { res: reply({ error: 'Forbidden' }, 403) } as const
+  return { user, role } as const
+}

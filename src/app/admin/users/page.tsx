@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { recordAudit } from '@/lib/foundation/audit'
 import { UsersTable, type AdminUserRow } from '@/components/admin/UsersTable'
 
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
@@ -19,6 +20,8 @@ export default async function AdminUsersPage() {
     admin.from('shops').select('owner_id'),
   ])
 
+  // G9: the list shows e-mail addresses, so staff access is recorded (count only, no personal data).
+  await recordAudit({ actorId: user.id, actorRole: role, action: 'admin.read.users_list', entityType: 'users', metadata: { users: usersPage?.users?.length ?? 0 } })
   const shopOwnerIds = new Set((shops ?? []).map(s => s.owner_id))
   const profileMap = new Map((profiles ?? []).map(p => [p.id, p]))
 

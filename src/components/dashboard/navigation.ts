@@ -44,6 +44,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
         { href: '/messages', label: 'Съобщения', icon: MessageCircle },
         { href: '/favorites', label: 'Любими', icon: Heart },
         { href: '/account/notifications', label: 'Известия', icon: Bell, badge: context.unread || undefined },
+        { href: '/account/privacy', label: 'Поверителност', icon: ShieldCheck },
         { href: '/account/reviews', label: 'Отзиви', icon: Star },
         { href: '/dashboard/settings', label: 'Настройки', icon: Settings },
       ],
@@ -94,6 +95,8 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
         { href: '/admin/billing', label: 'Комисионни и фактури', icon: Wallet },
         { href: '/admin/safety', label: 'Сигнали за безопасност', icon: ShieldCheck },
         { href: '/admin/compliance', label: 'Условия и жалби', icon: FileText },
+        { href: '/admin/privacy', label: 'Поверителност (GDPR)', icon: ShieldCheck },
+        { href: '/admin/incidents', label: 'Инциденти', icon: ShieldAlert },
       ] : []),
       { href: '/admin/listings', label: 'Обяви', icon: Package, match: ['/admin/listings/'] },
       ...(atLeast(role, 'operator') ? [

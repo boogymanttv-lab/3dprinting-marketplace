@@ -24,6 +24,7 @@ for (const who of ['anon','buyer','maker','admin']) {
     const r=await call(t,tb+'?select=*&limit=1'); const empty = r.s>=400 || (Array.isArray(r.b)&&r.b.length===0)
     if (tb==='audit_log') ok(`${who}: audit_log ${who==='admin'?'(operator+ may read)':'hidden'}`, who==='admin'?r.s===200:empty)
     else if (tb==='legal_rules') ok(`${who}: legal_rules ${who==='anon'?'denied':'readable'}`, who==='anon'?r.s>=400:r.s===200)
+    else if (tb==='consent_records' && who!=='anon') { const me=(await (await fetch(URL_+'/auth/v1/user',{headers:{apikey:ANON,authorization:'Bearer '+t}})).json()).id; ok(`${who}: consent_records own rows only`, who==='admin'||(r.s===200&&r.b.every(x=>x.subject_id===me))) }
     else ok(`${who}: ${tb} hidden/own only`, who==='admin'||empty||who==='maker')
   }
   if (who!=='admin') ok(`${who}: legal_documents shows no drafts`, ((await call(t,'legal_documents?select=id,status')).b||[]).every?.(x=>x.status==='published')??true)
@@ -80,5 +81,14 @@ for (const who of ['maker','buyer','admin']) {
   }
   const adm = await uidOf('admin'); const cv = convsAll[0]
   if (cv) { const r = await call(tokens.admin,'messages',{method:'POST',body:JSON.stringify({conversation_id:cv.id,sender_id:adm,content:'x'}),headers:{prefer:'return=minimal'}}); ok('admin (non-participant): cannot send into a foreign conversation', r.s>=400) }
+}
+// Phase 5 (G9): GDPR tables are not readable through the browser roles; privacy_requests only shows the caller's own rows; the functions are not callable
+for (const who of ['anon','maker','buyer','admin']) {
+  for (const tb of ['security_incidents','security_incident_events','retention_policies','legal_mail_outbox']) { const r=await call(tokens[who],tb+'?select=*&limit=1'); ok(`${who}: ${tb} not readable`, r.s>=400||(Array.isArray(r.b)&&r.b.length===0)) }
+  const pr=await call(tokens[who],'privacy_requests?select=id,subject_id&limit=100')
+  const uid = who==='anon'?null:(await (await fetch(URL_+'/auth/v1/user',{headers:{apikey:ANON,authorization:'Bearer '+tokens[who]}})).json()).id
+  ok(`${who}: privacy_requests only own rows`, who==='anon'?pr.s>=400:(pr.s===200&&pr.b.every(x=>x.subject_id===uid)))
+  const ex=await call(tokens[who],'rpc/privacy_export',{method:'POST',body:JSON.stringify({p_user:'00000000-0000-0000-0000-000000000000'})}); ok(`${who}: privacy_export not callable`, ex.s>=400)
+  const er=await call(tokens[who],'rpc/retention_run',{method:'POST',body:JSON.stringify({p_apply:true,p_actor:null,p_role:'x'})}); ok(`${who}: retention_run not callable`, er.s>=400)
 }
 console.log(res.join('\n')); console.log('FAILS', res.filter(x=>x.startsWith('FAIL')).length, 'of', res.length)

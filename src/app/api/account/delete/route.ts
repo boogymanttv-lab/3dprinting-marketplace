@@ -1,12 +1,22 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { ruleEnabled, ruleConfig } from '@/lib/foundation/rules'
 export async function POST() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const admin = createAdminClient()
+
+  // G4: with the privacy flow on, deletion is a verified, guarded request (open orders, subscriptions and finance records are checked by staff);
+  // the account is never hard-deleted from here. With the flow off the previous behaviour is unchanged.
+  if (await ruleEnabled('privacy_requests')) {
+    const days = Number((await ruleConfig('privacy_requests')).response_days) || 30
+    const { error } = await admin.rpc('privacy_request_submit', { p_user: user.id, p_kind: 'erasure', p_note: null, p_days: days })
+    if (error) return NextResponse.json({ error: 'Грешка при подаване на заявката.' }, { status: error.message.includes('rate_limited') ? 429 : 503 })
+    return NextResponse.json({ success: true, requested: true })
+  }
 
   try {
     const { data: shop } = await admin
