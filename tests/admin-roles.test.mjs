@@ -33,7 +33,27 @@ const EXPECTED = {
   'promo': 'super_admin',
   'plans': 'super_admin',
   'blog': 'super_admin',
+  // Later missions: routes behind the shared gates below (the gate helpers are verified separately).
+  'billing/export': 'super_admin',
+  'sellers/[id]/verification': 'operator',
+  'complaints/[id]': 'operator',
+  'incidents': 'super_admin',
+  'incidents/[id]': 'super_admin',
+  'order-complaints/[id]/decide': 'operator',
+  'privacy/[id]': 'operator',
+  'privacy/[id]/connect-close': 'super_admin',
+  'privacy/[id]/erase': 'super_admin',
+  'privacy/[id]/export': 'super_admin',
+  'restrictions': 'operator',
+  'retention': 'super_admin',
+  'safety-reports/[id]': 'operator',
+  'seller-verification/[id]/decide': 'operator',
+  'seller-verification/notify': 'super_admin',
+  'terms-notices': 'super_admin',
 }
+// Shared gates: each must itself resolve the session role, rank it with hasMinRole and answer 403 (checked in a test below). The default minimum is the one the helper declares.
+const GATES = { staffGate: 'operator', adminGate: 'super_admin', verificationGate: 'operator' }
+const GATE_FILES = ['legal-api', 'seller-verification-api']
 
 function routes(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -48,7 +68,13 @@ const root = new URL('../src/app/api/admin', import.meta.url).pathname.replace(/
 function required(source) {
   if (/role !== 'super_admin'/.test(source)) return 'super_admin'
   const m = source.match(/hasMinRole\(role, '(moderator|operator|super_admin)'\)/)
-  return m ? m[1] : null
+  if (m) return m[1]
+  const st = source.match(/\bstaffGate\(\s*'[a-z_]+'\s*(?:,\s*'(moderator|operator|super_admin)')?\s*\)/)
+  if (st) return st[1] ?? GATES.staffGate
+  const g = source.match(/\b(adminGate|verificationGate)\(\s*(?:'(moderator|operator|super_admin)')?\s*\)/)
+  if (g) return g[2] ?? GATES[g[1]]
+  if (/complaintGate\(\)/.test(source) && /if \(!g\.staff\) return reply\(\{ error: 'Forbidden' \}, 403\)/.test(source)) return 'operator'
+  return null
 }
 
 test('hasMinRole ranks user < moderator < operator < super_admin', () => {
@@ -74,11 +100,22 @@ test('every admin API route demands exactly the expected minimum role', () => {
 test('every exported handler of an admin route reaches a role check before any data access', () => {
   for (const file of routes(root)) {
     const source = readFileSync(file, 'utf8')
-    const guardAt = source.search(/getCurrentUserAndRole\(\)/)
+    const guardAt = source.search(/getCurrentUserAndRole\(\)|\b(staffGate|adminGate|verificationGate|complaintGate)\(/)
     const dataAt = source.search(/createAdminClient\(\)|from\('/)
     assert.ok(guardAt !== -1, `${file} has no role lookup`)
     assert.ok(dataAt === -1 || guardAt < dataAt || /async function (guard|requireSuper|requireAdmin)/.test(source), `${file} touches data before the role check`)
-    assert.ok(/403/.test(source), `${file} never answers 403`)
+    assert.ok(/403/.test(source) || /\b(staffGate|adminGate|verificationGate)\(/.test(source), `${file} never answers 403`)
+  }
+})
+
+test('the shared admin gates resolve the session role, rank it and answer 401/403 before returning', () => {
+  for (const f of GATE_FILES) {
+    const src = readFileSync(new URL(`../src/lib/foundation/${f}.ts`, import.meta.url), 'utf8')
+    for (const gate of ['staffGate', 'adminGate', 'verificationGate'].filter(g => src.includes(`function ${g}(`))) {
+      const body = src.slice(src.indexOf(`function ${gate}(`)).split(/\nexport /)[0]
+      assert.ok(/getCurrentUserAndRole\(\)/.test(body) && /hasMinRole\(role, min\)/.test(body) && /403/.test(body) && /401/.test(body), `${gate} must check session, role rank, 401 and 403`)
+      assert.ok(new RegExp(`min: UserRole = '${GATES[gate]}'`).test(body) || gate === 'staffGate' && /min: UserRole = 'operator'/.test(body), `${gate} default minimum`)
+    }
   }
 })
 

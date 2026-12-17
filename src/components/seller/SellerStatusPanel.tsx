@@ -11,6 +11,7 @@ interface StatusData {
   profile?: { seller_type: SellerTypeState; verification_status: VerificationStatus; declared_trader: boolean | null } | null
   private?: { legal_name: string | null; legal_address: string | null; tin: string | null; contact_email: string | null } | null
   declaration?: { id: string; version: number; body: string } | null
+  verification?: { status: string; deadline_at: string | null; overdue: boolean; note: string | null } | null
 }
 
 /** U2: seller type + declaration + private details. Invisible unless the `seller_type_form` rule is on and a declaration text is ACTIVE. */
@@ -51,6 +52,9 @@ export function SellerStatusPanel() {
         <h3 className="text-base font-semibold text-ink">Статут на производителя</h3>
         <span className="text-xs text-muted">Проверка: {verificationLabels[status]}</span>
       </div>
+      {data.verification && <p role="status" className="rounded-lg border border-line bg-subtle p-3 text-sm text-ink">
+        Моля, потвърди статута на магазина си{data.verification.deadline_at ? ` до ${new Date(data.verification.deadline_at).toLocaleDateString('bg-BG')}` : ' (срокът започва да тече от получаването на известието)'}{data.verification.overdue ? ' (срокът е изтекъл; магазинът ти не е ограничен автоматично, администратор ще прегледа случая)' : ''}.
+        {data.verification.note ? <span className="mt-1 block text-muted">Забележка от администратор: {data.verification.note}</span> : null}</p>}
       <fieldset className="space-y-2">
         <legend className="sr-only">Тип производител</legend>
         {SELLER_TYPES.map(t => (

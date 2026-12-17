@@ -12,6 +12,8 @@
     { "path": "/api/cron/financial-health", "schedule": "23 5 * * *" },
     { "path": "/api/cron/commission-invoices", "schedule": "41 6 * * *" },
     { "path": "/api/cron/legal-mail", "schedule": "13-59/15 * * * *" },
+    { "path": "/api/cron/order-complaints", "schedule": "17-59/30 * * * *" },
+    { "path": "/api/cron/seller-verification", "schedule": "37 4 * * *" },
     { "path": "/api/cron/retention", "schedule": "27 3 * * 0" },
     { "path": "/api/cron/connect-sync", "schedule": "53 4 * * *" }
   ]

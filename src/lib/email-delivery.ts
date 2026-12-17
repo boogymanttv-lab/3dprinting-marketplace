@@ -36,3 +36,18 @@ export function recipientAllowed(to: string, env: NodeJS.ProcessEnv = process.en
 export function guardHoldUntil(now = new Date()) {
   return new Date(now.getTime() + 3600_000)
 }
+
+// Resend Free budget guard (100 mails/day for the whole account): the legal outbox may use at most PRINTINGBG_MAIL_DAILY_CAP mails per UTC day (default 40), leaving room
+// for order and plan e-mails. Returns how many it may still send in this run; 0 = wait for the next UTC day (nothing is lost, rows stay pending).
+export function mailDailyCap(env: NodeJS.ProcessEnv = process.env) {
+  const parsed = Number(env.PRINTINGBG_MAIL_DAILY_CAP)
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 40
+}
+// Account-wide ceiling for ALL workers together (legal + invoices + plan notices); the margin up to 100 is for order/status mails, which are sent directly and not counted.
+export function mailTotalCap(env: NodeJS.ProcessEnv = process.env) {
+  const parsed = Number(env.PRINTINGBG_MAIL_DAILY_TOTAL)
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 80
+}
+export function mailBudget(sentToday: number, limit: number, env: NodeJS.ProcessEnv = process.env) {
+  return Math.max(0, Math.min(limit, mailDailyCap(env) - sentToday))
+}

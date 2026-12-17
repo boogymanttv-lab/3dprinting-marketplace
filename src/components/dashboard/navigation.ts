@@ -95,6 +95,8 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
         { href: '/admin/billing', label: 'Комисионни и фактури', icon: Wallet },
         { href: '/admin/safety', label: 'Сигнали за безопасност', icon: ShieldCheck },
         { href: '/admin/compliance', label: 'Условия и жалби', icon: FileText },
+        { href: '/admin/order-complaints', label: 'Рекламации по поръчки', icon: ShieldAlert },
+        { href: '/admin/seller-verification', label: 'Потвърждение на производители', icon: ShieldCheck },
         { href: '/admin/privacy', label: 'Поверителност (GDPR)', icon: ShieldCheck },
         { href: '/admin/incidents', label: 'Инциденти', icon: ShieldAlert },
       ] : []),

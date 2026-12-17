@@ -16,6 +16,9 @@ export type HealthSummary = {
   subscriptions?: { total?: Num; reconcile_due?: Num; oldest_due_seconds?: Num; reconcile_failing?: Num; max_failures?: Num; stuck_leases?: Num; stale?: Num; inconsistent?: Num }
   checkouts?: { pending_without_subscription?: Num; recovery_exhausted?: Num; paid_orders_without_order?: Num }
   cron?: Record<string, CronRow>
+  legal_mail?: { other_sent_today?: Num; pending?: Num; oldest_pending_seconds?: Num; failed_24h?: Num; stuck_claims?: Num; sent_today?: Num }
+  complaints?: { escalated_waiting?: Num; escalated_over_72h?: Num; unnotified_events?: Num }
+  verification?: { notice_failed?: Num; open?: Num; overdue?: Num; review_waiting_over_7d?: Num; unnotified_events?: Num }
 }
 
 // Which scheduled tasks are expected to run, and how often (seconds), from the same flags the routes use.
@@ -23,6 +26,9 @@ export function expectedTasks(env: NodeJS.ProcessEnv) {
   const tasks: Record<string, number> = {}
   if (env.STRIPE_MODE === 'live' && env.PRINTINGBG_ENABLE_PAID_EMAIL === 'true') tasks['paid-email'] = 300
   if (env.PRINTINGBG_BILLING_LIFECYCLE === 'true') { tasks.reconcile = 900; tasks.limits = 900; if (env.PRINTINGBG_PLAN_NOTIFICATIONS === 'true') tasks.notify = 900 }
+  if (env.PRINTINGBG_LEGAL_MAIL === 'true') tasks['legal-mail'] = 900
+  if (env.PRINTINGBG_ORDER_COMPLAINTS === 'true') tasks['order-complaints'] = 1800
+  if (env.PRINTINGBG_SELLER_VERIFICATION === 'true') tasks['seller-verification'] = 86400
   return tasks
 }
 
@@ -54,6 +60,18 @@ export function evaluateHealth(summary: HealthSummary | null, env: NodeJS.Proces
   else if (n(ck.pending_without_subscription) > 0) add('warning', 'checkout_pending', `${n(ck.pending_without_subscription)} checkout(s) older than 1 h without a subscription`)
   if (n(ck.paid_orders_without_order) > 0) add('warning', 'paid_order_missing', `${n(ck.paid_orders_without_order)} paid card checkout(s) without an order`)
 
+  const lm = summary.legal_mail ?? {}, cp = summary.complaints ?? {}, vf = summary.verification ?? {}
+  if (n(lm.failed_24h) > 0) add(n(lm.failed_24h) >= 3 ? 'critical' : 'warning', 'legal_mail_failed', `${n(lm.failed_24h)} legal e-mail(s) failed for good in 24 h`)
+  if (n(lm.oldest_pending_seconds) > 7200) add('critical', 'legal_mail_backlog', `oldest waiting ${Math.round(n(lm.oldest_pending_seconds) / 60)} min`)
+  else if (n(lm.oldest_pending_seconds) > 1800) add('warning', 'legal_mail_backlog', `oldest waiting ${Math.round(n(lm.oldest_pending_seconds) / 60)} min`)
+  if (n(lm.sent_today) + n(lm.other_sent_today) >= 90) add('warning', 'mail_quota_near', `${n(lm.sent_today) + n(lm.other_sent_today)} counted mails today of the 100/day provider quota`)
+  if (n(lm.stuck_claims) > 0) add('warning', 'legal_mail_stuck', `${n(lm.stuck_claims)} claimed but not finished`)
+  if (n(cp.unnotified_events) > 0) add('warning', 'complaint_notices_pending', `${n(cp.unnotified_events)} complaint event(s) without a queued notice`)
+  if (n(cp.escalated_over_72h) > 0) add('warning', 'complaint_escalated_waiting', `${n(cp.escalated_over_72h)} escalated complaint(s) waiting more than 72 h for an administrator`)
+  if (n(vf.unnotified_events) > 0) add('warning', 'verification_notices_pending', `${n(vf.unnotified_events)} verification event(s) without a queued notice`)
+  if (n(vf.notice_failed) > 0) add('warning', 'verification_notice_failed', `${n(vf.notice_failed)} verification notice(s) not delivered; the 30-day clock has not started`)
+  if (n(vf.review_waiting_over_7d) > 0) add('warning', 'verification_review_waiting', `${n(vf.review_waiting_over_7d)} case(s) waiting more than 7 days for review`)
+
   const cron = summary.cron ?? {}
   for (const [task, every] of Object.entries(expectedTasks(env))) {
     const row = cron[task]
@@ -72,6 +90,7 @@ export function evaluateHealth(summary: HealthSummary | null, env: NodeJS.Proces
     plan_pending: n(pn.pending), plan_failed_24h: n(pn.failed_final_24h), order_pending: n(oe.pending), order_failed_24h: n(oe.failed_24h),
     subscriptions: n(sb.total), reconcile_due: n(sb.reconcile_due), stale: n(sb.stale), inconsistent: n(sb.inconsistent),
     checkout_pending: n(ck.pending_without_subscription),
+    legal_mail_pending: n(lm.pending), legal_mail_sent_today: n(lm.sent_today), complaints_escalated: n(cp.escalated_waiting), verification_open: n(vf.open), verification_overdue: n(vf.overdue),
   }
   return { status, issues, counts }
 }
@@ -79,5 +98,7 @@ export function evaluateHealth(summary: HealthSummary | null, env: NodeJS.Proces
 export async function financialHealth(admin: SupabaseClient, env: NodeJS.ProcessEnv = process.env): Promise<HealthReport> {
   const { data, error } = await admin.rpc('billing_health_summary')
   if (error || !data) return evaluateHealth(null, env)
-  return evaluateHealth(data as HealthSummary, env)
+  // 005k-03 counters (legal mail, complaints, verification). A missing function (migration not applied yet) must not make the whole report unavailable.
+  const extra = await admin.rpc('legal_health_summary')
+  return evaluateHealth({ ...(data as HealthSummary), ...(extra.error || !extra.data ? {} : (extra.data as HealthSummary)) }, env)
 }

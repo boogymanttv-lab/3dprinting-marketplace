@@ -2,6 +2,7 @@ import { OrderNotifications } from '@/components/orders/OrderNotifications'
 import { orderUuid, orderNumber, paymentLabel } from '@/lib/order-display'
 import { OrderStatusBadge, OrderTimeline } from '@/components/orders/OrderState'
 import { OrderRefresh } from '@/components/orders/OrderRefresh'
+import { OrderComplaintSection } from '@/components/complaints/OrderComplaintSection'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { notFound, redirect } from 'next/navigation'
@@ -210,6 +211,7 @@ function OrderDetail({ order }: { order: Order }) {
           <section aria-labelledby="progress" className="rounded-xl border border-line bg-white p-5">
             <h2 id="progress" className="mb-5 text-sm font-medium text-ink">Етап</h2>
             <OrderTimeline status={status} />
+            <OrderComplaintSection orderId={order.id} party="seller" />
           </section>
 
           <section aria-labelledby="items" className="overflow-hidden rounded-xl border border-line bg-white">

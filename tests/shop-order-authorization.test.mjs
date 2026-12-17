@@ -83,15 +83,17 @@ test('seller status route checks ownership and status transitions before using s
   const changes=[]
   const table = {
     select() { return this }, eq() { return this },
-    async maybeSingle() { return { data:{ id:'order', status:'new', shop:{ owner_id:'seller' } } } },
+    async maybeSingle() { return { data:{ id:'order', status:'new', shop_id:'shop', shop:{ name:'Shop' } } } },
   }
+  // owner_id is not readable by browser roles: the route resolves it through the admin client (shops), never from the buyer-visible order row
+  const owners = { select() { return this }, eq() { return this }, async maybeSingle() { return { data:{ owner_id:'seller' } } } }
   const writer = {
     update(value) { changes.push(value); return this }, eq() { return this }, select() { return this },
     async maybeSingle() { return { data:{ id:'order' } } },
   }
   const modules = {
     '@/lib/supabase/server':{ createClient:()=>({ auth:{ getUser:()=>({data:{user:{id:user}}}) }, from:()=>table }) },
-    '@/lib/supabase/admin':{ createAdminClient:()=>({ from:()=>writer }) },
+    '@/lib/supabase/admin':{ createAdminClient:()=>({ from:name=>name==='shops'?owners:writer }) },
     '@/lib/email':{}, '@/types':{},
     'next/server':{ NextResponse:{ json:(_,response)=>response,redirect:(_,response)=>response } },
   }

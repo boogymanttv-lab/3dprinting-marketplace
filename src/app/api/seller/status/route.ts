@@ -17,5 +17,13 @@ export async function GET() {
     createAdminClient().from('legal_declarations').select('id, version, body').eq('kind', 'seller_type').eq('active', true).eq('locale', 'bg')
       .order('version', { ascending: false }).limit(1).maybeSingle(),
   ])
-  return NextResponse.json({ enabled: !!decl, shopId: shop.id, profile, private: priv, declaration: decl })
+  let verification: { status: string; deadline_at: string | null; overdue: boolean; note: string | null } | null = null
+  if (await ruleEnabled('seller_confirmation')) {
+    const { data: c } = await supabase.from('seller_verification_cases').select('id, status, deadline_at, overdue_at').eq('shop_id', shop.id).in('status', ['awaiting_seller', 'needs_review', 'ready_for_review']).maybeSingle()
+    if (c) {
+      const { data: ev } = await supabase.from('seller_verification_events').select('note').eq('case_id', c.id).eq('action', 'info_requested').order('created_at', { ascending: false }).limit(1).maybeSingle()
+      verification = { status: c.status, deadline_at: c.deadline_at, overdue: c.overdue_at != null, note: ev?.note ?? null }
+    }
+  }
+  return NextResponse.json({ enabled: !!decl, shopId: shop.id, profile, private: priv, declaration: decl, verification })
 }

@@ -1,11 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { renderLegalMail, sendLegalMail } from '@/lib/email'
-import { guardHoldUntil, MailDeferred, MailPermanent, recipientAllowed } from '@/lib/email-delivery'
+import { guardHoldUntil, mailDailyCap, mailTotalCap, MailDeferred, MailPermanent, recipientAllowed } from '@/lib/email-delivery'
 
 // Mission 005J Phase 4: one outbox for legal e-mails (withdrawal confirmation, safety decisions, terms/restriction notices, complaint answers).
 // Queueing is idempotent by dedupe key. Sending follows the existing worker rules: Live needs PRINTINGBG_ENABLE_LEGAL_EMAIL=true, Sandbox uses a
 // recording transport, the recipient allow-list holds mail back, provider quota defers without burning attempts.
-export type LegalMailKind = 'withdrawal_buyer' | 'withdrawal_seller' | 'safety_reporter' | 'safety_seller' | 'terms_notice' | 'restriction_notice' | 'complaint_response' | 'connect_closed'
+export type LegalMailKind = 'withdrawal_buyer' | 'withdrawal_seller' | 'safety_reporter' | 'safety_seller' | 'terms_notice' | 'restriction_notice' | 'complaint_response' | 'connect_closed' | 'order_complaint' | 'seller_verification'
 
 export async function queueLegalMail(admin: SupabaseClient, m: { dedupe: string; kind: LegalMailKind; to?: string | null; subject: string; body: string }) {
   if (!m.to) return null
@@ -23,12 +23,13 @@ type Transport = (message: ReturnType<typeof renderLegalMail>, key: string) => P
 export async function drainLegalMail(admin: SupabaseClient, options: { testTransport?: Transport; limit?: number } = {}) {
   const sandbox = process.env.STRIPE_MODE === 'sandbox'
   if (sandbox !== Boolean(options.testTransport) || (!sandbox && (process.env.STRIPE_MODE !== 'live' || process.env.PRINTINGBG_ENABLE_LEGAL_EMAIL !== 'true'))) throw new Error('Legal mail worker mode mismatch.')
-  const { data } = await admin.from('legal_mail_outbox').select('id,to_email,subject,body,attempts').eq('state', 'pending')
-    .or(`hold_until.is.null,hold_until.lt.${new Date().toISOString()}`).order('created_at').limit(options.limit ?? 10).throwOnError()
+  // Atomic claim (005k-03): the database counts today's sent mail and the mail other workers hold, and leases the rows, so concurrent workers share ONE daily budget and never send the same row.
+  const { data } = await admin.rpc('legal_mail_claim', { p_limit: options.limit ?? 10, p_cap: mailDailyCap(), p_total_cap: mailTotalCap() }).throwOnError()
+  if (!(data ?? []).length) return { sent: 0, testSent: 0, retry: 0, failed: 0, deferred: 0, claimed: 0 }
   const report = { sent: 0, testSent: 0, retry: 0, failed: 0, deferred: 0 }
   let holdUntil: Date | null = null
   for (const row of data ?? []) {
-    const set = (patch: object) => admin.from('legal_mail_outbox').update(patch).eq('id', row.id).eq('state', 'pending')
+    const set = (patch: object) => admin.from('legal_mail_outbox').update({ ...patch, claimed_until: null }).eq('id', row.id).eq('state', 'pending')
     if (holdUntil) { await set({ hold_until: holdUntil.toISOString() }); report.deferred++; continue }
     if (!recipientAllowed(row.to_email)) { await set({ hold_until: guardHoldUntil().toISOString() }); report.deferred++; continue }
     try {
