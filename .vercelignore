@@ -1,0 +1,16 @@
+# 005J D42: keep secrets, backups, internal reports, legal drafts, migrations and tests out of the deployment package
+.env*
+/.claude
+/docs
+/supabase
+/scripts
+/test
+/tests
+/prototype.html
+/SETUP.md
+*.sql
+*.dump
+*.zip
+*.pem
+*.log
+/tsconfig.tsbuildinfo

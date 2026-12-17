@@ -1612,3 +1612,22 @@ Rollback при нужда: `supabase/production/005i-02-rollback.sql` (връщ
 **Rollback при нужда:** `005j-rollback.sql` (с `allow_production`; данните се преместват в `rollback_archive_*`, не се трият), после при нужда backup `pre-005j-expand-…`.
 **Блокери/статус:** `005j-08` — NO-GO до deploy на новия код и изтегляне на стария; правилата остават OFF; Live „Send test event“ не е правен; push/deployment — не; Ю1–Ю20, С1–С12, Б1–Б6 — чакат.
 **Следваща стъпка:** одобрение за **dark deployment** на новия код (само deploy, всички правила и Live флагове изключени, без активиране; предварително ще подготвя списък на env стойностите, които не трябва да се променят, и smoke проверка).
+
+## D42. Dark deployment на новия код (одобрен от собственика; 2026-12-17)
+`vercel deploy --prod --skip-domain` — Production deployment **без promote и без пренасочване на домейна**; без 005j-08, push, плащания, разходи.
+**Преди deployment**
+- Пакет: нов `.vercelignore` изключва `.env*`, `.claude`, `/docs` (вкл. правния пакет и всички вътрешни отчети), `/supabase`, `/scripts`, `/test`, `/tests`, `prototype.html`, `SETUP.md`, `*.sql`, `*.dump`, `*.zip`, `*.pem`, `*.log`. Backup файловете са извън репото (`D:\printingbg-recovery`) и не могат да влязат. Първият опит (**`dpl_FLW3JAqvj1BnzdwwBGzHzB3tX3C7`, ERROR**, build не мина, нищо не е обслужено) показа, че непривързаният шаблон `supabase` изключваше и `src/lib/supabase/*`; шаблоните са вързани към корена (`/supabase` и т.н.). Грешният deployment остава като неуспешен запис без ефект.
+- Скан за секрети (отделна команда) върху 378 файла на пакета (Stripe live/test/restricted ключове, `whsec_`, JWT, пароли в connection string, Resend ключове, private key блокове): **0 находки**.
+- Флагове: всички нови env ключове на кода са **незададени → изключени по подразбиране** (`PRINTINGBG_COMMISSION_INVOICING`, `_CONNECT_SYNC`, `_ENABLE_INVOICE_EMAIL`, `_ENABLE_LEGAL_EMAIL`, `_LEGAL_MAIL`, `_RETENTION_CLEANUP`; кодът изисква точно `true`); правилата в `legal_rules` — 18, **0 включени**. Съществуващите `PRINTINGBG_BILLING_LIFECYCLE`, `PRINTINGBG_FINANCIAL_HEALTH` и Live флаговете **не са пипани**. Env не е променян.
+**Резултат**
+| Елемент | Стойност |
+|---|---|
+| Deployment | **`dpl_HcjAcLSscincfjTWXtDLWbYbifC4`**, `3dprinting-marketplace-1ky8534f1-boogy1.vercel.app`, **READY**, target production, **aliases: нито един** |
+| Източник | CLI, клон `redesign/mission-005a-premium-minimal`, commit в метаданните `98edb7d` (+ `.vercelignore`, добавен в D42, commit по-долу) |
+| Публичният домейн | `www.3dprintingbg.com` остава на **`dpl_Dmtp7FiyMKQj7rJ7hqornutqzmCR`** (предишния); `/`, `/listings`, `/stores`, `/blog` — 200 |
+| Build | компилира се успешно (18 s); `Stripe Live runtime account verified: acct_1UmJusA0wL1SSeuB` |
+| Маршрути в build | 3-те Live webhook пътя (`/api/stripe/live/platform|connected|accounts`), 4 нови cron пътя (`commission-invoices`, `legal-mail`, `retention`, `connect-sync`), `/legal`, `/account/privacy`, `/dashboard/payments`, `/stores/[slug]` — присъстват |
+| Файлове на deployment-а | само `src` и build изход; без `docs`, `supabase`, `scripts`, `.env` |
+**Smoke проверки без заобикаляне на защитата:** deployment URL-ът е зад Vercel Deployment Protection (302 към `vercel.com/sso-api` за всички пътища, вкл. webhook и cron) — **не е заобикаляно** (без bypass токен, без SSO), затова runtime проверки на страниците не са правени; потвърдени са build, маршрутите, липсата на alias и непроменения домейн. Не са създавани финансови записи, не са пращани събития към Live endpoints. Cron задачите на Vercel се изпълняват само за deployment-а зад домейна → новите cron-ове **не работят**, докато не бъде promote-нат (и дори тогава са 404 без флаг).
+**Какво остава непроверено (изисква вход на собственика):** runtime smoke на новия deployment — отваряне на `https://3dprinting-marketplace-1ky8534f1-boogy1.vercel.app` в браузъра със Vercel SSO сесия (`/`, `/stores`, `/listings`, `/legal`, `/dashboard`, вход) и/или Vercel Dashboard → Deployments. Rollback на публичния сайт не е нужен (той не е засегнат); deployment-ът може да се изтрие без последствия.
+**Следваща стъпка:** одобрение за **promote** (Instant promote/alias към `www`) на `dpl_HcjAcLSscincfjTWXtDLWbYbifC4` — препоръчвам първо собственикът да направи SSO runtime smoke. След promote: старият deployment `dpl_Dmtp7…` остава за Instant Rollback; **005j-08 не се прилага** до отделно одобрение след стабилен период.
