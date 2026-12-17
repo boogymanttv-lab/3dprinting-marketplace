@@ -1472,8 +1472,15 @@ Production, push, deployment, реални плащания и нови плат
 ### D37.5 История след прекратена Stripe връзка (т. 4)
 `sellerFinance` вече чете плащанията през **акаунта, записан на всяко платено плащане** (`billing_checkouts.account_id`), а не през текущата връзка на магазина; баланс в изчакване се показва само при връзка. `/dashboard/payments` показва бележка при прекратена връзка. Тест (мокнат Stripe/DB): без връзка се вижда пълният разчет (`net 2146`, `platform 250`), без повикване на баланс. Затваря ограничението от D36.4.
 
-### D37.6 Директен webhook тест (т. 5)
-`scripts/sandbox-webhook-delivery-test.mjs` (синтаксис проверен, **не е изпълнен**). Stripe CLI **не е инсталирано**; свалянето изисква вашето одобрение. Скриптът прави 3 рунда (platform, connect, thin), защото CLI подписва с един секрет, а приложението нарочно отказва еднакви секрети; всеки рунд пуска приложението със секрета като точно един от трите; Stripe доставя реално → 2xx, променено тяло → 400; ключът само през среда, не се печата; отказва live ключ. Live: еднократно „Send test event“ от таблото към 3-те destination-а.
+### D37.6 Директен Stripe Sandbox webhook delivery тест (т. 5) — **ИЗПЪЛНЕН, PASS (Sandbox)**
+С вашето одобрение свалих официалното Stripe CLI **v1.56.4** (github.com/stripe/stripe-cli, \`stripe_1.56.4_windows_x86_64.zip\`, 12 MB) в нова папка в scratchpad; SHA-256 съвпада с официалния \`stripe-windows-checksums.txt\` (\`e27545a8…12c8bb6\`). Нищо не е инсталирано системно.
+\`scripts/sandbox-webhook-delivery-test.mjs\` (3 рунда, всеки с различен секрет, защото приложението отказва еднакви): **Stripe реално подписва и доставя** към локалния build:
+| Рунд | Endpoint | Доставки (реални събития от Sandbox акаунта) | Променено тяло |
+|---|---|---|---|
+| platform | \`/api/stripe/webhook\` | \`checkout.session.completed\`, \`customer.subscription.updated\` → **200, 200** | **400** |
+| connect | \`/api/stripe/connect/webhook\` | \`charge.succeeded\` (свързан тестов акаунт) → **200** | **400** |
+| thin | \`/api/stripe/connect/thin-webhook\` | \`v2.core.account.updated\` ×2 (промяна и възстановяване на display name на тестовия акаунт) → **200, 200** | **400** |
+Изход 0. Корекции по пътя в скрипта (не в приложението): CLI изисква \`--events\`; \`v2.core.account*\` не е валидно име (изброени са 8-те точни); изчаква \`Ready!\`; маскира \`whsec_\`. **Разкрито:** първото изпълнение отпечата в моя изход CLI тестовия подписващ секрет на Sandbox (test mode, валиден само за CLI сесията; не е Production/Live секрет); лог файлът е изтрит, скриптът вече маскира секретите. **Страничен ефект в Sandbox:** тестът промени \`display_name\` на синтетичния Connect акаунт; поради грешка в първата версия на скрипта остана „Sandbox test“ и ръчно е върнат на „Staging Synthetic Maker“ (оригиналната стойност не беше записана — вероятно е била празна); метаданните и тагът на магазина са запазени. \`stripe trigger\` записа тестови събития в \`billing_events\` на Sandbox (идемпотентен журнал). **Остава задължително:** Live „Send test event“ към трите Live destination-а преди Live плащания.
 
 ### D37.7 Runbook (т. 6)
 Преписан с **действителните endpoints**: Live `/api/stripe/live/platform`, `/live/connected`, `/live/accounts` (thin); Sandbox `/api/stripe/webhook`, `/connect/webhook`, `/connect/thin-webhook`; старият Live `/api/stripe/webhook` = 410. (Предишната версия D36 посочваше грешни Live пътища.) Последователност: `005i-02` → expand 00…07 → dark deployment → promote → наблюдение → изваждане на старата версия → contract `08`; rollback таблица; флагове; cron-ове; GO/NO-GO.
@@ -1486,7 +1493,7 @@ Production, push, deployment, реални плащания и нови плат
 
 ### D37.10 Финален статус GO / NO-GO
 - **Технически (Local/Sandbox): ГОТОВО.** Миграции 005i-02 и 005j-00…08 имат expand/contract ред, rollback без загуба и проверена съвместимост.
-- **Production: NO-GO до изпълнение на предусловията.** Блокират: (1) одобрение + изпълнение на директния Stripe webhook delivery тест (CLI не е инсталирано); (2) Production preflight и backup/PITR (отделно одобрение); (3) пробно изпълнение на копие на Production; (4) писмено одобрение на всяка ⛔ стъпка от runbook-а.
+- **Production: NO-GO до изпълнение на предусловията.** Блокират: (1) Live „Send test event“ към трите Live destination-а (Sandbox тестът е изпълнен — D37.6); (2) Production preflight и backup/PITR (отделно одобрение); (3) пробно изпълнение на копие на Production; (4) писмено одобрение на всяка ⛔ стъпка от runbook-а.
 - **Условно GO (след т. 1–4):** `005i-02`, expand 00…07, dark deployment, promote — без активиране на функции.
 - **NO-GO за активиране** на правила/плащания (карти за производители, фактуриране, retention, DAC7, Live абонаменти) до отговорите Ю1–Ю20, С1–С12, Б1–Б6.
 - Други остатъци: R9 (условна), реален KYC на производител, тест на стария сайт за действия на запис, потвърждение на региони/DPA в G10.
