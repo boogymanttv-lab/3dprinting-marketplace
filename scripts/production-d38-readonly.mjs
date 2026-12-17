@@ -1,10 +1,9 @@
-// 005J D38: FIXED set of read-only Production catalog queries (no arbitrary SQL, no row data): applied-migration markers, guard function identity,
+﻿// 005J D38: FIXED set of read-only Production catalog queries (no arbitrary SQL, no row data): applied-migration markers, guard function identity,
 // RLS flags, policies, grants, extensions, WAL/backup settings. Same config / TLS rules as production-launch-readonly.mjs.
 //   node scripts/production-d38-readonly.mjs <config-file> <ca-cert> > catalog-d38.json
 import { parseEnv } from 'node:util'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { createHash } from 'node:crypto'
 const project = 'gyzjiwuaczfjrkztwjzm'; const [cfg, ca] = process.argv.slice(2)
 const require = createRequire(import.meta.url); const { Client } = require('pg')
 const env = parseEnv(readFileSync(cfg, 'utf8'))
