@@ -39,9 +39,10 @@ export async function sellerFinance(shopId: string, ownerId: string) {
     const source = account ? await stripe.balance.retrieve({}, {stripeAccount:account}).catch(() => null) : null
     const pending = source?.livemode === live ? source.pending.filter(b => b.currency === 'eur').reduce((n,b) => n + b.amount,0) : null
     const amounts = await Promise.all(history.map(async row => {
-      if (!account || row.account_id !== account || !row.charge || !row.intent) return null
+      // the account stored on the paid checkout, NOT the shop's current link: history stays complete after the Stripe link was ended or changed
+      if (!row.account_id || !row.charge || !row.intent) return null
       try {
-        const charge = await stripe.charges.retrieve(row.charge,{expand:['balance_transaction']},{stripeAccount:account})
+        const charge = await stripe.charges.retrieve(row.charge,{expand:['balance_transaction']},{stripeAccount:row.account_id})
         return verifiedCharge(charge,{id:row.charge,intent:row.intent,amount:row.amount,fee:row.fee},live)
       } catch { return null }
     }))
@@ -50,7 +51,7 @@ export async function sellerFinance(shopId: string, ownerId: string) {
       platform:out.platform + (row?.platform ?? 0), processing:out.processing + (row?.processing ?? 0),
       other:out.other + (row?.other ?? 0), net:out.net + (row?.net ?? 0), refunded:out.refunded + (row?.refunded ?? 0),
     }),{platform:0,processing:0,other:0,net:0,refunded:0}) : null
-    return { totals:Number(total), count:Number(payments), shown:history.length, pending, details, disputed, disputeBalance,
+    return { totals:Number(total), count:Number(payments), shown:history.length, linked:Boolean(account), pending, details, disputed, disputeBalance,
       netWithoutAdjustments:details && !disputed && !details.refunded ? details.net : null }
   } catch { return null }
 }

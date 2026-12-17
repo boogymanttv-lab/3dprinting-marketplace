@@ -1,6 +1,6 @@
 -- Mission 005J Phase 1: G6 completion (restrict direct API access to private shop columns), GPSR fields, unpublished legal documents,
 -- extra DISABLED rules. LOCAL/SANDBOX ONLY: NOT applied to Production (refuses the Production project without printingbg.allow_production='yes').
--- No column is dropped or rewritten, no row is changed, nothing is hidden. Requires 005j-00-foundation.sql.
+-- EXPAND step (D37): no column is dropped or rewritten, no row is changed, nothing is hidden and NO privilege is withdrawn. Requires 005j-00-foundation.sql.
 begin;
 do $$
 begin
@@ -34,22 +34,8 @@ begin
   create policy "Shop owners can manage their listings" on public.listings for all using (public.is_shop_owner(shop_id));
 end $$;
 
--- ===== G6: column-level SELECT on shops for browser roles. service_role and the table owner keep everything.
--- Private = plan/billing state, VAT/company address and every Stripe identifier except the public "card payments enabled" flags.
--- owner_id stays readable by `authenticated` ONLY: 18 existing RLS policies (listings, orders, conversations, ...) evaluate shops.owner_id
--- as the calling user, so withdrawing it needs those policies rewritten first (follow-up, needs a Production policy audit). It is hidden from anon.
-do $$
-declare base text; cols_anon text; cols_auth text;
-begin
-  select string_agg(quote_ident(column_name), ', ' order by ordinal_position) into base
-  from information_schema.columns
-  where table_schema = 'public' and table_name = 'shops'
-    and column_name not in ('owner_id', 'vat_number', 'company_address', 'plan_id', 'plan_expires_at', 'plan_starts_at', 'billing_interval')
-    and column_name not like 'billing\_%' and (column_name not like 'stripe\_%' or column_name in ('stripe_connect_charges_enabled', 'stripe_live_connect_charges_enabled'));
-  revoke select on public.shops from anon, authenticated;
-  execute format('grant select (%s) on public.shops to anon', base);
-  execute format('grant select (%s, owner_id) on public.shops to authenticated', base);
-end $$;
+-- ===== G6 column-level SELECT on shops is the CONTRACT step: it moved to 005j-08-contract-shops-columns.sql (expand/contract, D37). Nothing is revoked here,
+-- so the previous site version keeps working against this schema.
 
 -- the owner's own row, every column (the view runs with the owner's rights and filters on the caller)
 create or replace view public.my_shop as select s.* from public.shops s where s.owner_id = auth.uid();

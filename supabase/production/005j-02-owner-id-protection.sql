@@ -1,4 +1,4 @@
--- Mission 005J Phase 1b: withdraw shops.owner_id from the browser roles WITHOUT changing who may do what.
+-- Mission 005J Phase 1b (EXPAND step, D37): prepare the withdrawal of shops.owner_id from the browser roles WITHOUT changing who may do what or what is readable.
 -- Every RLS policy and invoker function that read shops.owner_id as the calling user is rewritten to the SECURITY DEFINER helper
 -- is_shop_owner() (same meaning). Aborts (nothing is changed) if any policy has an unexpected shape, so Production divergence is caught.
 -- LOCAL/SANDBOX ONLY: NOT applied to Production (refuses the Production project without printingbg.allow_production='yes'). Requires 005j-01.
@@ -66,9 +66,7 @@ do $$ begin
   end if;
 end $$;
 
--- the actual withdrawal (column privilege granted in 005j-01 for `authenticated` only)
-revoke select (owner_id) on public.shops from authenticated;
-revoke select (owner_id) on public.shops from anon;
+-- the actual withdrawal of owner_id from the browser roles is the CONTRACT step: 005j-08-contract-shops-columns.sql (D37).
 
 do $$
 declare left_over integer;

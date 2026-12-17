@@ -75,6 +75,11 @@ test('Phase 1 SQL: column privileges, my_shop, listings policy, GPSR, legal docu
 
   const must = async (role, uid, q, re) => as(role, uid, async () => assert.rejects(db.query(q), re ?? /permission denied/, `${role}: ${q}`))
   const can = async (role, uid, q) => as(role, uid, async () => (await rows(q)))
+  // EXPAND state (D37): the previous site version must keep working: nothing is withdrawn yet
+  for (const col of ['*', 'owner_id', 'plan_id', 'stripe_customer_id']) { await can('authenticated', b, `select ${col} from shops`); await can('anon', null, `select ${col} from shops`) }
+  assert.equal((await can('authenticated', a, 'select count(*)::int c from my_shop'))[0].c, 1, 'the new views already work in the expand state')
+  const sql3 = readFileSync(new URL('../supabase/production/005j-08-contract-shops-columns.sql', import.meta.url), 'utf8')
+  await db.exec(sql3); await db.exec(sql3) // CONTRACT step, idempotent
   for (const col of ['*', 'owner_id', 'plan_id', 'vat_number', 'company_address', 'stripe_customer_id', 'stripe_connect_account_id', 'billing_interval', 'plan_expires_at']) {
     if (col !== 'owner_id') await must('authenticated', b, `select ${col} from shops`)
     await must('anon', null, `select ${col} from shops`)
@@ -101,6 +106,11 @@ test('Phase 1 SQL: column privileges, my_shop, listings policy, GPSR, legal docu
   const v = (await can('anon', null, "select * from shops_public where slug='a'"))[0]
   for (const k of ['owner_id', 'vat_number', 'plan_id', 'stripe_customer_id', 'company_address']) assert.ok(!(k in v), k)
   assert.equal(v.seller_type, null)
+  // contract rollback restores the old browser reads, then the contract is applied again
+  await db.exec(readFileSync(new URL('../supabase/production/005j-08-rollback.sql', import.meta.url), 'utf8'))
+  await can('authenticated', b, 'select owner_id, plan_id from shops'); await can('anon', null, 'select * from shops')
+  await db.exec(sql3)
+  await must('anon', null, 'select owner_id from shops')
   // rules: new rules exist and are disabled
   assert.equal((await one("select count(*) c from legal_rules where enabled")).c, 0)
   assert.equal((await one("select count(*) c from legal_rules where key in ('seller_type_form','seller_status_before_order','ranking_transparency')")).c, 3)

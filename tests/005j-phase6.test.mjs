@@ -142,3 +142,33 @@ test('G4: ending the Stripe link keeps late events, refund recovery and history 
   const body = sql.slice(sql.indexOf('function public.connect_unlink('), sql.indexOf('marketing_recipients'))
   assert.ok(!/(update|delete from|insert into)\s+(public\.)?(billing_|commission_|orders|listings)/i.test(body), 'the unlink function never writes financial or order records')
 })
+
+test('D37: the seller finance history is still complete after the Stripe link was ended (uses the account stored on each paid checkout)', async () => {
+  const chain = data => { const p = new Proxy(function () {}, { get: (_, k) => (k === 'then' ? res => res({ data }) : () => p) }); return p }
+  const tx = { source: 'ch_a', amount: 2500, currency: 'eur', fee: 354, net: 2146, fee_details: [{ type: 'application_fee', amount: 250, currency: 'eur' }, { type: 'stripe_fee', amount: 104, currency: 'eur' }] }
+  const seen = []
+  const stripe = { charges: { retrieve: async (id, _p, o) => { seen.push(o.stripeAccount); return { id, payment_intent: 'pi_a', amount: 2500, currency: 'eur', paid: true, livemode: false, amount_refunded: 0, balance_transaction: tx } } },
+    balance: { retrieve: async () => { throw new Error('no balance call without a linked account') } } }
+  const admin = { from: t => chain(t === 'shops' ? { stripe_connect_account_id: null } : t === 'billing_checkouts' ? [{ id: 'c1', amount: 2500, fee: 250, charge: 'ch_a', intent: 'pi_a', account_id: 'acct_old' }] : []), rpc: () => chain({ total: 2500, payments: 1 }) }
+  const fin = load('src/lib/billing/seller-finance.ts', { '@/lib/stripe': { billing: async () => ({ stripe, admin, live: false }) } })
+  const r = await fin.sellerFinance('shop', 'owner')
+  assert.deepEqual(seen, ['acct_old'], 'the charge is read from the account stored on the checkout')
+  assert.equal(r.linked, false); assert.equal(r.details.net, 2146); assert.equal(r.details.platform, 250); assert.equal(r.pending, null)
+  assert.equal(r.totals, 2500)
+})
+
+test('D37: expand/contract split, data-preserving rollback, ad/promotion guard, official webhook routes (source checks)', () => {
+  const sql = f => src('supabase/production/' + f).replace(/--.*$/gm, '')
+  // expand steps withdraw nothing; the contract step is the only one that does
+  for (const f of ['005j-00-foundation.sql', '005j-01-public-access.sql', '005j-02-owner-id-protection.sql']) assert.ok(!/revoke\s+select\s*(\(owner_id\))?\s+on\s+public\.shops/i.test(sql(f)), f + ' is EXPAND-only')
+  assert.match(sql('005j-08-contract-shops-columns.sql'), /revoke select \(owner_id\) on public\.shops from anon/); assert.match(sql('005j-08-contract-shops-columns.sql'), /Missing expand steps/)
+  assert.match(sql('005j-08-rollback.sql'), /grant select on public\.shops to anon, authenticated/)
+  // rollback never deletes data: tables are moved, functions dropped without cascade
+  const rb = sql('005j-rollback.sql')
+  assert.ok(!/drop table|truncate|delete from/i.test(rb), 'rollback never drops a table or rows'); assert.match(rb, /set schema/); assert.ok(!/drop function[^;]*cascade/i.test(rb)); assert.match(rb, /allow_production/)
+  assert.match(src('supabase/production/005i-02-protect-featured.sql'), /is_featured is distinct from old\.is_featured/)
+  // promotion/ads are staff-only in the app routes
+  for (const f of ['src/app/api/admin/ads/route.ts', 'src/app/api/admin/ads/[id]/route.ts']) assert.match(src(f), /hasMinRole\(role, 'operator'\)/)
+  // runbook names the real endpoints
+  const rbk = src('docs/mission-005j-production-runbook.md'); for (const e of ['/api/stripe/live/platform', '/api/stripe/live/connected', '/api/stripe/live/accounts']) assert.ok(rbk.includes(e), e)
+})

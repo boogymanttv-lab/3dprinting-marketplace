@@ -60,6 +60,7 @@ export default async function PaymentsPage() {
           <p className="mb-4 text-[13px] text-muted">
             Последни {finance.shown} от {finance.count} потвърдени картови продажби. Офлайн плащанията са извън разчета.
           </p>
+          {!finance.linked && <p className="mb-4 rounded-lg bg-subtle p-3 text-[13px] text-muted">Връзката със Stripe е прекратена. Историята по-долу е от записаните плащания; наличностите в Stripe не се показват.</p>}
           <dl className="grid grid-cols-2 gap-x-4 gap-y-4 text-sm sm:grid-cols-3">
             {([
               ['Комисиона', finance.details?.platform],
