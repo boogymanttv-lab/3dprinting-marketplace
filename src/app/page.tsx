@@ -17,6 +17,8 @@ import { CategoryGrid } from '@/components/home/CategoryGrid'
 import { MakersSection, type FeaturedMaker } from '@/components/home/MakersSection'
 import { OpenRequests, type OpenRequest } from '@/components/home/OpenRequests'
 import { MakerCta } from '@/components/home/TrustAndMakerCta'
+import { PromotedListings, PromotedShops } from '@/components/ads/Promoted'
+import { getPromotedListings, getPromotedShops } from '@/lib/ads-public'
 
 const metadata: Metadata = {
   title: { absolute: '3DPrintingBG — Маркетплейс за 3D принтиране в България' },
@@ -108,8 +110,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const legacy = legacyHomeCatalogTarget(params)
   if (legacy) permanentRedirect(legacy)
 
-  const [categories, featured, stats, showcase] = await Promise.all([
-    getCategories(), getFeatured(), getHeroStats(), getShowcase(),
+  const [categories, featured, stats, showcase, promotedListings, promotedShops] = await Promise.all([
+    getCategories(), getFeatured(), getHeroStats(), getShowcase(), getPromotedListings('home_listings', 4), getPromotedShops('home_shops', 3),
   ])
   const parents = categories.filter(c => !c.parent_id) as Category[]
   const subcategories = categories.filter(c => c.parent_id) as Category[]
@@ -145,6 +147,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 </ButtonLink>
               }
             />
+            <PromotedListings items={promotedListings} />
             <CatalogListImpression list="marketplace" ids={featured.map(listing => listing.id)} />
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
               {featured.map((listing, index) => (
@@ -157,6 +160,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
       <HowItWorks compact />
       <OpenRequests requests={showcase.requests} tone="subtle" />
+      <PromotedShops items={promotedShops} />
       <MakersSection makers={showcase.makers} shopCount={stats.shopCount} cityCount={stats.cityCount} cities={[]} tone="white" />
       <MakerCta />
     </div>

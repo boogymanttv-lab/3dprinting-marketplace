@@ -24,6 +24,8 @@ export interface DashboardContext {
   role: UserRole
   shop: { name: string; slug: string; plan: string | null } | null
   unread: number
+  /** 005J: the seller advertising area is shown only while PRINTINGBG_ADS is on. */
+  ads?: boolean
 }
 
 const RANK: Record<UserRole, number> = { user: 0, moderator: 1, operator: 2, super_admin: 3 }
@@ -71,6 +73,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
           { href: '/dashboard/invoices', label: 'Комисионни и документи', icon: FileText },
           { href: '/dashboard/complaints', label: 'Жалби и заявки', icon: ShieldCheck },
           { href: '/dashboard/reviews', label: 'Отзиви', icon: Star },
+          ...(context.ads ? [{ href: '/dashboard/ads', label: 'Реклама', icon: Megaphone }] : []),
         ],
       },
       {

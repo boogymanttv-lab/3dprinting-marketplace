@@ -15,6 +15,9 @@ import { BULGARIAN_CITIES } from '@/lib/cities'
 import { MATERIAL_LABELS, type Category, type Listing, type MaterialType } from '@/types'
 import { ListingCard } from '@/components/listings/ListingCard'
 import { CatalogListImpression, SearchImpression } from '@/components/analytics/CatalogAnalytics'
+import { PromotedListings } from '@/components/ads/Promoted'
+import { AdSlot } from '@/components/ads/AdSlot'
+import { getBanner, getPromotedListings } from '@/lib/ads-public'
 import { CatalogFilterForm, type CatalogFacets } from '@/components/catalog/CatalogFilters'
 import { MobileFilters } from '@/components/catalog/MobileFilters'
 import { SortSelect } from '@/components/catalog/SortSelect'
@@ -216,6 +219,8 @@ async function Results({ filters, categoryIds, cityName, page, chips, activeCoun
   filters: CatalogFilters; categoryIds: string[]; cityName: string | null; page: number
   chips: { label: string; href: string }[]; activeCount: number; mobileFilters: React.ReactNode
 }) {
+  // 005J: paid placements (page 1 only). Both are empty until a paid, approved campaign is live.
+  const [promoted, banner] = page === 1 ? await Promise.all([getPromotedListings('catalog_listings', 4), getBanner('catalog_banner')]) : [[], null]
   const result = await getResults(filters, categoryIds, cityName, page)
   if (!result || (page > 1 && (page - 1) * CATALOG_PAGE_SIZE >= result.count)) notFound()
   const { listings, count } = result
@@ -252,6 +257,9 @@ async function Results({ filters, categoryIds, cityName, page, chips, activeCoun
           ))}
         </ul>
       )}
+
+      {banner && <div className="mb-6"><AdSlot ad={banner} wide /></div>}
+      <PromotedListings items={promoted} />
 
       {filters.q && page === 1 && <SearchImpression area="listings" count={count} />}
 

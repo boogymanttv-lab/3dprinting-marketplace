@@ -18,7 +18,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (Object.keys(parsed.value).length === 0) return NextResponse.json({ error: 'Няма промени.' }, { status: 400 })
 
   const admin = createAdminClient()
-  const { data, error } = await admin.from('ad_campaigns').update({ ...parsed.value, updated_at: new Date().toISOString() }).eq('id', id).select('id').maybeSingle()
+  const { data, error } = await admin.from('ad_campaigns').update({ ...parsed.value, updated_at: new Date().toISOString() }).eq('id', id).is('owner_id', null).select('id').maybeSingle()
   if (error) return NextResponse.json({ error: 'Промяната не беше записана.' }, { status: 400 })
   if (!data) return NextResponse.json({ error: 'Кампанията не е намерена.' }, { status: 404 })
   return NextResponse.json({ success: true })

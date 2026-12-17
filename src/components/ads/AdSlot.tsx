@@ -39,7 +39,7 @@ function AdImage({ src, alt, always }: { src: string; alt: string; always: boole
 }
 
 /** A single clearly labelled ad: fixed 1:2 box (no layout shift), no script, link marked sponsored. */
-export function AdSlot({ ad, preview = false }: { ad: PublicAd; preview?: boolean }) {
+export function AdSlot({ ad, preview = false, wide = false }: { ad: PublicAd; preview?: boolean; wide?: boolean }) {
   const ref = useRef<HTMLAnchorElement>(null)
 
   useEffect(() => {
@@ -64,8 +64,8 @@ export function AdSlot({ ad, preview = false }: { ad: PublicAd; preview?: boolea
       <a ref={ref} href={ad.target_url} target="_blank" rel="sponsored nofollow noopener noreferrer"
         onClick={() => { if (!preview && measurementAllowed()) send(ad.id, 'click') }}
         className="group block rounded-xl focus-visible:outline-offset-4">
-        <span className="relative block aspect-[1/2] w-full overflow-hidden rounded-xl border border-line bg-subtle">
-          <AdImage src={ad.image_url} alt={ad.image_alt || ad.title} always={preview} />
+        <span className={`relative block w-full overflow-hidden rounded-xl border border-line bg-subtle ${wide ? 'aspect-[4/1]' : 'aspect-[1/2]'}`}>
+          <AdImage src={ad.image_url} alt={ad.image_alt || ad.title} always={preview || wide} />
           <span className="absolute top-2 left-2 rounded-md bg-white/95 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-muted">Реклама</span>
         </span>
         <span className="mt-2 block truncate text-xs font-medium text-ink group-hover:underline">{ad.title}</span>

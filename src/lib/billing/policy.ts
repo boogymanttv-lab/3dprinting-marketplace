@@ -76,7 +76,7 @@ export function liveSettings(env: NodeJS.ProcessEnv) {
   return { key, platform, base: productionBase, ref: productionRef }
 }
 
-export function livePilotAllows(env: NodeJS.ProcessEnv, capability: 'CONNECT' | 'CARD' | 'SUBSCRIPTIONS', shopId: string) {
+export function livePilotAllows(env: NodeJS.ProcessEnv, capability: 'CONNECT' | 'CARD' | 'SUBSCRIPTIONS' | 'ADS', shopId: string) {
   return env.STRIPE_MODE === 'live' && env['PRINTINGBG_ENABLE_LIVE_' + capability] === 'true' &&
     /^[a-f0-9-]{36}$/i.test(shopId) && (env.PRINTINGBG_LIVE_PILOT_SHOPS ?? '').split(',').map(id => id.trim()).includes(shopId)
 }

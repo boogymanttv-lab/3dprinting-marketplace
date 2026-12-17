@@ -8,7 +8,7 @@ async function getLiveAds(): Promise<PublicAd[]> {
     // RLS exposes only campaigns that are active and inside their dates.
     const { data } = await supabase.from('ad_campaigns')
       .select('id, title, advertiser, slot, image_url, image_alt, target_url')
-      .in('slot', ['home_left', 'home_right']).order('starts_at', { ascending: false }).limit(10)
+      .eq('kind', 'banner').in('slot', ['home_left', 'home_right']).order('starts_at', { ascending: false }).limit(10)
     return (data ?? []) as PublicAd[]
   } catch {
     return []

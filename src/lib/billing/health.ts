@@ -31,6 +31,7 @@ export function expectedTasks(env: NodeJS.ProcessEnv) {
   if (env.PRINTINGBG_BILLING_LIFECYCLE === 'true') { tasks.reconcile = 900; tasks.limits = 900; if (env.PRINTINGBG_PLAN_NOTIFICATIONS === 'true') tasks.notify = 900 }
   if (env.PRINTINGBG_LEGAL_MAIL === 'true') tasks['legal-mail'] = 900
   if (env.PRINTINGBG_EMAIL_BUDGET === 'on') tasks['email-queue'] = 900
+  if (env.PRINTINGBG_ADS === 'on') tasks['ads'] = 3600
   if (env.PRINTINGBG_ORDER_COMPLAINTS === 'true') tasks['order-complaints'] = 1800
   if (env.PRINTINGBG_SELLER_VERIFICATION === 'true') tasks['seller-verification'] = 86400
   return tasks

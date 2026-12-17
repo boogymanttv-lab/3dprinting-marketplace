@@ -1,3 +1,5 @@
+import { PromotedShops } from '@/components/ads/Promoted'
+import { getPromotedShops } from '@/lib/ads-public'
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -114,6 +116,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
     .not('city', 'is', null)
 
   const cities = [...new Set(allShops?.map(s => s.city).filter(Boolean))].sort()
+  const promotedShops = await getPromotedShops('stores_shops', 4)
 
   const hasFilter = !!(params.q || params.city || params.sort || params.invoice)
   const control = 'h-11 rounded-lg border border-line-strong bg-white px-3.5 text-[15px] text-ink focus:border-ink focus:outline-none focus:ring-4 focus:ring-gold/15'
@@ -160,6 +163,8 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
         </label>
         <button type="submit" className={buttonClass('primary', 'md')}>Приложи</button>
       </form>
+
+      <PromotedShops items={promotedShops} wrap={false} />
 
       <p className="mb-4 text-sm text-muted" aria-live="polite">
         {shops?.length ?? 0} {shops?.length === 1 ? 'магазин' : 'магазина'}

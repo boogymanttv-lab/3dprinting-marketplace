@@ -4,7 +4,7 @@ import { check } from './policy'
 
 export type Buyer = Awaited<ReturnType<typeof authenticated>>
 type Draft = {
-  kind: 'subscription' | 'order_payment'
+  kind: 'subscription' | 'order_payment' | 'ad_campaign'
   attempt?: string
   shop_id: string | null
   payload: Record<string, unknown>
@@ -27,6 +27,16 @@ export function checkoutParams(draft: Draft, id: string, base: string): Stripe.C
       subscription_data: { metadata },
       success_url: base + (draft.shop_id ? '/dashboard/subscription?purchased=1&' : '/open-shop/success?') + suffix,
       cancel_url: base + (draft.shop_id ? '/dashboard/subscription?purchase_cancelled=1' : '/plans?cancelled=1'),
+    }
+  }
+  if (draft.kind === 'ad_campaign') {
+    // 005J: platform charge (no connected account, no fee). The session lives 31 minutes and the campaign's capacity hold is 45, so a late payment can never oversell a position.
+    return {
+      ...common, mode: 'payment', expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
+      line_items: [{ price_data: { currency: 'eur', unit_amount: draft.amount, product_data: { name: String(draft.payload.title) } }, quantity: 1 }],
+      payment_intent_data: { metadata },
+      success_url: base + '/dashboard/ads?paid=1&' + suffix,
+      cancel_url: base + '/dashboard/ads?cancelled=1',
     }
   }
   const item = draft.payload

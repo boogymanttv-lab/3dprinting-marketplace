@@ -7,7 +7,7 @@ import { syncPublicListings } from '../cache-sync'
 import { disputeLedgerKind, ledgerAccrue, ledgerApply, subscriptionDraft } from './ledger'
 
 type Binding = {
-  id: string; kind: 'order_payment' | 'subscription'
+  id: string; kind: 'order_payment' | 'subscription' | 'ad_campaign'
   account_id: string | null; session_id: string; amount: number; fee: number
   price_id: string | null; customer: string | null; subscription: string | null; shop_id?: string | null; plan_id?: string | null
 }
