@@ -1,8 +1,8 @@
 # Mission 005I — Monetization Launch (единен отчет)
 
-**Mission 009 — AI 3D Model Studio:** локалната реализация и целевите проверки са завършени. Статусът на Production е описан в секция 009.
+**АКТУАЛЕН СТАТУС — Mission 009: PRODUCTION READY.** GitHub code commit `3fc3f8fbafadf43f4f94e79a375be05c0659be1d`; Vercel `dpl_9moKjejzBdcxdTttcSXh2oRhCWqF`. Безплатните Studio инструменти са публикувани. Meshy и платените операции остават OFF. Виж секция 009.
 
-**АКТУАЛЕН СТАТУС — Mission 008: PRODUCTION READY.** GitHub main 166e3f742188bca533ea5b9bdc12ddabad4a435b; Vercel dpl_FtbyNc63a7DkXE9v1Log1wBqgGM5. Виж секция 008.
+**ИСТОРИЧЕСКИ СТАТУС — Mission 008: PRODUCTION READY.** GitHub main 166e3f742188bca533ea5b9bdc12ddabad4a435b; Vercel dpl_FtbyNc63a7DkXE9v1Log1wBqgGM5. Виж секция 008.
 
 **АКТУАЛЕН СТАТУС — Mission 007:** Основният Production release е Ready. Корекцията за служебната опашка е в GitHub и изчаква отделно одобрение за втори deployment. Подробности в секция 007.
 
@@ -2322,3 +2322,17 @@ SQL: `supabase/production/005k-02-order-complaints-system.sql` + `005k-02-rollba
 - Добавъчна миграция `supabase/production/009-01-ai-studio.sql` създава таблици, ограничени RPC и частична storage policy. Съществуващите записи и планове не се променят.
 - Целеви тестове 18/18 PASS — геометрия, STL, лимити за 3MF, PGlite миграция, RLS/grants, собственост, идемпотентност, бюджет, mock Meshy и Manufacturing регресии. Meshy тестовете са fixtures без платени API заявки.
 - TypeScript и ESLint на променените файлове PASS. Локален production build PASS със защитената Sandbox конфигурация. Производствените браузърни операции с реални потребители не са симулирани.
+
+### Production резултат
+
+| Проверка | Резултат |
+|---|---|
+| GitHub | Fast-forward push към main, code commit `3fc3f8fbafadf43f4f94e79a375be05c0659be1d` |
+| Backup | PASS — нов EFS-криптиран database snapshot на D:, SHA-256 и TOC проверени; 2 916 028 bytes, 2 093 TOC записа. Архивът включва storage metadata; не е създаван нов архив на файловото съдържание. |
+| SQL | PASS — `009-01-ai-studio.sql` приложена транзакционно към Production. Read-only каталогът потвърди трите RLS таблици, ограничени RPC права, частен bucket и storage policy. |
+| Meshy | OFF — бюджет, дневен и месечен лимит 0; няма активирана генерация, плащания или реални заявки към доставчика. |
+| Vercel | PASS — един Production deployment `dpl_9moKjejzBdcxdTttcSXh2oRhCWqF`, Ready, промотиран към www. Предишен rollback `dpl_FtbyNc63a7DkXE9v1Log1wBqgGM5`. |
+| Публична проверка | /, /studio и /requests — HTTP 200; /api/studio/projects без сесия — HTTP 401. |
+| Ограничения | Не са правени реални покупки, платени AI заявки или тестови записи от потребителски профил в Production. Частният upload и производствената заявка са проверени чрез целеви тестове и build; пълен Production end-to-end тест с потребител остава непроведен. |
+
+За бъдещо активиране на AI са нужни отделно одобрени цени и бюджет, сървърен ключ, завършен поток за потвърждение и плащане, обработка на възстановявания и изрично съгласие за външна обработка. Настройките за стил и детайл се пазят в проекта; окончателното им съответствие с параметрите на доставчика следва да се потвърди при активиране. Няма допълнителен платен ресурс.
