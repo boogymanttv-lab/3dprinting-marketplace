@@ -19,19 +19,15 @@ import {
   Plus, LogOut, LayoutDashboard, Settings, ChevronDown, Package, Heart, Shield, ClipboardList, ArrowRight, Bell,
 } from 'lucide-react'
 
-// Primary navigation. Custom manufacturing leads; open requests and "how it works" join on wide screens.
 const PRIMARY_LINKS = [
-  { href: '/studio', label: '3D Studio', match: (p: string) => p.startsWith('/studio'), wide: true },
-  { href: '/custom', label: 'Изработка по поръчка', match: (p: string) => p === '/custom' || p === '/requests/new' },
-  { href: '/listings', label: 'Каталог', match: (p: string) => p.startsWith('/listings') || p.startsWith('/category') || p.startsWith('/grad') },
-  { href: '/requests', label: 'Отворени заявки', match: (p: string) => p.startsWith('/requests') && p !== '/requests/new', wide: true },
+  { href: '/', label: 'Начало', match: (p: string) => p === '/' },
+  { href: '/listings', label: 'Маркетплейс', match: (p: string) => p.startsWith('/listings') || p.startsWith('/category') || p.startsWith('/grad') },
   { href: '/stores', label: 'Производители', match: (p: string) => p.startsWith('/stores') },
-  { href: '/how-it-works', label: 'Как работи', match: (p: string) => p === '/how-it-works', wide: true },
+  { href: '/custom', label: 'Индивидуална изработка', match: (p: string) => p === '/custom' || p === '/requests/new' },
+  { href: '/studio', label: '3D Studio', match: (p: string) => p.startsWith('/studio') },
+  { href: '/guides', label: 'Ръководства', match: (p: string) => p.startsWith('/guides') },
 ]
-
-// Shown only in the mobile menu, after the primary links.
 const MORE_LINKS = [
-  { href: '/studio', label: '3D Model Studio' },
   { href: '/help', label: 'Помощен център' },
   { href: '/plans', label: 'За производители' },
 ]
@@ -110,7 +106,7 @@ export function Navbar() {
     function handleKey(e: KeyboardEvent) {
       if (e.key !== 'Escape') return
       setDropdownOpen(false)
-      dropdownRef.current?.querySelector<HTMLButtonElement>('button[aria-haspopup]')?.focus()
+      dropdownRef.current?.querySelector<HTMLButtonElement>('button[aria-controls="account-menu"]')?.focus()
     }
     document.addEventListener('mousedown', handleClickOutside)
     document.addEventListener('keydown', handleKey)
@@ -133,17 +129,12 @@ export function Navbar() {
   const addListingHref = newListingHref({ signedIn: !!user, hasShop: hasShop || !shopChecked })
   const unreadMessages = feed?.unreadMessages ?? 0
   // Makers-to-be see a visible way in; people who already have a shop see the usual links.
-  const joinLink = (!user || (shopChecked && !hasShop))
-    ? [{ href: '/plans', label: user ? 'Отвори магазин' : 'Стани производител', match: (p: string) => p === '/plans' || p.startsWith('/open-shop'), wide: false, join: true }]
-    : []
-  const desktopLinks = [...PRIMARY_LINKS.filter(l => l.href !== '/requests' && l.href !== '/how-it-works'), ...joinLink]
-
   const accountLinks = user ? [
     { href: '/account', label: 'Моят профил', icon: UserIcon },
     { href: '/dashboard/my-orders', label: 'Моите поръчки', icon: Package },
     { href: '/account/requests', label: 'Моите заявки', icon: ClipboardList },
     { href: '/favorites', label: 'Любими', icon: Heart },
-    ...(hasShop ? [{ href: '/dashboard', label: 'Табло на магазина', icon: LayoutDashboard }] : []),
+    ...(hasShop ? [{ href: '/dashboard', label: 'Табло на магазина', icon: LayoutDashboard }, { href: addListingHref, label: 'Нова обява', icon: Plus }] : []),
     ...(shopChecked && !hasShop ? [{ href: '/plans', label: 'Отвори магазин', icon: Store }] : []),
     { href: '/account/notifications', label: 'Известия', icon: Bell },
     ...(isAdmin ? [{ href: '/admin', label: 'Админ панел', icon: Shield }] : []),
@@ -158,42 +149,17 @@ export function Navbar() {
             <Logo />
           </Link>
 
-          {/* Desktop navigation */}
-          <nav aria-label="Основна навигация" className="hidden flex-1 items-center lg:flex">
-            <ul className="flex items-center gap-1">
-              {desktopLinks.map(link => {
-                const active = link.match(pathname)
-                return (
-                  <li key={link.href} className={cn(link.wide && 'hidden xl:block', 'join' in link && link.join === true && 'hidden min-[1100px]:block')}>
-                    {link.href === '/custom' ? (
-                      // Custom manufacturing is a core direction: a visible but quiet pill, no extra button in the header.
-                      <Link
-                        href={link.href}
-                        aria-current={active ? 'page' : undefined}
-                        className={cn(
-                          'mr-1 inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-semibold whitespace-nowrap transition-colors',
-                          active ? 'border-ink bg-ink text-white' : 'border-gold/60 bg-gold/10 text-ink hover:border-gold hover:bg-gold/20',
-                        )}
-                      >
-                        <PencilRuler className="h-4 w-4" aria-hidden="true" />
-                        {link.label}
-                      </Link>
-                    ) : (
-                    <Link
-                      href={link.href}
-                      aria-current={active ? 'page' : undefined}
-                      className={cn(
-                        'relative inline-flex h-10 items-center rounded-md px-3 text-[14px] font-medium whitespace-nowrap transition-colors',
-                        active ? 'text-ink' : 'text-muted hover:text-ink',
-                        active && 'after:absolute after:inset-x-3 after:-bottom-[13px] after:h-0.5 after:bg-gold',
-                      )}
-                    >
-                      {link.label}
-                    </Link>
-                    )}
-                  </li>
-                )
-              })}
+          <nav aria-label="Основна навигация" className="hidden min-w-0 flex-1 items-center xl:flex">
+            <ul className="flex items-center gap-0.5">
+              {PRIMARY_LINKS.map(link => (
+                <li key={link.href}>
+                  <Link href={link.href} aria-current={link.match(pathname) ? 'page' : undefined}
+                    className={cn('relative inline-flex h-11 items-center rounded-md px-2.5 text-[14px] font-medium whitespace-nowrap transition-colors',
+                      link.match(pathname) ? 'text-ink after:absolute after:inset-x-2.5 after:-bottom-[9px] after:h-0.5 after:bg-gold' : 'text-muted hover:bg-subtle hover:text-ink')}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </nav>
 
@@ -202,7 +168,7 @@ export function Navbar() {
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Търсене"
-              className="hidden size-10 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle md:inline-flex"
+              className="inline-flex size-11 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle"
             >
               <Search size={19} strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -230,7 +196,7 @@ export function Navbar() {
                   <button
                     type="button"
                     onClick={() => setDropdownOpen(o => !o)}
-                    aria-haspopup="menu"
+                    aria-controls="account-menu"
                     aria-expanded={dropdownOpen}
                     aria-label="Профил и настройки"
                     className={cn(
@@ -246,7 +212,7 @@ export function Navbar() {
                   </button>
 
                   {dropdownOpen && (
-                    <div role="menu" aria-label="Профил"
+                    <div id="account-menu"
                       className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-line bg-white shadow-overlay">
                       <div className="border-b border-line px-4 py-3">
                         <p className="text-xs text-muted">Влязъл си като</p>
@@ -254,7 +220,7 @@ export function Navbar() {
                       </div>
                       <div className="p-1.5">
                         {accountLinks.map(item => (
-                          <Link key={item.href} href={item.href} role="menuitem" onClick={() => setDropdownOpen(false)} className="dropdown-item">
+                          <Link key={item.href} href={item.href} onClick={() => setDropdownOpen(false)} className="dropdown-item">
                             <item.icon size={16} aria-hidden="true" />
                             <span className="flex-1">{item.label}</span>
                           </Link>
@@ -276,21 +242,12 @@ export function Navbar() {
               </Link>
             )}
 
-            <ButtonLink href={addListingHref} variant="secondary" size="sm" className="ml-1 hidden xl:inline-flex"
-              leading={<Plus size={15} aria-hidden="true" />}>
-              Нова обява
-            </ButtonLink>
-            <Link href={addListingHref} aria-label="Нова обява"
-              className="inline-flex size-10 items-center justify-center rounded-lg border border-line text-ink transition-colors hover:bg-subtle xl:hidden">
-              <Plus size={18} aria-hidden="true" />
-            </Link>
-
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
               aria-label="Меню"
               aria-expanded={menuOpen}
-              className="inline-flex size-10 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle lg:hidden"
+              className="inline-flex size-11 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle xl:hidden"
             >
               <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
             </button>

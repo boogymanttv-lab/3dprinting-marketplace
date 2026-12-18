@@ -60,7 +60,7 @@ export function FavoriteButton({ listingId, variant = 'overlay' }: Props) {
       title={isFav ? 'Премахни от любими' : 'Добави в любими'}
       className={variant === 'labeled'
         ? 'inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-3.5 text-sm font-medium text-ink transition-colors hover:bg-subtle disabled:opacity-60'
-        : 'absolute top-2.5 right-2.5 inline-flex size-9 items-center justify-center rounded-full border border-line bg-white/95 text-ink shadow-xs transition-[transform,background-color] duration-150 hover:bg-white disabled:scale-95'}
+        : 'absolute z-20 top-2.5 right-2.5 inline-flex size-10 items-center justify-center rounded-full border border-line bg-white/95 text-ink shadow-xs transition-[transform,background-color] duration-150 hover:bg-white disabled:scale-95'}
     >
       <Heart
         size={16}

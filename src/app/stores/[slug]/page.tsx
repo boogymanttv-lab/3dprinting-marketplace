@@ -211,7 +211,12 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
         </Container>
       </header>
 
-      <Container className="grid gap-10 py-10 lg:grid-cols-[1fr_300px]">
+      <Container className="grid gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <nav aria-label="Раздели на магазина" className="flex flex-wrap gap-2 border-b border-line pb-4 lg:col-span-2">
+          {[['store-products', 'Продукти'], ['store-reviews', 'Отзиви'], ['store-about', 'За магазина']].map(([id, label]) => (
+            <a key={id} href={'#' + id} className="inline-flex min-h-11 items-center rounded-lg border border-line bg-white px-4 text-sm font-medium text-ink hover:border-line-strong">{label}</a>
+          ))}
+        </nav>
         <section aria-labelledby="store-products">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>

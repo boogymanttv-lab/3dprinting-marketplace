@@ -5,9 +5,9 @@ import { ArrowUpRight } from 'lucide-react'
 /** Title row for dashboard pages: H1, one-line description and actions on the right. */
 export function DashboardHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-6 flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-2xl leading-tight font-semibold text-ink md:text-[28px]">{title}</h1>
+        <h1 className="text-2xl leading-tight font-semibold tracking-tight text-ink md:text-[28px]">{title}</h1>
         {description && <p className="mt-1.5 text-[15px] text-muted">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
@@ -23,12 +23,12 @@ export function StatCard({ label, value, href, hint }: { label: string; value: R
         {label}
         {href && <ArrowUpRight size={14} aria-hidden="true" className="text-muted group-hover:text-ink" />}
       </span>
-      <span className="mt-2 block text-[28px] leading-none font-semibold text-ink">{value}</span>
+      <span className="mt-2 block text-[26px] leading-none font-semibold tabular-nums text-ink">{value}</span>
       {hint && <span className="mt-2 block text-xs text-muted">{hint}</span>}
     </>
   )
-  const className = 'group block rounded-xl border border-line bg-white p-5'
+  const className = 'group block rounded-lg border border-line bg-white p-4 sm:p-5'
   return href
-    ? <Link href={href} className={`${className} transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-raised`}>{body}</Link>
+    ? <Link href={href} className={`${className} transition-colors hover:border-line-strong`}>{body}</Link>
     : <div className={className}>{body}</div>
 }

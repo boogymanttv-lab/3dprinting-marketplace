@@ -152,15 +152,29 @@ export function OfferComparison({ requestId, requestOpen, offers, comments, revi
     router.push(d.order_id ? `/dashboard/my-orders?order=${d.order_id}` : d.next)
   }
 
-  if (!offers.length) return <p className="rounded-xl border border-dashed border-line-strong bg-subtle p-6 text-center text-sm text-muted">Още няма оферти. Подходящите производители са уведомени и ще отговорят скоро.</p>
+  if (!offers.length) return <p className="rounded-lg border border-line bg-subtle p-5 text-sm text-muted">Още няма получени оферти. Провери отново, когато производител изпрати предложение.</p>
   return (
+    <div className="space-y-4">
+      {live.length > 1 && <section aria-label="Сравнение на активните оферти" className="overflow-hidden rounded-lg border border-line bg-white">
+        <h3 className="border-b border-line px-4 py-3 text-sm font-semibold text-ink">Сравнение на активните оферти</h3>
+        <ul className="divide-y divide-line">
+          {live.map(o => <li key={o.id}>
+            <a href={'#offer-' + o.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3 text-sm hover:bg-subtle">
+              <span className="font-medium text-ink">{o.shop?.name ?? 'Магазин'}</span>
+              <span className="text-right font-semibold tabular-nums text-ink">{formatPrice(o.price, o.currency)}</span>
+              <span className="text-xs text-muted">{o.eta_days ? 'Срок: ' + o.eta_days + ' дни' : 'Срокът не е посочен'}</span>
+              <span className="text-right text-xs text-muted">Към офертата ↓</span>
+            </a>
+          </li>)}
+        </ul>
+      </section>}
     <ul className="space-y-3">
       {offers.map(o => {
         const expired = o.status === 'pending' && !!o.valid_until && new Date(o.valid_until) <= new Date()
         const canAccept = requestOpen && o.status === 'pending' && !expired
         const rev = revisions[o.id] ?? []
         return (
-          <li key={o.id} className="rounded-xl border border-line bg-white p-5">
+          <li id={"offer-" + o.id} key={o.id} className="rounded-lg border border-line bg-white p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-medium text-ink">{o.shop ? <Link href={`/stores/${o.shop.slug}`} className="hover:underline">{o.shop.name}</Link> : 'Магазин'}</p>
@@ -210,6 +224,7 @@ export function OfferComparison({ requestId, requestOpen, offers, comments, revi
         )
       })}
     </ul>
+    </div>
   )
 }
 

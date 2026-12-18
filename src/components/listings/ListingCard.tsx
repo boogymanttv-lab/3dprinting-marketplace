@@ -32,10 +32,7 @@ export function ListingCard({ listing, list, index, headingLevel: Heading = 'h3'
         : null
 
   return (
-    <Link href={`/listings/${listing.id}`}
-      className="group block h-full rounded-xl focus-visible:outline-offset-4"
-      onNavigate={() => trackCatalogSelection(list, listing.id, index)}>
-      <article className="flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white transition-[border-color,box-shadow] duration-200 group-hover:border-line-strong group-hover:shadow-raised">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white transition-colors hover:border-line-strong">
         <div className="relative flex aspect-[4/3] shrink-0 items-center justify-center overflow-hidden bg-subtle">
           {mainImage ? (
             <Image src={mainImage} alt={listing.title} fill
@@ -56,8 +53,12 @@ export function ListingCard({ listing, list, index, headingLevel: Heading = 'h3'
         </div>
 
         <div className="flex flex-1 flex-col p-3.5 sm:p-4">
-          <Heading className="mb-2 line-clamp-2 min-h-[2.5rem] text-[14px] leading-snug font-medium text-ink sm:text-[15px]">
-            {listing.title}
+          <Heading className="mb-2 line-clamp-2 min-h-[2.5rem] text-[14px] leading-snug font-semibold text-ink sm:text-[15px]">
+            <Link href={`/listings/${listing.id}`}
+              onNavigate={() => trackCatalogSelection(list, listing.id, index)}
+              className="after:absolute after:inset-0 after:z-10 focus-visible:after:outline-2 focus-visible:after:outline-gold">
+              {listing.title}
+            </Link>
           </Heading>
 
           <p className="mb-3 text-[17px] font-semibold tracking-tight text-ink">
@@ -80,7 +81,6 @@ export function ListingCard({ listing, list, index, headingLevel: Heading = 'h3'
             </span>
           )}
         </div>
-      </article>
-    </Link>
+    </article>
   )
 }

@@ -43,8 +43,8 @@ interface StateProps {
 /** Nothing to show yet: explain why and offer the next step. */
 export function EmptyState({ title, description, action, icon, className }: StateProps) {
   return (
-    <div className={cn('flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-subtle px-6 py-14 text-center', className)}>
-      <span className="mb-4 inline-flex size-11 items-center justify-center rounded-full bg-white text-muted shadow-xs">
+    <div className={cn('flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-subtle px-5 py-9 text-center sm:py-12', className)}>
+      <span className="mb-3 inline-flex size-10 items-center justify-center rounded-lg border border-line bg-white text-muted">
         {icon ?? <Inbox size={20} aria-hidden="true" />}
       </span>
       <h3 className="text-base font-semibold text-ink">{title}</h3>

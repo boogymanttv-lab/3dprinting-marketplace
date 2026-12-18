@@ -236,6 +236,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <div className="rounded-xl border border-line bg-white p-6">
             {l.category && <p className="eyebrow mb-2">{l.category.name}</p>}
+            <p className="eyebrow mb-2">Обява</p>
             <h1 className="text-[24px] leading-snug font-semibold tracking-[-0.01em] text-ink">{l.title}</h1>
             <p className="mt-4 flex items-baseline gap-2">
               <span className="text-[32px] leading-none font-semibold text-ink tabular-nums">{formatPrice(l.price, l.currency)}</span>

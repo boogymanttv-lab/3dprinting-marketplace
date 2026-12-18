@@ -44,8 +44,8 @@ export default async function AdminDashboardPage() {
       <div className="space-y-8">
         {groups.map(g => (
           <section key={g.title} aria-labelledby={`g-${g.title}`}>
-            <h2 id={`g-${g.title}`} className="mb-3 text-sm font-semibold text-ink">{g.title}</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <h2 id={`g-${g.title}`} className="mb-3 border-b border-line pb-3 text-lg font-semibold text-ink">{g.title}</h2>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {g.items.map(i => <StatCard key={i.label} label={i.label} value={i.value} href={i.href} hint={i.hint} />)}
             </div>
           </section>

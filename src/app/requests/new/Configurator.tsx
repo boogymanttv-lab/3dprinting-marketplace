@@ -97,8 +97,18 @@ export function Configurator({studio}:{studio?:StudioRequest}) {
           <Button className="mt-4" onClick={() => router.push(`/requests/${failed.id}`)}>Продължи към заявката</Button>
         </div>
       ) : (
-        <form onSubmit={submit} className="mt-8 space-y-10">
-          <FormSection title="Модел" description="STL, OBJ, 3MF или STEP до 25 MB, и снимки за пример.">
+        <>
+        <nav aria-label="Стъпки на заявката" className="mt-6">
+          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[['model', 'Модел'], ['parameters', 'Параметри'], ['delivery', 'Срок и доставка'], ['description', 'Описание']].map(([id, label], index) => (
+              <li key={id}><a href={'#' + id} className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink hover:border-line-strong">
+                <span className="text-gold tabular-nums">0{index + 1}</span> {label}
+              </a></li>
+            ))}
+          </ol>
+        </nav>
+        <form onSubmit={submit} className="mt-8 space-y-8">
+          <FormSection id="model" title="Модел" description="STL, OBJ, 3MF или STEP до 25 MB, и снимки за пример.">
             <button type="button" onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed border-line-strong bg-subtle p-8 text-sm text-muted hover:border-ink">
               <FileUp size={22} aria-hidden="true" /> Избери файлове
             </button>
@@ -119,7 +129,7 @@ export function Configurator({studio}:{studio?:StudioRequest}) {
             {!studio&&<label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={noModel} onChange={e => { setNoModel(e.target.checked); if (e.target.checked) setFiles(p => p.filter(x => !isModel(x))) }} className="h-4 w-4" /> Нямам готов 3D модел — искам и моделиране</label>}
           </FormSection>
 
-          <FormSection title="Параметри">
+          <FormSection id="parameters" title="Параметри">
             <Field label="Заглавие" required>{x => <Input {...x} value={f.title} onChange={set('title')} maxLength={120} placeholder="Напр. Корпус за електроника" required />}</Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Технология" hint="Остави празно, ако не знаеш">{x => <Select {...x} value={f.technology} onChange={set('technology')}><option value="">Не знам</option>{TECHNOLOGIES.map(t => <option key={t} value={t}>{TECHNOLOGY_LABELS[t]}</option>)}</Select>}</Field>
@@ -142,7 +152,7 @@ export function Configurator({studio}:{studio?:StudioRequest}) {
             </fieldset>
           </FormSection>
 
-          <FormSection title="Срок и доставка">
+          <FormSection id="delivery" title="Срок и доставка">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Желан срок">{x => <Input {...x} type="date" value={f.deadline} onChange={set('deadline')} min={new Date().toISOString().slice(0, 10)} />}</Field>
               <Field label="Град">{x => <Input {...x} value={f.city} onChange={set('city')} maxLength={80} placeholder="София" />}</Field>
@@ -152,13 +162,14 @@ export function Configurator({studio}:{studio?:StudioRequest}) {
             </div>
           </FormSection>
 
-          <FormSection title="Описание">
+          <FormSection id="description" title="Описание">
             <Field label="Какво трябва да се изработи?" required>{x => <Textarea {...x} rows={5} value={f.description} onChange={set('description')} maxLength={4000} placeholder="Предназначение, важни допуски, отвори, повърхност…" required />}</Field>
           </FormSection>
 
           {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
           <Button type="submit" size="lg" className="w-full sm:w-auto" loading={busy}>{busy ? 'Изпращане…' : 'Изпрати заявката'}</Button>
         </form>
+        </>
       )}
     </div>
   )

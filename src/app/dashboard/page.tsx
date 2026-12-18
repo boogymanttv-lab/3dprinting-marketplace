@@ -80,6 +80,12 @@ export default async function DashboardPage() {
         actions={<ButtonLink href="/dashboard/listings/new" variant="primary" leading={<Plus size={15} aria-hidden="true" />}>Нова обява</ButtonLink>}
       />
 
+      <section aria-label="Състояние на магазина" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-white px-4 py-3">
+        <div><p className="text-xs font-medium text-muted">План</p><p className="font-semibold text-ink">{shop.plan?.name ?? 'Free'}</p></div>
+        <div><p className="text-xs font-medium text-muted">Магазин</p><p className="font-medium text-ink">{shop.is_active ? 'Активен' : 'Неактивен'}</p></div>
+        <div><p className="text-xs font-medium text-muted">Активни обяви</p><p className="font-medium text-ink">{listingCount ?? 0} / {maxListings == null ? 'без лимит' : maxListings}</p></div>
+        <Link href="/dashboard/subscription" className="text-sm font-medium text-ink underline underline-offset-4">Управление на плана</Link>
+      </section>
       <PlanTransitionCard planLabel={shop.plan?.name ?? 'Free'} transition={transition} />
       <PlanNotifications rows={(planNotes ?? []) as PlanNotificationRow[]} />
 

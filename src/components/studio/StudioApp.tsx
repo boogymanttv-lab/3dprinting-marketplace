@@ -13,8 +13,8 @@ type Mode='upload'|'parametric'|'text'|'image'
 type Settings={style?:string;detail?:string;material?:string;technology?:string;x?:number;y?:number;z?:number;quantity?:number;requirements?:string}
 type Project={id:string;title:string;description:string;mode:string;settings:Settings;ext:string|null;state:string}
 const box='w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink'
-const btn='rounded-lg border border-line px-3 py-2 text-sm font-medium hover:border-ink disabled:opacity-50'
-const primary='rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-50'
+const btn='min-h-11 rounded-lg border border-line px-3 py-2 text-sm font-medium hover:border-ink disabled:opacity-50'
+const primary='min-h-11 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-50'
 const labels:Record<Mode,string>={upload:'Собствен модел',parametric:'Параметричен модел',text:'Текст към 3D',image:'Изображение към 3D'}
 const ext=(f:File)=>f.name.split('.').pop()?.toLowerCase()==='jpeg'?'jpg':f.name.split('.').pop()?.toLowerCase()??''
 export default function StudioApp(){
@@ -97,10 +97,11 @@ export default function StudioApp(){
   const model=file&&['stl','obj','3mf','step','stp'].includes(ext(file))
   const fits=analysis&&Object.values(machine).every(v=>Number(v)>0)?[analysis.dimensions.x,analysis.dimensions.y,analysis.dimensions.z].every((v,i)=>v<=Number([machine.x,machine.y,machine.z][i])):null
   return <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 text-ink">
-    <header><p className="text-sm text-muted">3DPrintingBG</p><h1 className="text-3xl font-semibold">3D Model Studio</h1><p className="mt-2 text-muted">Подготви модел, провери геометрията и заяви производство.</p></header>
+    <header><p className="eyebrow mb-2">Работно пространство</p><h1 className="text-3xl font-semibold">3D Studio</h1><p className="mt-2 text-muted">Подготви модел, провери геометрията и заяви производство.</p></header>
     <div className="flex flex-wrap gap-2" role="group" aria-label="Инструмент">{(Object.keys(labels) as Mode[]).map(m=><button key={m} className={mode===m?primary:btn} onClick={()=>{setMode(m);setFile(null);setAnalysis(null);change()}}>{labels[m]}</button>)}</div>
     <div className="grid gap-6 lg:grid-cols-2">
-      <section className="space-y-4 rounded-xl border border-line p-4">
+      <section className="space-y-4 rounded-xl border border-line bg-white p-4 sm:p-5">
+        <h2 className="text-xl font-semibold">1. Подготовка на проекта</h2>
         {(mode==='text'||mode==='image')&&<p className="rounded-lg bg-subtle p-3 text-sm">AI генерирането предстои. Можеш да запазиш описание или изображение като проект. Няма изпращане към доставчик.</p>}
         <label className="block text-sm">Заглавие<input className={box} value={title} maxLength={120} onChange={e=>{setTitle(e.target.value);change()}} /></label>
         <label className="block text-sm">Описание<textarea className={box} rows={4} maxLength={2000} value={description} onChange={e=>{setDescription(e.target.value);change()}} /></label>
@@ -119,13 +120,13 @@ export default function StudioApp(){
         }}>Изтегли файл</button>}</div>
       </section>
       <section className="space-y-4 rounded-xl border border-line p-4">
-        <h2 className="text-xl font-semibold">3D преглед и анализ</h2>
+        <h2 className="text-xl font-semibold">2. Преглед и анализ</h2>
         {model&&['stl','obj','3mf'].includes(ext(file!))?<Viewer file={file} onAnalysis={onAnalysis}/>:<p className="rounded-lg bg-subtle p-5 text-sm text-muted">{model?'STEP се проверява от производителя.':'Избери модел за преглед.'}</p>}
         {analysis&&<div className="space-y-2 text-sm"><p>Размери X × Y × Z: {Object.values(analysis.dimensions).map(n=>n.toFixed(2)).join(' × ')} mm</p><p>Върхове {analysis.vertices} · Триъгълници {analysis.triangles}</p><p>Отворени ръбове {analysis.openEdges} · Неформални ръбове {analysis.nonManifoldEdges} · Дегенерирали {analysis.degenerate}</p><p>Обем: {analysis.volumeMm3==null?'неопределим':analysis.volumeMm3.toFixed(2)+' mm³'}</p><p className="text-muted">Предварителният анализ не гарантира печат. Производителят потвърждава пригодността.</p></div>}
         {analysis&&<div><p className="text-sm">Провери спрямо работен обем на машина (mm)</p><div className="grid grid-cols-3 gap-2">{(['x','y','z'] as const).map(k=><input key={k} className={box} aria-label={'Машина '+k} type="number" min="1" value={machine[k]} placeholder={k.toUpperCase()} onChange={e=>setMachine(s=>({...s,[k]:e.target.value}))}/>)}</div>{fits!==null&&<p className="text-sm">{fits?'Размерите се побират при тази ориентация.':'Размерите надвишават въведения обем.'}</p>}</div>}
       </section>
     </div>
-    <section className="space-y-3 rounded-xl border border-line p-4"><h2 className="text-xl font-semibold">Производство</h2>
+    <section className="space-y-3 rounded-xl border border-line p-4"><h2 className="text-xl font-semibold">3. Производствени изисквания</h2>
       <div className="grid gap-3 sm:grid-cols-3"><label className="text-sm">Материал<select className={box} value={settings.material??''} onChange={e=>patch('material',e.target.value)}><option value="">Не знам</option>{MATERIALS.map(v=><option key={v} value={v}>{MATERIAL_LABELS_MFG[v]}</option>)}</select></label>
       <label className="text-sm">Технология<select className={box} value={settings.technology??''} onChange={e=>patch('technology',e.target.value)}><option value="">Не знам</option>{TECHNOLOGIES.map(v=><option key={v} value={v}>{TECHNOLOGY_LABELS[v]}</option>)}</select></label>
       <label className="text-sm">Количество<input className={box} type="number" min={1} max={100000} value={settings.quantity??1} onChange={e=>patch('quantity',Number(e.target.value))}/></label></div>
@@ -137,7 +138,7 @@ export default function StudioApp(){
       <button className={primary} disabled={busy||!model} onClick={()=>void request()}>Заяви производство</button>
     </section>
     {message&&<p role="status" className="rounded-lg bg-subtle p-3 text-sm">{message}</p>}
-    {signedIn&&<section className="space-y-3"><h2 className="text-xl font-semibold">Моите проекти</h2>{projects.length===0&&<p className="text-muted">Няма запазени проекти.</p>}{projects.map(p=><button key={p.id} disabled={busy} className={btn+' mr-2'} onClick={()=>void load(p)}>{p.title} · {p.state==='draft'?'Чернова':p.ext??'Чернова'}</button>)}</section>}
+    <section id="projects" className="space-y-3 border-t border-line pt-5"><h2 className="text-xl font-semibold">Моите проекти</h2>{!signedIn&&<Link href="/login?redirectTo=/studio" className={btn}>Влез, за да видиш проектите си</Link>}{signedIn&&projects.length===0&&<p className="text-muted">Няма запазени проекти.</p>}{projects.map(p=><button key={p.id} disabled={busy} className={btn+' mr-2'} onClick={()=>void load(p)}>{p.title} · {p.state==='draft'?'Чернова':p.ext??'Чернова'}</button>)}</section>
     <Link href="/requests" className="text-sm underline">Производствени заявки</Link>
   </main>
 }

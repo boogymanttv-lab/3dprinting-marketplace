@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ROLE_LABELS } from '@/types'
@@ -51,14 +51,6 @@ function Frame({ context, initialArea, children }: { context: DashboardContext; 
   const area = pathArea && areas.includes(pathArea) ? pathArea : lastArea
   if (pathArea && areas.includes(pathArea) && pathArea !== lastArea) setLastArea(pathArea)
 
-  // Keep the current item visible in the horizontal mobile menu.
-  const mobileMenu = useRef<HTMLUListElement>(null)
-  useEffect(() => {
-    const list = mobileMenu.current
-    const current = list?.querySelector<HTMLElement>('[aria-current="page"]')
-    if (list && current) list.scrollLeft = current.offsetLeft - (list.clientWidth - current.offsetWidth) / 2
-  }, [pathname, search])
-
   useEffect(() => {
     function saveArea() {
       if (browserCookieAllowed('functional')) document.cookie = `${AREA_COOKIE}=${area}; path=/; max-age=2592000; samesite=lax`
@@ -70,7 +62,6 @@ function Frame({ context, initialArea, children }: { context: DashboardContext; 
 
   const groups = navFor(area, context)
   const crumbs = breadcrumbsFor(pathname, search, area, groups)
-  const flat = groups.flatMap(group => group.items)
 
   const switcher = areas.length > 1 && (
     <div role="tablist" aria-label="Раздел" className="flex rounded-lg border border-line bg-subtle p-1">
@@ -99,7 +90,7 @@ function Frame({ context, initialArea, children }: { context: DashboardContext; 
           <nav aria-label={AREA_LABELS[area]} className="flex flex-col gap-5">
             {groups.map((group, index) => (
               <div key={group.label ?? index}>
-                {group.label && <p className="mb-1.5 px-3 font-mono text-[11px] tracking-wide text-muted uppercase">{group.label}</p>}
+                {group.label && <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wide text-muted uppercase">{group.label}</p>}
                 <ul className="flex flex-col gap-0.5">
                   {group.items.map(item => <li key={item.href}><NavLink item={item} active={isActive(item, pathname, search)} /></li>)}
                 </ul>
@@ -116,15 +107,24 @@ function Frame({ context, initialArea, children }: { context: DashboardContext; 
       </aside>
 
       <div className="min-w-0">
-        {/* Phones and tablets: section switcher + scrollable menu */}
+        {/* Keep the current workspace visible without horizontal scrolling. */}
         <div className="border-b border-line bg-white lg:hidden">
-          <div className="space-y-3 px-4 pt-4 pb-3 sm:px-6">
+          <div className="space-y-3 px-4 py-3 sm:px-6">
             {switcher}
-            <nav aria-label={AREA_LABELS[area]}>
-              <ul ref={mobileMenu} className="relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6" style={{ scrollbarWidth: 'none' }}>
-                {flat.map(item => <li key={item.href}><NavLink item={item} active={isActive(item, pathname, search)} compact /></li>)}
-              </ul>
-            </nav>
+            <details key={pathname + search} className="group rounded-lg border border-line">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 text-sm font-medium text-ink">
+                <span>Меню · {AREA_LABELS[area]}</span>
+                <ChevronRight size={16} aria-hidden="true" className="text-muted transition-transform group-open:rotate-90" />
+              </summary>
+              <nav aria-label={AREA_LABELS[area]} className="space-y-4 border-t border-line p-3">
+                {groups.map((group, index) => (
+                  <div key={group.label ?? index}>
+                    {group.label && <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-muted">{group.label}</p>}
+                    <ul>{group.items.map(item => <li key={item.href}><NavLink item={item} active={isActive(item, pathname, search)} /></li>)}</ul>
+                  </div>
+                ))}
+              </nav>
+            </details>
           </div>
         </div>
 

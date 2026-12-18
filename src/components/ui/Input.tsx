@@ -4,9 +4,9 @@ import { forwardRef, useId, type ComponentProps, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 const control =
-  'w-full rounded-lg border border-line-strong bg-white px-3.5 text-[15px] text-ink placeholder:text-muted/80 ' +
+  'w-full rounded-lg border border-line-strong bg-white px-3.5 text-base sm:text-[15px] text-ink placeholder:text-muted/80 ' +
   'transition-[border-color,box-shadow] duration-150 hover:border-ink/40 ' +
-  'focus:outline-none focus:border-ink focus:ring-4 focus:ring-gold/15 ' +
+  'focus:outline-none focus:border-ink focus:ring-2 focus:ring-gold/25 ' +
   'disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted ' +
   'aria-invalid:border-danger aria-invalid:focus:ring-danger/15'
 

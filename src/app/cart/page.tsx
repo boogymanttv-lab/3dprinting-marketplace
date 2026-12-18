@@ -159,17 +159,17 @@ export default function CartPage() {
                           {item.image && <Image src={item.image} alt={item.title} fill sizes="64px" className="object-cover" />}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <Link href={`/listings/${item.listingId}`} className="block truncate text-sm font-medium text-ink hover:underline">{item.title}</Link>
+                          <Link href={`/listings/${item.listingId}`} className="block line-clamp-2 text-sm font-medium text-ink hover:underline">{item.title}</Link>
                           <p className="mt-0.5 text-[13px] text-muted tabular-nums">{formatPrice(item.price, item.currency)} / бр.</p>
-                          <div className="mt-2 inline-flex h-8 items-center overflow-hidden rounded-md border border-line-strong">
-                            <button type="button" aria-label="Намали количеството" onClick={() => changeQty(item.listingId, item.qty - 1)} className="flex h-full w-8 items-center justify-center text-ink hover:bg-subtle"><Minus size={13} aria-hidden="true" /></button>
+                          <div className="mt-2 inline-flex h-11 items-center overflow-hidden rounded-md border border-line-strong">
+                            <button type="button" aria-label="Намали количеството" onClick={() => changeQty(item.listingId, item.qty - 1)} className="flex h-full w-11 items-center justify-center text-ink hover:bg-subtle"><Minus size={13} aria-hidden="true" /></button>
                             <span className="w-8 text-center text-sm tabular-nums" aria-live="polite">{item.qty}</span>
-                            <button type="button" aria-label="Увеличи количеството" disabled={item.qty >= item.maxQty} onClick={() => changeQty(item.listingId, Math.min(item.maxQty, item.qty + 1))} className="flex h-full w-8 items-center justify-center text-ink hover:bg-subtle disabled:text-muted/50"><Plus size={13} aria-hidden="true" /></button>
+                            <button type="button" aria-label="Увеличи количеството" disabled={item.qty >= item.maxQty} onClick={() => changeQty(item.listingId, Math.min(item.maxQty, item.qty + 1))} className="flex h-full w-11 items-center justify-center text-ink hover:bg-subtle disabled:text-muted/50"><Plus size={13} aria-hidden="true" /></button>
                           </div>
                         </div>
                         <div className="flex flex-col items-end gap-2">
                           <p className="text-sm font-semibold text-ink tabular-nums">{formatPrice(item.price * item.qty, item.currency)}</p>
-                          <button type="button" onClick={() => remove(item.listingId)} aria-label={`Премахни ${item.title}`} className="rounded-md p-1.5 text-muted hover:bg-danger-soft hover:text-danger"><Trash2 size={15} aria-hidden="true" /></button>
+                          <button type="button" onClick={() => remove(item.listingId)} aria-label={`Премахни ${item.title}`} className="inline-flex size-11 items-center justify-center rounded-md text-muted hover:bg-danger-soft hover:text-danger"><Trash2 size={15} aria-hidden="true" /></button>
                         </div>
                       </li>
                     ))}
@@ -192,7 +192,7 @@ export default function CartPage() {
 
           <aside className="lg:sticky lg:top-24 lg:self-start">
             <div className="rounded-xl border border-line bg-white p-6">
-              <h2 className="text-lg font-semibold text-ink">Обобщение</h2>
+              <h2 className="text-lg font-semibold text-ink">3. Обобщение</h2>
               <dl className="mt-4 space-y-2 text-sm">
                 {Object.values(shopGroups).map(g => (
                   <div key={g.shopName} className="flex justify-between gap-3">

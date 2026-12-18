@@ -39,98 +39,100 @@ export const AREA_HOME: Record<DashboardArea, string> = { buyer: '/account', mak
 // Every item points to a page that exists and works today. Target-menu entries with no
 // implementation yet are listed in docs/mission-005b-platform-architecture-report.md instead.
 export function navFor(area: DashboardArea, context: DashboardContext): NavGroup[] {
-  if (area === 'buyer') {
-    return [{
-      items: [
-        { href: '/account', label: 'Общ преглед', icon: LayoutDashboard },
-        { href: '/dashboard/my-orders', label: 'Моите поръчки', icon: Package, match: ['/dashboard/my-orders/'] },
-        { href: '/account/requests', label: 'Моите заявки', icon: ClipboardList },
-        { href: '/messages', label: 'Съобщения', icon: MessageCircle },
-        { href: '/favorites', label: 'Любими', icon: Heart },
-        { href: '/account/growth', label: 'Следвани и покани', icon: Star },
-        { href: '/account/notifications', label: 'Известия', icon: Bell, badge: context.unread || undefined },
-        { href: '/account/privacy', label: 'Поверителност', icon: ShieldCheck },
-        { href: '/account/reviews', label: 'Отзиви', icon: Star },
-        { href: '/dashboard/settings', label: 'Настройки', icon: Settings },
-      ],
-    }]
-  }
+  if (area === 'buyer') return [
+    { items: [{ href: '/account', label: 'Общ преглед', icon: LayoutDashboard }] },
+    { label: 'Поръчки и изработка', items: [
+      { href: '/dashboard/my-orders', label: 'Моите поръчки', icon: Package, match: ['/dashboard/my-orders/'] },
+      { href: '/account/requests', label: 'Заявки и получени оферти', icon: ClipboardList },
+      { href: '/studio#projects', label: 'Моите 3D проекти', icon: Factory, external: true },
+    ] },
+    { label: 'Запазени', items: [
+      { href: '/favorites', label: 'Любими', icon: Heart },
+      { href: '/account/growth', label: 'Следвани и запазени търсения', icon: Star },
+      { href: '/account/reviews', label: 'Моите отзиви', icon: Star },
+    ] },
+    { label: 'Акаунт', items: [
+      { href: '/messages', label: 'Съобщения', icon: MessageCircle },
+      { href: '/account/notifications', label: 'Известия', icon: Bell, badge: context.unread || undefined },
+      { href: '/account/privacy', label: 'Поверителност', icon: ShieldCheck },
+      { href: '/dashboard/settings', label: 'Лични настройки', icon: Settings },
+    ] },
+  ]
 
-  if (area === 'maker') {
-    return [
-      {
-        items: [
-          { href: '/dashboard', label: 'Общ преглед', icon: LayoutDashboard },
-          ...(context.shop ? [{ href: `/stores/${context.shop.slug}`, label: 'Моят магазин', icon: Store, external: true }] : []),
-          { href: '/dashboard/listings', label: 'Продукти и обяви', icon: Package, match: ['/dashboard/listings/'] },
-          { href: '/dashboard/orders', label: 'Поръчки', icon: ShoppingBag },
-          { href: '/dashboard/requests', label: 'Заявки и оферти', icon: ClipboardList },
-          ...(context.manufacturing ? [{ href: '/dashboard/production', label: 'Производство', icon: Factory }, { href: '/dashboard/capabilities', label: 'Възможности', icon: Wrench }] : []),
-          { href: '/messages', label: 'Съобщения', icon: MessageCircle },
-        ],
-      },
-      {
-        label: 'Резултати',
-        items: [
-          { href: '/dashboard/stats', label: 'Статистика', icon: BarChart3 },
-          { href: '/dashboard/payments', label: 'Приходи и плащания', icon: Wallet },
-          { href: '/dashboard/invoices', label: 'Комисионни и документи', icon: FileText },
-          { href: '/dashboard/complaints', label: 'Жалби и заявки', icon: ShieldCheck },
-          { href: '/dashboard/reviews', label: 'Отзиви', icon: Star },
-          ...(context.ads ? [{ href: '/dashboard/ads', label: 'Реклама', icon: Megaphone }] : []),
-        ],
-      },
-      {
-        label: 'Акаунт',
-        items: [
-          { href: '/dashboard/subscription', label: 'Абонамент', icon: Layers },
-          { href: '/dashboard/settings', label: 'Настройки', icon: Settings },
-        ],
-      },
-    ]
-  }
+  if (area === 'maker') return [
+    { label: 'Бизнес', items: [
+      { href: '/dashboard', label: 'Общ преглед', icon: LayoutDashboard },
+      ...(context.shop ? [{ href: `/stores/${context.shop.slug}`, label: 'Публичен магазин', icon: Store, external: true }] : []),
+      { href: '/dashboard/listings', label: 'Обяви', icon: Package, match: ['/dashboard/listings/'] },
+    ] },
+    { label: 'Производство', items: [
+      { href: '/dashboard/requests', label: 'Заявки и оферти', icon: ClipboardList },
+      { href: '/dashboard/orders', label: 'Поръчки', icon: ShoppingBag },
+      ...(context.manufacturing ? [{ href: '/dashboard/production', label: 'Производствен процес', icon: Factory }, { href: '/dashboard/capabilities', label: 'Производствени възможности', icon: Wrench }] : []),
+      { href: '/dashboard/complaints', label: 'Рекламации', icon: ShieldCheck },
+    ] },
+    { label: 'Развитие', items: [
+      { href: '/dashboard/stats', label: 'Статистика', icon: BarChart3 },
+      ...(context.ads ? [{ href: '/dashboard/ads', label: 'Рекламни кампании', icon: Megaphone }] : []),
+      { href: '/dashboard/subscription', label: 'Абонаментен план', icon: Layers },
+      { href: '/dashboard/reviews', label: 'Отзиви', icon: Star },
+    ] },
+    { label: 'Управление', items: [
+      { href: '/dashboard/payments', label: 'Финансова история', icon: Wallet },
+      { href: '/dashboard/invoices', label: 'Документи и комисионни', icon: FileText },
+      { href: '/messages', label: 'Съобщения', icon: MessageCircle },
+      { href: '/account/notifications', label: 'Известия', icon: Bell, badge: context.unread || undefined },
+      { href: '/dashboard/settings', label: 'Настройки', icon: Settings },
+    ] },
+  ]
 
   const role = context.role
-  const groups: NavGroup[] = [{
-    items: [
-      { href: '/admin', label: 'Общ преглед', icon: LayoutDashboard },
-      ...(atLeast(role, 'operator') ? [{ href: '/admin/growth', label: 'Развитие', icon: BarChart3 }, { href: '/admin/operations', label: 'Оперативно управление', icon: ClipboardList }] : []),
-      ...(atLeast(role, 'operator') ? [
-        { href: '/admin/users', label: 'Потребители', icon: Users },
-        { href: '/admin/shops', label: 'Магазини', icon: Store },
-        { href: '/admin/sellers', label: 'Статут на производителите', icon: ShieldCheck },
-        { href: '/admin/legal', label: 'Правни текстове', icon: FileText },
-        { href: '/admin/billing', label: 'Комисионни и фактури', icon: Wallet },
-        { href: '/admin/safety', label: 'Сигнали за безопасност', icon: ShieldCheck },
-        { href: '/admin/compliance', label: 'Условия и жалби', icon: FileText },
-        { href: '/admin/order-complaints', label: 'Рекламации по поръчки', icon: ShieldAlert },
-        { href: '/admin/seller-verification', label: 'Потвърждение на производители', icon: ShieldCheck },
-        { href: '/admin/privacy', label: 'Поверителност (GDPR)', icon: ShieldCheck },
-        { href: '/admin/incidents', label: 'Инциденти', icon: ShieldAlert },
-      ] : []),
+  const operator = atLeast(role, 'operator')
+  const groups: NavGroup[] = [
+    { items: [{ href: '/admin', label: 'Общ преглед', icon: LayoutDashboard }] },
+    ...(operator ? [{ label: 'Хора и магазини', items: [
+      { href: '/admin/users', label: 'Потребители', icon: Users },
+      { href: '/admin/sellers', label: 'Производители', icon: ShieldCheck },
+      { href: '/admin/seller-verification', label: 'Потвърждение на производители', icon: ShieldCheck },
+      { href: '/admin/shops', label: 'Магазини', icon: Store },
+    ] }] : []),
+    { label: 'Маркетплейс', items: [
       { href: '/admin/listings', label: 'Обяви', icon: Package, match: ['/admin/listings/'] },
-      ...(atLeast(role, 'operator') ? [
-        { href: '/admin/orders', label: 'Поръчки', icon: ShoppingBag },
+      { href: '/admin/listings?status=flagged', label: 'Модерация', icon: ShieldAlert },
+    ] },
+    ...(operator ? [
+      { label: 'Производство и поръчки', items: [
         { href: '/admin/requests', label: 'Заявки', icon: Inbox },
         ...(context.manufacturing ? [{ href: '/admin/manufacturing', label: 'Производствена мрежа', icon: Factory }] : []),
-      ] : []),
-      ...(context.role === 'super_admin' ? [{ href: '/admin/studio', label: '3D Studio', icon: Factory }] : []),
-      { href: '/admin/listings?status=flagged', label: 'Модерация', icon: ShieldAlert },
-    ],
-  }]
-  if (role === 'super_admin') {
-    groups.push(
-      { label: 'Финанси', items: [
+        { href: '/admin/orders', label: 'Поръчки', icon: ShoppingBag },
+        { href: '/admin/order-complaints', label: 'Рекламации', icon: ShieldAlert },
+      ] },
+      { label: 'Финанси', items: [{ href: '/admin/billing', label: 'Комисионни и фактури', icon: Wallet }] },
+      { label: 'Операции', items: [
+        { href: '/admin/growth', label: 'Развитие', icon: BarChart3 },
+        { href: '/admin/operations', label: 'Оперативно управление', icon: ClipboardList },
+        { href: '/admin/safety', label: 'Сигнали за безопасност', icon: ShieldCheck },
+        { href: '/admin/incidents', label: 'Инциденти', icon: ShieldAlert },
+      ] },
+      { label: 'Право и поверителност', items: [
+        { href: '/admin/legal', label: 'Правни текстове', icon: FileText },
+        { href: '/admin/compliance', label: 'Условия и жалби', icon: FileText },
+        { href: '/admin/privacy', label: 'Поверителност', icon: ShieldCheck },
+      ] },
+    ] : []),
+    ...(role === 'super_admin' ? [
+      { label: 'Планове и реклама', items: [
         { href: '/admin/plans', label: 'Планове', icon: Layers },
         { href: '/admin/promo', label: 'Промо линкове', icon: Gift },
         { href: '/admin/ads', label: 'Реклама', icon: Megaphone },
       ] },
-      { label: 'Съдържание', items: [
-        { href: '/admin/blog', label: 'Блог', icon: FileText },
+      { label: 'Съдържание и комуникация', items: [
+        { href: '/admin/blog', label: 'Блог и SEO', icon: FileText },
         { href: '/admin/email', label: 'Имейли', icon: Mail },
+        { href: '/admin/studio', label: '3D Studio', icon: Factory },
       ] },
-    )
-  }
+    ] : []),
+  ]
   return groups
 }
 

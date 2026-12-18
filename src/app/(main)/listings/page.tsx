@@ -176,8 +176,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
           </ol>
         </nav>
 
-        <header className="mb-8 flex flex-col gap-5 md:mb-10 lg:flex-row lg:items-end lg:justify-between">
+        <header className="mb-6 flex flex-col gap-4 border-b border-line pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
+            <p className="eyebrow mb-2">Маркетплейс</p>
             <h1 className="text-3xl leading-tight font-semibold text-ink md:text-4xl">{title}</h1>
             <p className="mt-2 text-muted">
               Готови 3D принтирани изделия, принтери, материали и части от магазините в платформата.

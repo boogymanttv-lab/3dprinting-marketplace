@@ -132,8 +132,10 @@ export default async function AccountPage() {
               {[
                 { href: '/messages', icon: MessageSquare, label: 'Съобщения' },
                 { href: '/favorites', icon: Heart, label: 'Любими' },
-                { href: '/account/requests', icon: ClipboardList, label: 'Заявки' },
-                { href: '/dashboard/settings', icon: Bell, label: 'Настройки' },
+                { href: '/account/requests', icon: ClipboardList, label: 'Заявки и оферти' },
+                { href: '/studio#projects', icon: ClipboardList, label: '3D проекти' },
+                { href: '/account/growth', icon: Heart, label: 'Следвани' },
+                { href: '/account/notifications', icon: Bell, label: 'Известия' },
               ].map(link => (
                 <li key={link.href}>
                   <Link href={link.href} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2.5 text-ink transition-colors hover:border-line-strong hover:bg-subtle">
