@@ -1,9 +1,8 @@
 import { redirect } from 'next/navigation'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { EmailComposer } from './EmailComposer'
-
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
+import { EmailComposer, type Campaign, type Recipient } from './EmailComposer'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,46 +10,32 @@ export default async function AdminEmailPage() {
   const { user, role } = await getCurrentUserAndRole()
   if (!user) redirect('/login?redirectTo=/admin/email')
   if (role !== 'super_admin') redirect('/admin')
-
-  const admin = createAdminClient()
-  const [profilesResult, shopsResult, marketing, total, history] = await Promise.all([
-    admin.from('profiles').select('id, email').eq('is_deactivated', false).not('email', 'is', null),
-    admin.from('shops').select('owner_id'),
-    admin.rpc('marketing_recipients'),
-    admin.from('profiles').select('id', { count: 'exact', head: true }),
-    admin.from('consent_records').select('subject_id, decision').eq('purpose', 'marketing_email')
+  const db = createAdminClient()
+  const [all, sellers, buyers, total, history, consent] = await Promise.all([
+    db.rpc('marketing_campaign_audience', { p_audience: 'all' }),
+    db.rpc('marketing_campaign_audience', { p_audience: 'sellers' }),
+    db.rpc('marketing_campaign_audience', { p_audience: 'buyers' }),
+    db.from('profiles').select('id', { count: 'exact', head: true }),
+    db.rpc('marketing_campaign_history'),
+    db.from('consent_records').select('subject_id, decision', { count: 'exact' }).eq('purpose', 'marketing_email')
       .not('subject_id', 'is', null).order('id', { ascending: false }),
   ])
-
-  const available = !profilesResult.error && !shopsResult.error && !marketing.error
-  const profiles = profilesResult.data
-  const shops = shopsResult.data
-  const decisions = new Map<string, string>()
-  for (const row of history.data ?? []) {
-    if (row.subject_id && !decisions.has(row.subject_id)) decisions.set(row.subject_id, row.decision)
-  }
-  const historyAvailable = !history.error && (history.data?.length ?? 0) < 1000 && total.count !== null
-  const withdrawn = [...decisions.values()].filter(decision => decision === 'withdrawn').length
-  const permitted = new Set((marketing.data ?? []).map((p: { user_id: string }) => p.user_id))
-  const eligible = (available ? profiles ?? [] : []).filter(p => permitted.has(p.id))
-  const owners = new Set((shops ?? []).map(s => s.owner_id))
-  const allCount = new Set(eligible.map(p => p.email)).size
-  const sellersCount = new Set(eligible.filter(p => owners.has(p.id)).map(p => p.email)).size
-
-  const buyersCount = new Set(eligible.filter(p => !owners.has(p.id)).map(p => p.email)).size
-
-  return (
-    <div>
-      <DashboardHeader title="Масов имейл" description={<>
-          Маркетингово съобщение само до хората, които са се съгласили да получават такива (с връзка за отписване). Първо прати тест на себе си.
-        </>} />
-      <p className="mb-3 text-sm text-muted">
-        Регистрирани профили: {total.count ?? 'няма данни'} · Допустими адреси: {available ? allCount : 'няма данни'} ·
-        Отписани: {historyAvailable ? withdrawn : 'няма данни'} ·
-        Без документиран избор: {historyAvailable ? Math.max(0, total.count! - decisions.size) : 'няма данни'}
-      </p>
-      {!available && <p role="status" className="mb-4 text-sm text-danger">Допустимите получатели не могат да бъдат проверени. Можеш да изпратиш тест до себе си.</p>}
-      <EmailComposer allCount={allCount} sellersCount={sellersCount} buyersCount={buyersCount} />
-    </div>
-  )
+  const ready = !all.error && !sellers.error && !buyers.error && !history.error &&
+    Array.isArray(all.data) && Array.isArray(sellers.data) && Array.isArray(buyers.data)
+  const recipients = (ready ? all.data : []) as Recipient[]
+  const latest = new Map<string, string>()
+  for (const row of consent.data ?? []) if (row.subject_id && !latest.has(row.subject_id)) latest.set(row.subject_id, row.decision)
+  const complete = !consent.error && consent.count === consent.data?.length && total.count !== null
+  const withdrawn = [...latest.values()].filter(x => x === 'withdrawn').length
+  return <div>
+    <DashboardHeader title="Маркетингови имейли" description="Кампании само до потребители с документирано съгласие." />
+    <p className="mb-4 text-sm text-muted">
+      Регистрирани: {total.count ?? 'няма данни'} · Допустими: {ready ? recipients.length : 'няма данни'} ·
+      Отписани: {complete ? withdrawn : 'няма данни'} · Без документиран избор: {complete ? Math.max(0, total.count! - latest.size) : 'няма данни'}
+    </p>
+    {!ready && <p role="status" className="mb-4 text-danger">Кампаниите не са достъпни. Провери конфигурацията на маркетинговата опашка.</p>}
+    <EmailComposer recipients={recipients} sellerIds={(ready ? sellers.data : []).map((r: Recipient) => r.id)}
+      buyerIds={(ready ? buyers.data : []).map((r: Recipient) => r.id)} history={(history.data ?? []) as Campaign[]}
+      ready={ready} queueEnabled={process.env.PRINTINGBG_MARKETING_MAIL === 'on' && process.env.PRINTINGBG_EMAIL_BUDGET === 'on'} />
+  </div>
 }

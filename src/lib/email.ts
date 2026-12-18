@@ -1,3 +1,4 @@
+import { escapeCampaignText, renderCampaignBody } from '@/lib/marketing-content'
 // Email notifications via Resend
 // Install: npm install resend
 // Docs: https://resend.com/docs
@@ -311,10 +312,6 @@ export async function sendPlanChanged(
   })
 }
 
-function escapeHtml(s: string) {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}
-
 // Масово съобщение от админ панела. Праща се на порции по 100 (Resend batch API),
 // всеки получател получава собствено писмо (адресите не се виждат помежду си).
 export async function sendBroadcast(
@@ -328,17 +325,17 @@ export async function sendBroadcast(
   const resend = await getResend()
   if (!resend) return { sent: 0, failed: recipients.length }
 
-  const body = escapeHtml(message).replace(/\n/g, '<br>')
+  const body = renderCampaignBody(message, process.env.NEXT_PUBLIC_SUPABASE_URL)
   const html = `
     <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #071d26; color: #d5e6e9; border-radius: 16px;">
       <div style="text-align: center; margin-bottom: 24px;">
         <h1 style="font-size: 22px; font-weight: 900; margin: 8px 0; color: #f08a24;">${APP_NAME}</h1>
       </div>
-      <h2 style="font-size: 18px; margin-bottom: 12px;">${escapeHtml(subject)}</h2>
+      <h2 style="font-size: 18px; margin-bottom: 12px;">${escapeCampaignText(subject)}</h2>
       <div style="color: #d4d2e0; line-height: 1.6; margin-bottom: 24px;">${body}</div>
       <a href="${APP_URL}" style="display: block; text-align: center; background: #f08a24; color: #1f1300; padding: 14px 24px; border-radius: 10px; text-decoration: none; font-weight: 700;">Към сайта</a>
       <p style="text-align: center; font-size: 11px; color: #80a2ae; margin-top: 24px;">
-        Получаваш това съобщение, защото имаш регистрация в ${APP_NAME}. Ако не искаш да получаваш съобщения, пиши ни в отговор на този имейл.
+        Получаваш това съобщение, в рамките на имейл предпочитанията ти за ${APP_NAME}. Можеш да се отпишеш с връзката по-долу.
       </p>
     </div>
   `

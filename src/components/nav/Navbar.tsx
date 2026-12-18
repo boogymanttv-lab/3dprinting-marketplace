@@ -46,6 +46,7 @@ export function Navbar() {
   const [searchOpen, setSearchOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const activeUserId = useRef<string | null>(null)
+  const lastShopPath = useRef(pathname)
   const [supabase] = useState(createClient)
 
   // The initial session and subsequent auth changes share the same reset.
@@ -69,7 +70,7 @@ export function Navbar() {
   useEffect(() => {
     if (!user) return
     Promise.all([
-      supabase.from('my_shop').select('id').eq('owner_id', user.id).maybeSingle(),
+      supabase.from('my_shop').select('id').maybeSingle(),
       supabase.rpc('read_own_profile_settings').maybeSingle<{ role: string }>(),
     ]).then(([shop, profile]) => {
       if (activeUserId.current !== user.id) return
@@ -80,10 +81,12 @@ export function Navbar() {
   }, [supabase, user])
 
   useEffect(() => {
-    if (!user || hasShop) return
-    supabase.from('my_shop').select('id').eq('owner_id', user.id).maybeSingle()
+    if (lastShopPath.current === pathname) return
+    lastShopPath.current = pathname
+    if (!user || !shopChecked || hasShop) return
+    supabase.from('my_shop').select('id').maybeSingle()
       .then(({ data }) => { if (data && activeUserId.current === user.id) setHasShop(true) })
-  }, [hasShop, pathname, supabase, user])
+  }, [hasShop, pathname, shopChecked, supabase, user])
 
   const { feed } = useNotificationFeed(supabase, user?.id ?? null, pathname)
 

@@ -5,7 +5,6 @@ import { cityLocation, BULGARIAN_CITIES } from '@/lib/cities'
 import { CookieSettingsButton } from '@/components/CookieConsent'
 import { Logo } from '@/components/LogoMark'
 import { ButtonLink } from '@/components/ui/Button'
-import { analyticsEnabled } from '@/lib/analytics'
 
 export const revalidate = 300
 
@@ -101,7 +100,7 @@ export async function Footer() {
               <li><Link href="/safety" className={linkClass}>Безопасност</Link></li>
               <li><Link href="/terms" className={linkClass}>Общи условия</Link></li>
               <li><Link href="/privacy" className={linkClass}>Поверителност</Link></li>
-              {analyticsEnabled && <li><CookieSettingsButton /></li>}
+              <li><CookieSettingsButton /></li>
             </Column>
           </div>
         </div>

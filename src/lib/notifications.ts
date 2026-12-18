@@ -38,7 +38,9 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * derived from a real row the signed-in user can read under RLS; nothing is stored or invented here.
  */
 export async function getNotificationFeed(db: SupabaseClient, userId: string): Promise<NotificationFeed> {
-  const { data: shop } = await db.from('shops').select('id').eq('owner_id', userId).maybeSingle()
+  // my_shop is scoped by auth.uid(); direct shops.owner_id is not readable by browser roles.
+  const { data: shop, error } = await db.from('my_shop').select('id').maybeSingle()
+  if (error) throw new Error('Notification shop unavailable.')
 
   const [asBuyer, asSeller, payments, newOrders, flagged, myRequests, statusNotes] = await Promise.all([
     db.from('conversations').select('id, last_message, last_message_at, buyer_unread, shop:shops(name)').eq('buyer_id', userId).gt('buyer_unread', 0),

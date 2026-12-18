@@ -98,12 +98,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main id="main" tabIndex={-1} className="outline-none">{children}</main>
           <Footer />
         </ToastProvider>
-        {analyticsEnabled && (
-          <>
-            <Suspense><AnalyticsNavigation /></Suspense>
-            <CookieConsent />
-          </>
-        )}
+        {analyticsEnabled && <Suspense><AnalyticsNavigation /></Suspense>}
+        <CookieConsent />
         <ServiceWorkerRegister />
       </body>
     </html>
