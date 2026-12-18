@@ -7,7 +7,7 @@
 - Clean detached worktree at bc9cde3f0ed3fb677664020db86da633b02c5b13, matching the local origin/main ref.
 - Branch redesign/premium-marketplace in the existing isolated worktree.
 - Other mission worktrees exist. No merge or changes to their files were made. Their later changes may conflict with shared navigation and styles.
-- Redesign changes are currently in the working tree. No redesign commit has been recorded.
+- Implementation commit c0e398d (Redesign marketplace storefront and shared visual system).
 
 ## Implementation
 - Home hero uses a locally stored original studio render, live search and real navigation.
@@ -36,4 +36,5 @@ Dedicated review and refinement of catalog filters, detail galleries, manufactur
 
 ## Integration and rollback
 Review the branch diff against the latest integration base, reconcile overlapping navigation and CSS changes, run checks in an isolated environment, and request owner approval before any production deployment. Rollback by reverting the reviewed redesign commits on the integration branch if later integrated. No database rollback is required.
+
 
