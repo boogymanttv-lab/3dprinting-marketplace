@@ -10,6 +10,7 @@ export type CardPaymentStatus = 'available' | 'pilot' | 'upcoming'
 export function cardPaymentStatus(env: Record<string, string | undefined>): CardPaymentStatus {
   if (env.STRIPE_MODE !== 'live') return 'available'
   if (env.PRINTINGBG_ENABLE_LIVE_CARD !== 'true') return 'upcoming'
+  if (env.PRINTINGBG_ENABLE_PUBLIC_CARD === 'true') return 'available'
   const pilots = (env.PRINTINGBG_LIVE_PILOT_SHOPS ?? '').split(',').map(s => s.trim()).filter(Boolean)
   return pilots.length > 0 ? 'pilot' : 'upcoming'
 }

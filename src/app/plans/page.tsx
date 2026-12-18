@@ -1,6 +1,6 @@
 import { cardPaymentStatus, CARD_STATUS_LABEL } from '@/lib/billing/availability'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { livePilotAllows } from '@/lib/billing/policy'
+import { liveShopAllows } from '@/lib/billing/policy'
 import { createClient } from '@/lib/supabase/server'
 import { PlansGrid } from '@/components/plans/PlansGrid'
 import { shopTransition } from '@/lib/plans/transition'
@@ -31,7 +31,7 @@ export default async function PlansPage({
 
   const live = process.env.STRIPE_MODE === 'live'
   const cardStatus = cardPaymentStatus(process.env)
-  const pilot = !!myShop && livePilotAllows(process.env, 'SUBSCRIPTIONS', myShop.id)
+  const pilot = !!myShop && liveShopAllows(process.env, 'SUBSCRIPTIONS', myShop.id)
   const admin = myShop ? createAdminClient() : null
   // 005H: the paid right is the same in Sandbox and Live: billing_live_* written only from a paid Stripe invoice.
   const paidShop = admin && myShop && user ? (await admin.from('shops')

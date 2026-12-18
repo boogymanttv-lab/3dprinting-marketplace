@@ -1,7 +1,7 @@
 import { authenticated, billingResponse } from '@/lib/stripe'
 import { refreshAccount } from '@/lib/billing/connect'
 import { checkout } from '@/lib/billing/checkout'
-import { livePilotAllows, check, orderAmounts } from '@/lib/billing/policy'
+import { liveShopAllows, check, orderAmounts } from '@/lib/billing/policy'
 import { COMMISSION } from '@/lib/plans/catalog'
 import { loadCardEligibility } from '@/lib/foundation/card-eligibility'
 
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
       .select(context.live ? 'id,owner_id,stripe_connect_account_id:stripe_live_connect_account_id,plan_id,plan_expires_at,plan_starts_at' : 'id,owner_id,stripe_connect_account_id,plan_id,plan_expires_at,plan_starts_at')
       .eq('id', listing.shop_id).eq('is_active', true).maybeSingle().throwOnError()
     check(shop?.stripe_connect_account_id && shop.owner_id !== user.id, 403)
-    if (context.live) check(livePilotAllows(process.env, 'CARD', shop.id), 403)
+    if (context.live) check(liveShopAllows(process.env, 'CARD', shop.id), 403)
     // The platform commission is the same for every plan (10% for card payments), defined once in the plan catalog.
     const { quantity, amount, unit, fee } = orderAmounts(listing.price, body.quantity, listing.quantity, COMMISSION.cardBps)
     const account = shop.stripe_connect_account_id

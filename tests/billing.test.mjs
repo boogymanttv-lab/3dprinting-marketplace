@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHash } from 'node:crypto'
 import Stripe from 'stripe'
 import ts from 'typescript'
 
@@ -22,6 +22,19 @@ function load(file, modules = {}, env = {}) {
 
 const sandboxDb = load('lib/billing/sandbox-db',{}, {})
 const policy = load('lib/billing/policy', { './sandbox-db':sandboxDb })
+
+test('public access requires both capability flags and a valid shop; pilot remains restricted by default', () => {
+  const shop = randomUUID()
+  for (const capability of ['CONNECT','CARD','SUBSCRIPTIONS','ADS']) {
+    const live = { STRIPE_MODE: 'live', ['PRINTINGBG_ENABLE_LIVE_' + capability]: 'true' }
+    assert.equal(policy.liveShopAllows(live, capability, shop), false)
+    const publicEnv = { ...live, ['PRINTINGBG_ENABLE_PUBLIC_' + capability]: 'true' }
+    assert.equal(policy.liveShopAllows(publicEnv, capability, shop), true)
+    assert.equal(policy.liveShopAllows({ ...publicEnv, STRIPE_MODE: 'sandbox' }, capability, shop), false)
+    assert.equal(policy.liveShopAllows({ ...publicEnv, ['PRINTINGBG_ENABLE_LIVE_' + capability]: 'false' }, capability, shop), false)
+    assert.equal(policy.liveShopAllows(publicEnv, capability, 'invalid'), false)
+  }
+})
 const connect = load('lib/billing/connect', { './policy':policy, '../cache-sync':{ syncPublicListings: () => {} } })
 const checkout = load('lib/billing/checkout', { './policy':policy })
 const catalog = load('lib/plans/catalog')
@@ -334,7 +347,7 @@ test('seller fees come from matching Stripe fee detail and balance transaction',
 
 test('paid email renders escaped content and exact order links, then retries safely without real transport', async () => {
   const delivery=load('lib/email-delivery',{},{})
-  const email=load('lib/email',{'./email-delivery':delivery}, { NEXT_PUBLIC_APP_URL:'http://127.0.0.1:3300',STRIPE_MODE:'sandbox' })
+  const email=load('lib/email',{'./email-delivery':delivery,'./email-budget':{},'@/lib/marketing-content':load('lib/marketing-content'),'node:crypto':{ createHash }}, { NEXT_PUBLIC_APP_URL:'http://127.0.0.1:3300',STRIPE_MODE:'sandbox' })
   const worker=load('lib/billing/paid-email-outbox',{'@/lib/email':email,'@/lib/email-delivery':delivery},{ STRIPE_MODE:'sandbox' })
   const order='1a4a0ea5-1a19-432f-a29b-019de280df1f'
   const payload={to:'dummy@example.com',orderId:order,buyerName:'<script>',shopName:'A & B',

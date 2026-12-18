@@ -1,4 +1,4 @@
-import { BillingError, livePilotAllows } from './policy'
+import { BillingError, liveShopAllows } from './policy'
 
 // The seller-facing state of card payments (Stripe Connect). The panel must never offer onboarding while the feature is off or the shop is
 // outside the pilot, and must show the real Stripe state once it is on. A refused action was previously reported as "Невалидни платежни данни".
@@ -21,7 +21,7 @@ export const connectMessages: Record<ConnectState, string> = {
 export function connectAvailability(env: NodeJS.ProcessEnv, shopId: string): 'disabled' | 'pilot_restricted' | 'open' {
   if (env.STRIPE_MODE !== 'live') return 'open' // the isolated Sandbox is always available
   if (env.PRINTINGBG_ENABLE_LIVE_CONNECT !== 'true') return 'disabled'
-  return livePilotAllows(env, 'CONNECT', shopId) ? 'open' : 'pilot_restricted'
+  return liveShopAllows(env, 'CONNECT', shopId) ? 'open' : 'pilot_restricted'
 }
 
 // Throws a precise, user-facing refusal instead of the generic validation message.

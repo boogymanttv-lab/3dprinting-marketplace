@@ -81,6 +81,13 @@ export function livePilotAllows(env: NodeJS.ProcessEnv, capability: 'CONNECT' | 
     /^[a-f0-9-]{36}$/i.test(shopId) && (env.PRINTINGBG_LIVE_PILOT_SHOPS ?? '').split(',').map(id => id.trim()).includes(shopId)
 }
 
+// Public access requires a separate explicit opt-in after the pilot. Existing live flags still gate every capability.
+export function liveShopAllows(env: NodeJS.ProcessEnv, capability: 'CONNECT' | 'CARD' | 'SUBSCRIPTIONS' | 'ADS', shopId: string) {
+  return livePilotAllows(env, capability, shopId) ||
+    (env.STRIPE_MODE === 'live' && env['PRINTINGBG_ENABLE_LIVE_' + capability] === 'true' &&
+      env['PRINTINGBG_ENABLE_PUBLIC_' + capability] === 'true' && /^[a-f0-9-]{36}$/i.test(shopId))
+}
+
 export function shopStripeField(live: boolean | undefined, field: string) {
   return (live ? 'stripe_live_' : 'stripe_') + field
 }

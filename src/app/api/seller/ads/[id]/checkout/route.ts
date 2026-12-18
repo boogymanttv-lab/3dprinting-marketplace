@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { authenticated, billingResponse } from '@/lib/stripe'
 import { checkout } from '@/lib/billing/checkout'
-import { check, livePilotAllows } from '@/lib/billing/policy'
+import { check, liveShopAllows } from '@/lib/billing/policy'
 import { adsEnabled, adErrorResponse } from '@/lib/ads'
 import { BillingError } from '@/lib/billing/policy'
 
@@ -19,7 +19,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     const { admin, user, stripe, live } = context
     const { data: shop } = await admin.from('shops').select('id, is_active').eq('owner_id', user.id).maybeSingle()
     check(shop?.is_active, 403, 'Нужен е активен магазин.')
-    if (live) check(livePilotAllows(process.env, 'ADS', shop!.id), 403, 'Плащанията за реклама още не са отворени.')
+    if (live) check(liveShopAllows(process.env, 'ADS', shop!.id), 403, 'Плащанията за реклама още не са отворени.')
     // reuse a still-open payment session of this campaign, otherwise close the stale one and start a new attempt
     const { data: prior } = await admin.from('billing_checkouts').select('id, session_id').eq('user_id', user.id).eq('kind', 'ad_campaign').eq('state', 'pending')
       .eq('payload->>campaign_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle()

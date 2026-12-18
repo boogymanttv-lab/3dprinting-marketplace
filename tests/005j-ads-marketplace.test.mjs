@@ -98,7 +98,7 @@ test('checkout: amount from the database snapshot, live mode behind its own pilo
   const route = read('src/app/api/seller/ads/[id]/checkout/route.ts')
   assert.match(route, /ad_campaign_checkout_prepare/)
   assert.match(route, /amount: row\.amount_cents/)
-  assert.match(route, /livePilotAllows\(process\.env, 'ADS'/)
+  assert.match(route, /liveShopAllows\(process\.env, 'ADS'/)
   assert.match(route, /check\(adsEnabled\(\), 404\)/)
   assert.match(read('src/lib/billing/checkout.ts'), /expires_at: Math\.floor\(Date\.now\(\) \/ 1000\) \+ 31 \* 60/)
   assert.match(read('src/lib/billing/policy.ts'), /'ADS'/)

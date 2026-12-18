@@ -1,6 +1,6 @@
 import type Stripe from 'stripe'
 import type { authenticated } from '../stripe'
-import { BillingError, check, livePilotAllows, objectId, priceMatches } from './policy'
+import { BillingError, check, liveShopAllows, objectId, priceMatches } from './policy'
 import { catalogAmount, PLAN_RANK, priceForPlan, type PaidPlanId } from './prices'
 import { BINDING_COLUMNS, syncSubscription, type SubscriptionBinding } from './subscription-state'
 import { catalogPlan, isPaidPlanId } from '../plans/catalog'
@@ -34,7 +34,7 @@ export type CurrentSubscription = {
 }
 
 export function subscriptionsAllowed(live: boolean, shopId: string) {
-  return !live || livePilotAllows(process.env, 'SUBSCRIPTIONS', shopId)
+  return !live || liveShopAllows(process.env, 'SUBSCRIPTIONS', shopId)
 }
 
 export async function currentSubscription(ctx: Pick<Ctx, 'admin' | 'user'>) {

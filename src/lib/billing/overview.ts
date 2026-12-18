@@ -1,7 +1,7 @@
 import { createAdminClient } from '../supabase/admin'
 import { createClient } from '../supabase/server'
 import { authenticated } from '../stripe'
-import { check, livePilotAllows } from './policy'
+import { check, liveShopAllows } from './policy'
 import { currentSubscription, invoiceHistory, type CurrentSubscription } from './lifecycle'
 import { catalogPlan, PAID_PLAN_IDS } from '../plans/catalog'
 
@@ -11,7 +11,7 @@ export type SubscriptionOverview = Awaited<ReturnType<typeof subscriptionOvervie
 
 export function paidActionsEnabled(shopId: string) {
   if (process.env.STRIPE_MODE === 'sandbox') return true
-  return livePilotAllows(process.env, 'SUBSCRIPTIONS', shopId)
+  return liveShopAllows(process.env, 'SUBSCRIPTIONS', shopId)
 }
 
 export async function subscriptionOverview() {

@@ -1,6 +1,6 @@
 import { authenticated, billingResponse } from '@/lib/stripe'
 import { checkout } from '@/lib/billing/checkout'
-import { check, livePilotAllows, priceMatches, stripeEnv } from '@/lib/billing/policy'
+import { check, liveShopAllows, priceMatches, stripeEnv } from '@/lib/billing/policy'
 import { catalogPlan, isPaidPlanId } from '@/lib/plans/catalog'
 
 export async function POST(request: Request) {
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     // 005H: a subscription is bought for an existing shop (a new seller opens the shop on Free first), in Sandbox exactly as in Live.
     check(shop && shop.id === shopId && shop.is_active && !shopDraft, 403, 'Първо отвори магазина.')
     if (live) {
-      check(livePilotAllows(process.env, 'SUBSCRIPTIONS', shop.id), 403)
+      check(liveShopAllows(process.env, 'SUBSCRIPTIONS', shop.id), 403)
       check(!shop.stripe_subscription_id, 409, 'Първо сверете съществуващия абонамент.')
     }
     // One current subscription per user: a second purchase is refused (a change of plan goes through upgrade/downgrade instead).
