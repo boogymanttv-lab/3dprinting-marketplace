@@ -88,6 +88,7 @@ export async function POST(request: Request) {
     const preview = rendered.find(r => r.shop_id === p.previewShop) ?? rendered[0]
     if (p.action === 'preview') return NextResponse.json({ html: preview.html })
     if (p.action === 'test') {
+      if (!user.email_confirmed_at) return fail(409)
       await sendAdminTest(user.email, subject, preview.html, p.key)
       return NextResponse.json({ ok: true })
     }

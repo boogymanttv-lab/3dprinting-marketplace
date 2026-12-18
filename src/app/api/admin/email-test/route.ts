@@ -5,7 +5,7 @@ import { brandedMail } from '@/lib/email-composition'
 
 export async function POST(request: Request) {
   const { user, role } = await getCurrentUserAndRole()
-  if (!user || role !== 'super_admin') return NextResponse.json({ error: 'Достъпът е отказан.' }, { status: 403 })
+  if (!user || role !== 'super_admin' || !user.email_confirmed_at) return NextResponse.json({ error: 'Достъпът е отказан.' }, { status: 403 })
   const p = await request.json().catch(() => null)
   const subject = typeof p?.subject === 'string' ? p.subject.trim() : ''
   const body = typeof p?.body === 'string' ? p.body.trim() : ''
