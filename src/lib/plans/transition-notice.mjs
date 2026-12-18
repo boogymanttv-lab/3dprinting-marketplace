@@ -29,3 +29,14 @@ ${test ? '<p style="color:#7a5a1e;font-size:13px;font-weight:bold">ТЕСТОВ�
   return { subject: (test ? '[ТЕСТ] ' : '') + 'Промени в абонаментните планове на 3DPrintingBG', html,
     text: [test ? 'ТЕСТОВО ПРЕДИЗВЕСТИЕ' : '',intro,limits,...plans.map(p=>p.join(' · ')),dates,guidance,url].filter(Boolean).join('\n\n') }
 }
+
+/** Validate a calendar date and calculate the 30-day end without browser timezone shifts.
+ * @param {string} start */
+export function noticeDates(start) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return null
+  const d = new Date(start + 'T12:00:00Z')
+  if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0,10) !== start) return null
+  const end = new Date(d.getTime() + 30 * 86400000).toISOString().slice(0,10)
+  const display = s => s.split('-').reverse().join('.')
+  return { start, end, startLabel: display(start), endLabel: display(end) }
+}

@@ -1,4 +1,4 @@
-import { sendWithBudget } from '@/lib/email-budget'
+import { budgetEnabled, sendWithBudget } from '@/lib/email-budget'
 import { classifySendError, guardHoldUntil, MailDeferred, MailPermanent, recipientAllowed } from '../email-delivery'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { syncPublicListings } from '@/lib/cache-sync'
@@ -8,7 +8,7 @@ import { catalogPlan } from '@/lib/plans/catalog'
 // plan_transition_*) with a unique dedupe key, so a notification exists once no matter how often the scheduler or a webhook runs.
 // This module only renders and sends them: claim with a lease -> send -> record the result; transient errors are retried with back-off.
 
-export type PlanNotificationKind = 'grace_started' | 'grace_15d' | 'grace_7d' | 'grace_24h' | 'limit_applied' | 'listings_hidden' |
+export type PlanNotificationKind = 'transition_notice' | 'grace_started' | 'grace_15d' | 'grace_7d' | 'grace_24h' | 'limit_applied' | 'listings_hidden' |
   'upgrade_ok' | 'subscription_expiring' | 'payment_failed' | 'purchase_ok' | 'downgrade_scheduled' | 'downgrade_reminder' |
   'payment_recovered' | 'subscription_canceled'
 
@@ -31,6 +31,7 @@ export function renderPlanNotification(kind: PlanNotificationKind, payload: Reco
   const plan = catalogPlan(String(payload.plan_id ?? ''))
   if (plan) payload = { plan_name: plan.name, max_listings: plan.maxListings, ...payload }
   switch (kind) {
+    case 'transition_notice': return { subject: 'Предизвестие за плановете', title: 'Предизвестие', body: '', href: '/dashboard/subscription' }
     case 'grace_started':
       return { subject: 'Предстоят промени в абонамента на магазина ти', title: 'Започна преходен период',
         body: `Преходният период е до ${date(payload.ends_at)}. Дотогава обявите ти остават активни. После лимитът на активни обяви става ${cap(payload.future_cap)}. Засегнати обяви: ${affected}. Можеш сам да избереш кои да останат активни или да разгледаш плановете.`, href: '/dashboard/listings/limit' }
@@ -85,9 +86,12 @@ export async function sendPlanMail(message: PlanMail, key: string) {
   if (process.env.STRIPE_MODE !== 'live' || process.env.PRINTINGBG_PLAN_NOTIFICATIONS !== 'true') throw new Error('Plan notification sending is disabled.')
   const { Resend } = await import('resend')
   const resend = new Resend(process.env.RESEND_API_KEY)
-  const result = await sendWithBudget({ source: 'plan_notification', priority: 'high', key }, () => resend.emails.send({ from: `${process.env.NEXT_PUBLIC_APP_NAME ?? '3DPrintingBG'} <noreply@3dprintingbg.com>`, ...message }, { idempotencyKey: key }), r => r.data?.id ?? null)
-  if (result.error) throw classifySendError(result.error)
-  if (!result.data?.id) throw new Error('Email transport failed.')
+  await sendWithBudget({ source: 'plan_notification', priority: 'high', key }, async () => {
+    const result = await resend.emails.send({ from: `${process.env.NEXT_PUBLIC_APP_NAME ?? '3DPrintingBG'} <noreply@3dprintingbg.com>`, ...message }, { idempotencyKey: key })
+    if (result.error) throw classifySendError(result.error)
+    if (!result.data?.id) throw new Error('Email transport failed.')
+    return result
+  }, r => r.data?.id ?? null)
 }
 
 export type DrainReport = { claimed: number; sent: number; testSent: number; retry: number; failed: number; skipped: number; unconfirmed: number; deferred: number }
@@ -108,19 +112,43 @@ export async function drainPlanNotifications(db: SupabaseClient, options: { tran
     let until: Date | null = holdUntil
     if (until) result = 'defer'
     else {
-      const { data: profile } = await db.from('profiles').select('email').eq('id', job.user_id).maybeSingle()
-      const to = profile?.email as string | undefined
-      if (!to || !/^[^@\s]+@[^@\s]+$/.test(to)) { result = 'skipped'; error = 'no e-mail address' }
-      else if (!recipientAllowed(to)) { result = 'defer'; until = guardHoldUntil(); error = 'recipient guard' }
-      else {
-        try {
-          await (options.transport ?? sendPlanMail)(planMail(to, job.kind, job.payload ?? {}), `plan-notification/${job.id}`)
-          result = sandbox ? 'test_sent' : 'sent'
-        } catch (e) {
-          if (e instanceof MailDeferred) { result = 'defer'; until = holdUntil = e.until; error = e.reason }
-          else if (e instanceof MailPermanent) { result = 'failed'; error = e.message }
-          else { result = 'retry'; error = e instanceof Error ? e.message.slice(0, 150) : 'send error' }
+      try {
+        let message: PlanMail | null = null
+        if (job.kind === 'transition_notice') {
+          if (!sandbox && !budgetEnabled()) throw new MailDeferred(guardHoldUntil(), 'email budget required')
+          const { data: notice, error: noticeError } = await db.rpc('plan_notice_payload', { p_notification: job.id })
+          if (noticeError) throw new Error('notice unavailable')
+          if (notice?.already_sent) { result = 'sent' }
+          else {
+            if (!notice || notice.owner_id !== job.user_id) throw new MailPermanent('notice held for review')
+            const { data: identity, error: identityError } = await db.auth.admin.getUserById(job.user_id)
+            const user = identity?.user
+            if (identityError || !user?.email || !user.email_confirmed_at) throw new MailPermanent('confirmed recipient required')
+            message = { to: user.email, subject: notice.subject, html: notice.html, text: notice.text }
+          }
+        } else if (job.payload?.notice_recipient_id) {
+          if (!sandbox && !budgetEnabled()) throw new MailDeferred(guardHoldUntil(), 'email budget required')
+          const { data: valid, error: validationError } = await db.rpc('plan_notice_valid', { p_recipient: job.payload.notice_recipient_id })
+          if (validationError || !valid) throw new MailPermanent('notice delivery under review')
+          const { data: identity, error: identityError } = await db.auth.admin.getUserById(job.user_id)
+          const user = identity?.user
+          if (identityError || !user?.email || !user.email_confirmed_at) throw new MailPermanent('confirmed recipient required')
+          message = planMail(user.email, job.kind, job.payload)
+        } else {
+          const { data: profile } = await db.from('profiles').select('email').eq('id', job.user_id).maybeSingle()
+          const to = profile?.email as string | undefined
+          if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) throw new MailPermanent('no e-mail address')
+          message = planMail(to, job.kind, job.payload ?? {})
         }
+        if (message) {
+          if (!recipientAllowed(message.to)) throw new MailDeferred(guardHoldUntil(), 'recipient guard')
+          await (options.transport ?? sendPlanMail)(message, `plan-notification/${job.id}`)
+          result = sandbox ? 'test_sent' : 'sent'
+        }
+      } catch (e) {
+        if (e instanceof MailDeferred) { result = 'defer'; until = holdUntil = e.until; error = e.reason }
+        else if (e instanceof MailPermanent) { result = 'failed'; error = e.message }
+        else { result = 'retry'; error = 'send error' }
       }
     }
     if (result === 'defer') {
@@ -139,7 +167,7 @@ export async function drainPlanNotifications(db: SupabaseClient, options: { tran
 // One cycle of the transition scheduler: reminders (idempotent), the limit after the end date (idempotent), then delivery.
 export async function runPlanTransitionCycle(db: SupabaseClient, options: { transport?: PlanTransport; limit?: number } = {}) {
   const phase = (await db.rpc('plan_transition_phase').throwOnError()).data as string
-  const reminders = phase === 'grace' ? (await db.rpc('plan_notifications_schedule').throwOnError()).data as number : 0
+  const reminders = (phase === 'grace' || phase === 'enforced') ? (await db.rpc('plan_notifications_schedule').throwOnError()).data as number : 0
   const applied = phase === 'enforced' ? (await db.rpc('plan_transition_apply_all').throwOnError()).data : null
   if (phase === 'enforced') syncPublicListings() // the limit may have just hidden listings
   // Delivery only where it is allowed: Sandbox with a test transport, or Live with the notification flag on. Otherwise rows simply wait.

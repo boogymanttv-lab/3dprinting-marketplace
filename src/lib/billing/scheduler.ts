@@ -153,6 +153,12 @@ export async function lifecycleCycle() {
     const { data } = await admin.rpc('billing_lifecycle_cycle').throwOnError()
     const r = (data ?? {}) as { hidden?: number; reminders?: number }
     if ((r.hidden ?? 0) > 0) syncPublicListings()
+    if (process.env.PRINTINGBG_PLAN_TRANSITION === 'true') {
+      const reminders = (await admin.rpc('plan_notifications_schedule').throwOnError()).data as number
+      const applied = (await admin.rpc('plan_transition_apply_all').throwOnError()).data as { hidden?: number } | null
+      if ((applied?.hidden ?? 0) > 0) syncPublicListings()
+      return { ...r, transitionReminders: reminders, transitionHidden: applied?.hidden ?? 0 }
+    }
     return r
   })
 }

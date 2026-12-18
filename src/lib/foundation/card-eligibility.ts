@@ -30,6 +30,9 @@ export async function loadCardEligibility(admin: SupabaseClient, shopId: string,
       ruleEnabled('card_requires_confirmed_seller'),
       admin.from('seller_profiles').select('seller_type, verification_status, stripe_state, stripe_type_review').eq('shop_id', shopId).maybeSingle(),
       admin.from('shops').select(live ? 'stripe_live_connect_charges_enabled' : 'stripe_connect_charges_enabled').eq('id', shopId).maybeSingle()])
+    // Public card sales require the existing, explicitly enabled seller-confirmation rule.
+    if (live && process.env.PRINTINGBG_ENABLE_PUBLIC_CARD === 'true' && !ruleOn)
+      return { eligible: false, reasons: ['verification_not_confirmed'] as EligibilityReason[] }
     const charges = (shop as Record<string, unknown> | null)?.[live ? 'stripe_live_connect_charges_enabled' : 'stripe_connect_charges_enabled'] === true
     return cardEligibility({ ruleOn, chargesEnabled: charges, sellerType: sp?.seller_type ?? null, verification: sp?.verification_status ?? null,
       stripeState: sp?.stripe_state ?? null, typeReview: sp?.stripe_type_review === true })

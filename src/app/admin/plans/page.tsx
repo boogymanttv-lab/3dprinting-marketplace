@@ -2,8 +2,8 @@ import { redirect } from 'next/navigation'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { PlansAdmin, type AdminPlanRow } from './PlansAdmin'
-import { TransitionNoticePreview } from './TransitionNoticePreview'
-import { noticeAudience, noticeHistory } from '@/lib/plans/notice-admin'
+import { PlanNoticeWorkflow } from './PlanNoticeWorkflow'
+import { noticeWorkflow, noticeSendingReady, proposedNoticeDate } from '@/lib/plans/notice-workflow'
 
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
 
@@ -20,7 +20,7 @@ export default async function AdminPlansPage() {
     admin.from('shops').select('plan_id'),
   ])
 
-  const [audience, history] = await Promise.all([noticeAudience(admin), noticeHistory(admin)])
+  const workflow = await noticeWorkflow(admin)
 
   const counts: Record<string, number> = {}
   for (const s of shops ?? []) counts[s.plan_id] = (counts[s.plan_id] ?? 0) + 1
@@ -44,7 +44,7 @@ export default async function AdminPlansPage() {
           Цени, лимит на обяви и описание на плановете. Промяната на цена създава нова цена в Stripe:
           новите абонати плащат новата, а текущите остават на старата.
         </>} />
-      <TransitionNoticePreview audience={audience} history={history} />
+      <PlanNoticeWorkflow workflow={workflow} proposed={proposedNoticeDate()} sendingReady={noticeSendingReady()} />
       <PlansAdmin plans={rows} />
     </div>
   )
