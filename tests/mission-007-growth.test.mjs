@@ -23,11 +23,11 @@ test('growth migrations, RLS, referrals, views and communication queues', async 
       create table public.ad_campaigns(id uuid, shop_id uuid);
       create table public.ad_daily_stats(campaign_id uuid, day date, impressions integer, clicks integer);
       create table public.test_queue(id uuid primary key default gen_random_uuid(), payload jsonb);
-      create table public.email_direct_queue(id uuid primary key, state text);
+      create table public.email_direct_queue(id uuid primary key, state text, source text, next_attempt_at timestamptz, claimed_until timestamptz, created_at timestamptz, priority text, payload jsonb, attempts integer);
       create function public.email_direct_enqueue(text,text,jsonb,timestamptz) returns uuid language sql as $$
         insert into public.test_queue(payload) values($3) returning id $$;
     `)
-    for (const file of ['007-01-growth.sql','007-02-growth-metrics.sql','007-03-consented-growth-views.sql','007-04-communications.sql','007-05-seller-growth.sql']) {
+    for (const file of ['007-01-growth.sql','007-02-growth-metrics.sql','007-03-consented-growth-views.sql','007-04-communications.sql','007-05-seller-growth.sql','007-06-service-queue-worker.sql']) {
       await db.exec(await readFile(new URL('../supabase/production/'+file, import.meta.url), 'utf8'))
     }
     const a='11111111-1111-4111-8111-111111111111', b='22222222-2222-4222-8222-222222222222',
@@ -60,9 +60,15 @@ test('growth migrations, RLS, referrals, views and communication queues', async 
     assert.equal((await value(call)).count,2)
     assert.equal((await value(call)).count,2)
     assert.equal(await value('select count(*)::int v from test_queue'),2)
+    const noticeId=(await db.query('select id from service_notices')).rows[0].id
+    await db.exec(`insert into email_direct_queue values ('66666666-6666-4666-8666-666666666666','pending','required_service_notice',now(),null,now(),'high','{}',0),('77777777-7777-4777-8777-777777777777','pending','other',now(),null,now(),'high','{}',0);
+      update service_notice_recipients set queue_id='66666666-6666-4666-8666-666666666666' where notice_id='${noticeId}' and user_id='${a}';`)
+    const claimed=await db.query('select * from growth_service_claim(10)')
+    assert.equal(claimed.rows.length,1); assert.equal(claimed.rows[0].source,'required_service_notice')
     await db.exec('set role anon')
     await assert.rejects(db.query('select growth_my_referral()'))
     await assert.rejects(db.query('select * from platform_announcements'))
     await assert.rejects(db.query('select growth_admin_metrics(7)'))
+    await assert.rejects(db.query('select * from growth_service_claim(1)'))
   } finally { await db.close() }
 })

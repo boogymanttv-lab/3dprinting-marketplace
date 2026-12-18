@@ -14,8 +14,8 @@ type Reservation = { id: string | null; ok: boolean; reason: string | null; retr
 const adminClient = async (): Promise<SupabaseClient> => (await import('@/lib/supabase/admin')).createAdminClient()
 
 /** Runs `send` inside a reservation. Quota exhausted -> MailDeferred (callers keep the mail and retry at `until`). A budget outage never blocks a mail: it fails open (the provider's own 429 is still classified). */
-export async function sendWithBudget<T>(opts: { source: string; priority: EmailPriority; units?: number; key?: string; db?: SupabaseClient }, send: () => Promise<T>, providerId: (result: T) => string | null = () => null): Promise<T> {
-  if (!budgetEnabled()) return send()
+export async function sendWithBudget<T>(opts: { source: string; priority: EmailPriority; units?: number; key?: string; db?: SupabaseClient; force?: boolean }, send: () => Promise<T>, providerId: (result: T) => string | null = () => null): Promise<T> {
+  if (!budgetEnabled() && !opts.force) return send()
   let db: SupabaseClient, res: Reservation | null = null
   try {
     db = opts.db ?? await adminClient()
@@ -46,16 +46,16 @@ export async function enqueueDirect(source: string, priority: 'critical' | 'high
 
 export type DirectTransport = (payload: DirectPayload, key: string) => Promise<string | null>
 /** Sends what is due from the durable queue: quota -> deferred without using an attempt; transient errors back off (5, 10, 20 ... min, 6 attempts); the Resend idempotency key makes a lost answer safe. */
-export async function drainDirectQueue(admin: SupabaseClient, transport: DirectTransport, options: { limit?: number } = {}) {
+export async function drainDirectQueue(admin: SupabaseClient, transport: DirectTransport, options: { limit?: number; serviceOnly?: boolean } = {}) {
   const report = { claimed: 0, sent: 0, deferred: 0, retry: 0, failed: 0 }
-  const { data } = await admin.rpc('email_direct_claim', { p_limit: options.limit ?? 10 }).throwOnError()
+  const { data } = await admin.rpc(options.serviceOnly ? 'growth_service_claim' : 'email_direct_claim', { p_limit: options.limit ?? 10 }).throwOnError()
   let hold: Date | null = null
   for (const row of (data ?? []) as { id: string; source: string; priority: 'critical' | 'high'; payload: DirectPayload }[]) {
     report.claimed++
     const finish = (result: string, provider?: string | null, next?: Date | null) => admin.rpc('email_direct_finish', { p_id: row.id, p_result: result, p_provider: provider ?? null, p_next: next?.toISOString() ?? null })
     if (hold) { await finish('deferred', null, hold); report.deferred++; continue }
     try {
-      const id = await sendWithBudget({ source: row.source, priority: row.priority, key: 'direct-queue/' + row.id, db: admin }, () => transport(row.payload, 'direct-queue/' + row.id), r => r)
+      const id = await sendWithBudget({ source: row.source, priority: row.priority, key: 'direct-queue/' + row.id, db: admin, force: options.serviceOnly === true }, () => transport(row.payload, 'direct-queue/' + row.id), r => r)
       await finish('sent', id); report.sent++
     } catch (e) {
       const err = e instanceof Error && !(e instanceof MailDeferred) && !(e instanceof MailPermanent) ? classifySendError(e as { statusCode?: number; name?: string }) : e

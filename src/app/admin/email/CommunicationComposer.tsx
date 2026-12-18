@@ -88,7 +88,7 @@ export function CommunicationComposer() {
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={necessary} onChange={e => setNecessary(e.target.checked)} />
         Потвърждавам, че съобщението е необходимо за избраните получатели и не е маркетинг.</label>
       <button className={btn} disabled={busy || !data?.queueEnabled || !preview} onClick={() => submit('service_queue')}>Добави в служебната опашка</button>
-      {!data?.queueEnabled && <p className="text-sm text-muted">Изпращането изисква активна бюджетна опашка.</p>}
+      {!data?.queueEnabled && <p className="text-sm text-muted">Изпращането изисква конфигурирани Resend и защитен scheduler.</p>}
     </> : <div className="flex gap-2"><button className={btn} disabled={busy} onClick={() => submit('announcement_draft')}>Запази чернова</button>
       <button className={btn} disabled={busy || !preview} onClick={() => submit('announcement_publish')}>Публикувай</button></div>}
     {message && <p role="status">{message}</p>}

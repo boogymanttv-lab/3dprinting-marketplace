@@ -3,6 +3,7 @@ import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { escapeCampaignText, CAMPAIGN_BODY_LIMIT, CAMPAIGN_SUBJECT_LIMIT } from '@/lib/marketing-content'
 import { recordAudit } from '@/lib/foundation/audit'
+import { serviceMailReady } from '@/lib/service-mail-ready'
 
 const uuid = (v: unknown): v is string => typeof v === 'string' && /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(v)
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status })
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
   ])
   if (list.error || notices.error || announcements.error) return fail('Данните не са достъпни.', 503)
   return NextResponse.json({ list: list.data, notices: notices.data, announcements: announcements.data,
-    queueEnabled: process.env.PRINTINGBG_EMAIL_BUDGET === 'on' }, { headers: { 'Cache-Control': 'private, no-store' } })
+    queueEnabled: serviceMailReady() }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
 
 export async function POST(request: Request) {
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true })
   }
   if (input.action !== 'service_queue') return fail('Невалидно действие.')
-  if (process.env.PRINTINGBG_EMAIL_BUDGET !== 'on') return fail('Бюджетната опашка не е активирана.', 409)
+  if (!serviceMailReady()) return fail('Служебната опашка не е конфигурирана.', 409)
   const reason = input.reason, audience = input.audience
   const justification = typeof input.justification === 'string' ? input.justification.trim() : ''
   const users: string[] = Array.isArray(input.users) ? [...new Set<string>(input.users.filter(uuid))] : []
