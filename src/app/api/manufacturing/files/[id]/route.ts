@@ -14,9 +14,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: noStore })
   if (!UUID.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404, headers: noStore })
   const admin = createAdminClient()
-  const { data: f } = await admin.from('request_files').select('id, request_id, name, ext, kind, bytes, path').eq('id', id).eq('state', 'ready').maybeSingle()
+  const { data: f } = await admin.from('request_files').select('id, request_id, name, ext, kind, bytes, path, studio_project_id').eq('id', id).eq('state', 'ready').maybeSingle()
   if (!f || !(await canReadRequestFiles(admin, user.id, f.request_id, hasMinRole(role, 'moderator')))) return NextResponse.json({ error: 'Not found' }, { status: 404, headers: noStore })
-  const signed = await admin.storage.from('request-files').createSignedUrl(f.path, 120)
+  let path=f.path
+  if(f.studio_project_id){
+    const {data:p}=await admin.from('studio_projects').select('path').eq('id',f.studio_project_id).eq('state','ready').neq('moderation','rejected').maybeSingle()
+    if(!p?.path)return NextResponse.json({error:'Not found'},{status:404,headers:noStore})
+    path=p.path
+  }
+  const signed = await admin.storage.from('request-files').createSignedUrl(path, 120)
   if (signed.error || !signed.data) return NextResponse.json({ error: 'unavailable' }, { status: 503, headers: noStore })
   return NextResponse.json({ url: signed.data.signedUrl, name: f.name, ext: f.ext, kind: f.kind, bytes: f.bytes }, { headers: noStore })
 }

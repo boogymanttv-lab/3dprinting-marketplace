@@ -114,6 +114,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
         { href: '/admin/requests', label: 'Заявки', icon: Inbox },
         ...(context.manufacturing ? [{ href: '/admin/manufacturing', label: 'Производствена мрежа', icon: Factory }] : []),
       ] : []),
+      ...(context.role === 'super_admin' ? [{ href: '/admin/studio', label: '3D Studio', icon: Factory }] : []),
       { href: '/admin/listings?status=flagged', label: 'Модерация', icon: ShieldAlert },
     ],
   }]

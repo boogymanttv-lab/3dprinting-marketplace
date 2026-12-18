@@ -15,9 +15,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { id } = await params
     if (!UUID.test(id)) throw new MfgHttpError(404, 'Not found')
     const { user, admin } = await mfgContext()
-    const b = await request.json().catch(() => null) as { action?: string; name?: string; bytes?: number; file_id?: string } | null
+    const b = await request.json().catch(() => null) as { action?: string; name?: string; bytes?: number; file_id?: string; project_id?: string } | null
     if (!b) throw new MfgHttpError(400, 'Невалидна заявка.')
 
+    if(b.action==='studio'){
+      if(typeof b.project_id!=='string'||!UUID.test(b.project_id))throw new MfgHttpError(400,'Невалиден проект.')
+      const file_id=must(await admin.rpc('studio_attach_request',{p_request:id,p_project:b.project_id,p_owner:user.id}))
+      return {file_id}
+    }
     if (b.action === 'sign') {
       const name = String(b.name ?? '').replace(/[^\p{L}\p{N} ._()-]/gu, '_').slice(0, 120)
       const ext = name.split('.').pop()?.toLowerCase() ?? ''
@@ -33,11 +38,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     const fileId = typeof b.file_id === 'string' && UUID.test(b.file_id) ? b.file_id : null
     if (!fileId) throw new MfgHttpError(400, 'Невалидна заявка.')
-    const { data: f } = await admin.from('request_files').select('id, owner_id, request_id, ext, kind, bytes, path, state').eq('id', fileId).eq('request_id', id).maybeSingle()
+    const { data: f } = await admin.from('request_files').select('id, owner_id, request_id, ext, kind, bytes, path, state, studio_project_id').eq('id', fileId).eq('request_id', id).maybeSingle()
     if (!f || f.owner_id !== user.id) throw new MfgHttpError(404, 'Not found')
 
     if (b.action === 'remove') {
-      await admin.storage.from(BUCKET).remove([f.path])
+      if(!f.studio_project_id) await admin.storage.from(BUCKET).remove([f.path])
       must(await admin.from('request_files').delete().eq('id', f.id).select('id'))
       return { ok: true }
     }

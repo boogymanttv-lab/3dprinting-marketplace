@@ -21,6 +21,7 @@ import {
 
 // Primary navigation. Custom manufacturing leads; open requests and "how it works" join on wide screens.
 const PRIMARY_LINKS = [
+  { href: '/studio', label: '3D Studio', match: (p: string) => p.startsWith('/studio'), wide: true },
   { href: '/custom', label: 'Изработка по поръчка', match: (p: string) => p === '/custom' || p === '/requests/new' },
   { href: '/listings', label: 'Каталог', match: (p: string) => p.startsWith('/listings') || p.startsWith('/category') || p.startsWith('/grad') },
   { href: '/requests', label: 'Отворени заявки', match: (p: string) => p.startsWith('/requests') && p !== '/requests/new', wide: true },
@@ -30,6 +31,7 @@ const PRIMARY_LINKS = [
 
 // Shown only in the mobile menu, after the primary links.
 const MORE_LINKS = [
+  { href: '/studio', label: '3D Model Studio' },
   { href: '/help', label: 'Помощен център' },
   { href: '/plans', label: 'За производители' },
 ]

@@ -21,7 +21,8 @@ const isImage = (f: File) => (IMAGE_EXTS as readonly string[]).includes(ext(f) =
 const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`)
 
 /** Production request configurator: one page, four short blocks. Files are optional (a request without a ready model asks the maker to model it). */
-export function Configurator() {
+export type StudioRequest = {id:string;title:string;description:string;settings:{x?:number;y?:number;z?:number;quantity?:number;material?:string;technology?:string;requirements?:string}}
+export function Configurator({studio}:{studio?:StudioRequest}) {
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<File[]>([])
@@ -30,7 +31,7 @@ export function Configurator() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [failed, setFailed] = useState<{ id: string; names: string[] } | null>(null)
-  const [f, setF] = useState({ title: '', description: '', quantity: '1', technology: '', material: '', color: '', quality: '', unit: 'mm', x: '', y: '', z: '', budget_min: '', budget_max: '', deadline: '', city: '', delivery: 'either' })
+  const [f, setF] = useState({ title: studio?.title??'', description: [studio?.description,studio?.settings.requirements].filter(Boolean).join('\n'), quantity: String(studio?.settings.quantity??1), technology: studio?.settings.technology??'', material: studio?.settings.material??'', color: '', quality: '', unit: 'mm', x: String(studio?.settings.x??''), y: String(studio?.settings.y??''), z: String(studio?.settings.z??''), budget_min: '', budget_max: '', deadline: '', city: '', delivery: 'either' })
   const [finishing, setFinishing] = useState<string[]>([])
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF(p => ({ ...p, [k]: e.target.value }))
   const model = files.find(isModel)
@@ -52,7 +53,7 @@ export function Configurator() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setError('')
-    if (!files.some(isModel) && !noModel) { setError('Качи 3D модел или отбележи, че нямаш готов модел.'); return }
+    if (!files.some(isModel) && !noModel && !studio) { setError('Качи 3D модел или отбележи, че нямаш готов модел.'); return }
     setBusy(true)
     const res = await fetch('/api/manufacturing/requests', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -61,6 +62,12 @@ export function Configurator() {
     const out = await res.json().catch(() => null) as { id?: string; error?: string } | null
     if (!res.ok || !out?.id) { setError(out?.error ?? 'Грешка при изпращане. Опитай отново.'); setBusy(false); return }
     const supabase = createClient(); const bad: string[] = []
+    if(studio){
+      try{
+        const r=await fetch(`/api/manufacturing/requests/${out.id}/files`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'studio',project_id:studio.id})})
+        if(!r.ok)bad.push(studio.title)
+      }catch{bad.push(studio.title)}
+    }
     for (const file of files) {
       try {
         const sign = await fetch(`/api/manufacturing/requests/${out.id}/files`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sign', name: file.name, bytes: file.size }) })
@@ -96,6 +103,7 @@ export function Configurator() {
               <FileUp size={22} aria-hidden="true" /> Избери файлове
             </button>
             <input ref={input} type="file" multiple hidden accept=".stl,.obj,.3mf,.step,.stp,.png,.jpg,.jpeg,.webp" onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
+            {studio&&<p className="rounded-lg bg-subtle p-3 text-sm">Свързан Studio модел · {studio.title}</p>}
             {files.length > 0 && (
               <ul className="divide-y divide-line rounded-xl border border-line">
                 {files.map(file => (
@@ -108,7 +116,7 @@ export function Configurator() {
             )}
             {model && (previewable ? <ModelViewer source={{ file: model }} onSize={setMeasured} /> : <p className="rounded-xl border border-line bg-subtle p-4 text-sm text-muted">За STEP няма преглед в браузъра; файлът ще бъде достъпен за производителите.</p>)}
             {measured && <p className="text-[13px] text-muted">Размери от модела: {measured.x.toFixed(1)} × {measured.y.toFixed(1)} × {measured.z.toFixed(1)} (единиците на файла). <button type="button" onClick={fillMeasured} className="font-medium text-ink underline underline-offset-2">Използвай като мм</button></p>}
-            <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={noModel} onChange={e => { setNoModel(e.target.checked); if (e.target.checked) setFiles(p => p.filter(x => !isModel(x))) }} className="h-4 w-4" /> Нямам готов 3D модел — искам и моделиране</label>
+            {!studio&&<label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={noModel} onChange={e => { setNoModel(e.target.checked); if (e.target.checked) setFiles(p => p.filter(x => !isModel(x))) }} className="h-4 w-4" /> Нямам готов 3D модел — искам и моделиране</label>}
           </FormSection>
 
           <FormSection title="Параметри">
