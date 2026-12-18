@@ -144,22 +144,31 @@ export function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-50 border-b border-line bg-white/95 supports-[backdrop-filter]:bg-white/90 supports-[backdrop-filter]:backdrop-blur-sm">
-        <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 w-full max-w-[1640px] items-center gap-3 px-4 sm:px-8 lg:px-10">
           <Link href="/" aria-label="3DPrintingBG, начало" className="mr-2 shrink-0 rounded-md">
             <Logo />
           </Link>
 
-          <nav aria-label="Основна навигация" className="hidden min-w-0 flex-1 items-center xl:flex">
-            <ul className="flex items-center gap-0.5">
-              {PRIMARY_LINKS.map(link => (
-                <li key={link.href}>
-                  <Link href={link.href} aria-current={link.match(pathname) ? 'page' : undefined}
-                    className={cn('relative inline-flex h-11 items-center rounded-md px-2.5 text-[14px] font-medium whitespace-nowrap transition-colors',
-                      link.match(pathname) ? 'text-ink after:absolute after:inset-x-2.5 after:-bottom-[9px] after:h-0.5 after:bg-gold' : 'text-muted hover:bg-subtle hover:text-ink')}>
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
+          <nav aria-label="Основна навигация" className="hidden min-w-0 flex-1 items-center lg:flex">
+            <ul className="flex items-center gap-1">
+              {[
+                { label: 'Услуги', links: [{ href: '/custom', label: 'Индивидуална изработка' }, { href: '/requests/new', label: 'Заяви изработка' }, { href: '/requests', label: 'Отворени заявки' }] },
+                { label: 'Продукти', links: [{ href: '/listings', label: 'Целият каталог' }, { href: '/listings?sort=newest', label: 'Нови обяви' }] },
+              ].map(group => <li key={group.label}>
+                <details className="relative">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-lg px-3 text-[15px] font-medium text-ink hover:bg-subtle">
+                    {group.label}<ChevronDown size={15} aria-hidden="true" />
+                  </summary>
+                  <div className="absolute left-0 z-50 mt-1 min-w-56 rounded-xl border border-line bg-white p-1.5 shadow-overlay">
+                    {group.links.map(link => <Link key={link.href} href={link.href} onClick={e => { const details = e.currentTarget.closest('details'); if (details) details.open = false }} className="dropdown-item">{link.label}</Link>)}
+                  </div>
+                </details>
+              </li>)}
+              {[
+                { href: '/studio', label: '3D Studio' },
+                { href: '/category/filament', label: 'Материали' },
+                { href: '/stores', label: 'Производители' },
+              ].map(link => <li key={link.href}><Link href={link.href} className="inline-flex min-h-11 items-center rounded-lg px-3 text-[15px] font-medium text-ink hover:bg-subtle">{link.label}</Link></li>)}
             </ul>
           </nav>
 
@@ -188,6 +197,9 @@ export function Navbar() {
               </>
             )}
 
+            <Link href="/favorites" aria-label="Любими" className="hidden size-10 items-center justify-center rounded-lg text-ink hover:bg-subtle sm:inline-flex">
+              <Heart size={21} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
             <CartButton />
 
             {user ? (
@@ -237,9 +249,10 @@ export function Navbar() {
                 </div>
               </>
             ) : (
-              <Link href="/login" className="ml-1 hidden h-10 items-center rounded-lg px-3 text-sm font-medium text-ink transition-colors hover:bg-subtle md:inline-flex">
-                Вход
-              </Link>
+              <div className="hidden items-center gap-1 md:flex">
+                <Link href="/login" className="inline-flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-ink hover:bg-subtle">Вход</Link>
+                <Link href="/register" className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-sm font-semibold text-white hover:bg-gold-hover">Регистрация</Link>
+              </div>
             )}
 
             <button
@@ -247,7 +260,7 @@ export function Navbar() {
               onClick={() => setMenuOpen(true)}
               aria-label="Меню"
               aria-expanded={menuOpen}
-              className="inline-flex size-11 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle xl:hidden"
+              className="inline-flex size-11 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle lg:hidden"
             >
               <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
             </button>

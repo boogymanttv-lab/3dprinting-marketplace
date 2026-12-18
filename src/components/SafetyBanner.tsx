@@ -1,13 +1,15 @@
 'use client'
 
 import { useState } from 'react'
+import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { ShieldCheck, X } from 'lucide-react'
 
 export function SafetyBanner() {
+  const pathname = usePathname()
   const [visible, setVisible] = useState(true)
 
-  if (!visible) return null
+  if (!visible || pathname === '/') return null
 
   return (
     <div className="border-b border-line bg-sand">

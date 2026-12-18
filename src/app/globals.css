@@ -13,18 +13,18 @@
 @theme {
   /* Brand palette */
   --color-white: #FFFFFF;
-  --color-ink: #0A0A0A;
-  --color-gold: #7A5A1E;
-  --color-sand: #F3EEE3;
-  --color-line: #E6E6E3;
+  --color-ink: #14121D;
+  --color-gold: #6332CE;
+  --color-sand: #F0ECFA;
+  --color-line: #E5E3E9;
 
   /* Derived neutrals and states (all text colours pass WCAG AA on white and sand) */
   --color-ink-soft: #2B2B29;      /* secondary headings */
-  --color-muted: #5F5E59;         /* body copy on white: 6.4:1, on sand: 5.5:1 */
-  --color-subtle: #FAF9F6;        /* quiet surface between white and sand */
-  --color-line-strong: #CFCEC9;   /* input borders, dividers that must be seen */
-  --color-gold-hover: #634915;
-  --color-gold-soft: #F4ECDD;     /* gold tint for badges and selected states */
+  --color-muted: #666570;         /* body copy on white: 6.4:1, on sand: 5.5:1 */
+  --color-subtle: #F4F3F7;        /* quiet surface between white and sand */
+  --color-line-strong: #D2CFDB;   /* input borders, dividers that must be seen */
+  --color-gold-hover: #4520A3;
+  --color-gold-soft: #EEE8FC;     /* gold tint for badges and selected states */
   --color-success: #1F7A4D;
   --color-success-soft: #E8F3EC;
   --color-warning: #8A5A00;
@@ -52,28 +52,28 @@
 :root {
   /* Legacy names → Premium Minimal palette */
   --bg: #FFFFFF;
-  --bg2: #FAF9F6;
-  --bg3: #F3EEE3;
-  --border: #E6E6E3;
-  --accent: #7A5A1E;
-  --accent2: #634915;
+  --bg2: #F4F3F7;
+  --bg3: #F0ECFA;
+  --border: #E5E3E9;
+  --accent: #6332CE;
+  --accent2: #4520A3;
   --on-accent: #FFFFFF;
   --green: #1F7A4D;
-  --text: #0A0A0A;
-  --muted: #5F5E59;
+  --text: #14121D;
+  --muted: #666570;
   --card: #FFFFFF;
   --background: #FFFFFF;
-  --foreground: #0A0A0A;
+  --foreground: #14121D;
 
   /* State colours usable from inline styles */
   --success: #1F7A4D;
   --warning: #8A5A00;
   --danger: #B42318;
-  --focus-ring: #7A5A1E;
+  --focus-ring: #6332CE;
 
   /* Layout */
   --header-h: 64px;
-  --container: 1240px;
+  --container: 1600px;
 
   color-scheme: light;
 }
@@ -113,7 +113,7 @@
     outline-offset: 2px;
   }
 
-  ::selection { background: #EADFC8; color: #0A0A0A; }
+  ::selection { background: #E4D9FF; color: #14121D; }
 }
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -175,4 +175,27 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Marketplace storefront */
+.storefront { max-width: 1640px; margin-inline: auto; }
+.storefront-hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 20px; background: #eae5f5; }
+.storefront-hero-image { position: absolute; inset: 0 0 0 12%; width: 88%; height: 100%; object-fit: fill; z-index: -2; mask-image: linear-gradient(to right, transparent, black 20%); }
+.storefront-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #f1eef9 0%, rgba(244,241,250,.91) 32%, rgba(244,241,250,.32) 49%, transparent 60%); }
+.storefront-hero-content { padding: clamp(26px, 3.1vw, 52px) clamp(24px, 4.6vw, 76px); }
+.storefront-category { background: #f2f0f6; border: 1px solid #e8e5ee; }
+.storefront-category img { mix-blend-mode: multiply; }
+.storefront-section-title { font-size: clamp(23px, 2vw, 30px); line-height: 1.15; font-weight: 700; letter-spacing: -.035em; }
+@media (max-width: 767px) {
+  .storefront-hero-image { inset: auto 0 0 0; width: 100%; height: 210px; object-fit: cover; object-position: right center; mask-image: none; }
+  .storefront-hero::before { background: linear-gradient(180deg, #f1eef9 0%, #f1eef9 52%, rgba(241,238,249,.7) 65%, transparent 78%); }
+  .storefront-hero-content { padding: 24px 20px 210px; }
+}
+
+.storefront-categories { margin: 24px 0 0; }
+.storefront-featured { padding: 38px 4px 32px; }
+
+.storefront-featured .storefront-card-image { aspect-ratio: 2 / 1; }
+@media (max-width: 640px) {
+  .storefront-featured .storefront-card-image { aspect-ratio: 4 / 3; }
 }

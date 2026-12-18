@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { HomeAdFrame } from '@/components/ads/HomeAdFrame'
 import { unstable_cache } from 'next/cache'
 import { LISTINGS_TAG, SHOPS_TAG } from '@/lib/cache-sync'
@@ -9,8 +10,7 @@ import { hasMalformedLegacyCategory, legacyHomeCatalogTarget, type RawParams } f
 import { ListingCard } from '@/components/listings/ListingCard'
 import { CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import type { Listing, Category } from '@/types'
-import { Container, Section, SectionHeader } from '@/components/ui/Layout'
-import { ButtonLink } from '@/components/ui/Button'
+import { Container } from '@/components/ui/Layout'
 import { HomeHero } from '@/components/home/HomeHero'
 import { HowItWorks } from '@/components/home/HowItWorks'
 import { CategoryGrid } from '@/components/home/CategoryGrid'
@@ -118,7 +118,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   return (
     <HomeAdFrame>
-    <div>
+    <div className="storefront px-3 sm:px-5 lg:px-7">
       {(params.deactivated === '1' || params.account_deleted === '1') && (
         <Container className="pt-6">
           <div role="status" className="mx-auto flex max-w-3xl items-center gap-3 rounded-xl border border-success/20 bg-success-soft px-5 py-3.5 text-sm font-medium text-success">
@@ -134,28 +134,19 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <CategoryGrid parents={parents} subcategories={subcategories} limit={6} />
 
       {featured.length > 0 && (
-        <Section tone="subtle" aria-labelledby="featured-title" className="border-y border-line">
-          <Container>
-            <SectionHeader
-              id="featured-title"
-              eyebrow="Готови изделия"
-              title="Подбрано от каталога"
-              description="Изделия, принтери и материали, които можеш да поръчаш веднага."
-              action={
-                <ButtonLink href="/listings" variant="secondary" trailing={<ArrowRight size={16} aria-hidden="true" />}>
-                  Виж всички изделия
-                </ButtonLink>
-              }
-            />
-            <PromotedListings items={promotedListings} />
-            <CatalogListImpression list="marketplace" ids={featured.map(listing => listing.id)} />
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-              {featured.map((listing, index) => (
-                <li key={listing.id}><ListingCard listing={listing} list="marketplace" index={index} /></li>
-              ))}
-            </ul>
-          </Container>
-        </Section>
+        <section aria-labelledby="featured-title" className="storefront-featured">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h2 id="featured-title" className="storefront-section-title text-ink">Подбрани предложения</h2>
+            <Link href="/listings" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-gold hover:text-gold-hover">Виж всички <ArrowRight size={17} aria-hidden="true" /></Link>
+          </div>
+          <PromotedListings items={promotedListings} />
+          <CatalogListImpression list="marketplace" ids={featured.map(listing => listing.id)} />
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+            {featured.map((listing, index) => (
+              <li key={listing.id}><ListingCard listing={listing} list="marketplace" index={index} /></li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <HowItWorks compact />

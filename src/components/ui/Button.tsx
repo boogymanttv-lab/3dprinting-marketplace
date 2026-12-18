@@ -12,7 +12,7 @@ const base =
   'disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50'
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-ink text-white border-ink hover:bg-ink-soft',
+  primary: 'bg-gold text-white border-gold hover:bg-gold-hover',
   accent: 'bg-gold text-white border-gold hover:bg-gold-hover hover:border-gold-hover',
   secondary: 'bg-white text-ink border-line-strong hover:border-ink hover:bg-subtle',
   ghost: 'bg-transparent text-ink border-transparent hover:bg-subtle',

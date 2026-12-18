@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 
 /** Centred page column. 1240px max, 16px gutters on phones, 24px on tablets, 32px on desktop. */
 export function Container({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8', className)} {...props} />
+  return <div className={cn('mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-10', className)} {...props} />
 }
 
 type SectionTone = 'white' | 'subtle' | 'sand' | 'ink'
@@ -17,7 +17,7 @@ const tones: Record<SectionTone, string> = {
 
 /** Vertical rhythm for page sections: 64px on phones, 96px on desktop. */
 export function Section({ tone = 'white', className, ...props }: ComponentProps<'section'> & { tone?: SectionTone }) {
-  return <section className={cn('py-16 md:py-24', tones[tone], className)} {...props} />
+  return <section className={cn('py-10 md:py-14', tones[tone], className)} {...props} />
 }
 
 interface SectionHeaderProps {
@@ -34,10 +34,10 @@ interface SectionHeaderProps {
 
 export function SectionHeader({ eyebrow, title, description, action, id, className, inverted }: SectionHeaderProps) {
   return (
-    <div className={cn('mb-10 flex flex-col gap-4 md:mb-12 md:flex-row md:items-end md:justify-between', className)}>
+    <div className={cn('mb-6 flex flex-col gap-3 md:mb-8 md:flex-row md:items-end md:justify-between', className)}>
       <div className="max-w-2xl">
         {eyebrow && <p className={cn('eyebrow mb-3', inverted && 'text-[#D9C29A]!')}>{eyebrow}</p>}
-        <h2 id={id} className={cn('text-[28px] leading-[1.15] font-semibold md:text-4xl', inverted ? 'text-white' : 'text-ink')}>
+        <h2 id={id} className={cn('text-[26px] leading-[1.15] font-bold md:text-[32px]', inverted ? 'text-white' : 'text-ink')}>
           {title}
         </h2>
         {description && (

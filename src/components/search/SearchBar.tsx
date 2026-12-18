@@ -56,11 +56,11 @@ export function SearchBar({ defaultValue = '', autoFocus, onNavigate, size = 'md
   }
   return <div ref={wrapper} className="relative w-full">
     <form role="search" onSubmit={e => { e.preventDefault(); submit() }}
-      className={'flex items-center gap-2 rounded-xl border border-line-strong bg-white pl-4 shadow-xs focus-within:ring-4 focus-within:ring-gold/15 ' + (size === 'lg' ? 'h-14' : 'h-12')}>
+      className={'flex items-center gap-2 rounded-lg border border-line-strong bg-white pl-4 shadow-xs focus-within:ring-4 focus-within:ring-gold/15 ' + (size === 'lg' ? 'h-14' : 'h-12')}>
       <Search size={18} className="shrink-0 text-muted" aria-hidden="true" />
       <input ref={input} value={query} maxLength={120} onChange={e => { setQuery(e.target.value); setHits([]); setOpen(false); setSelected(-1) }}
         onFocus={() => setOpen(hits.length > 0)} data-autofocus={autoFocus || undefined}
-        placeholder="Търси изделия, магазини, услуги…" autoComplete="off" role="combobox"
+        placeholder="Търси услуги, продукти, модели…" autoComplete="off" role="combobox"
         aria-label="Търсене" aria-expanded={open && hits.length > 0} aria-controls={id}
         aria-activedescendant={selected >= 0 ? id + '-' + selected : undefined}
         onKeyDown={e => {
@@ -70,7 +70,7 @@ export function SearchBar({ defaultValue = '', autoFocus, onNavigate, size = 'md
           if (open && selected >= 0 && e.key === 'Enter' && hits[selected]) { e.preventDefault(); navigate(hits[selected]) }
         }}
         className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none" />
-      <button type="submit" className="mr-1 rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Търси</button>
+      <button type="submit" className="mr-1 rounded-lg bg-gold px-5 py-2.5 text-sm font-semibold text-white hover:bg-gold-hover">Търси</button>
     </form>
     {open && hits.length > 0 && <div id={id} role="listbox" className={inlineSuggestions
       ? 'mt-2 max-h-[50vh] overflow-y-auto rounded-xl border border-line bg-white'
