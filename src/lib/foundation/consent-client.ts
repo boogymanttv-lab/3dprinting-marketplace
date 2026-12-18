@@ -1,4 +1,4 @@
-import { CONSENT_TEXT_VERSION } from './consent'
+const BROWSER_TEXT_VERSION = '2026-12-v2'
 
 const VISITOR_KEY = '3dprintingbg:visitor'
 
@@ -20,6 +20,16 @@ export function reportAnalyticsConsent(previous: 'granted' | 'denied' | null, ch
   const decision = choice === 'denied' && previous === 'granted' ? 'withdrawn' : choice
   void fetch('/api/consent', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-    body: JSON.stringify({ visitorId: id, purposes: ['analytics'], decision, textVersion: CONSENT_TEXT_VERSION, source: previous ? 'settings' : 'banner' }),
+    body: JSON.stringify({ visitorId: id, purposes: ['analytics'], decision, textVersion: BROWSER_TEXT_VERSION, source: previous ? 'settings' : 'banner' }),
+  }).catch(() => {})
+}
+
+export function reportOptionalConsent(purpose: 'advertising' | 'personalization', previous: boolean, choice: boolean, saved: boolean) {
+  const id = visitorId()
+  if (!id || (saved && previous === choice)) return
+  const decision = choice ? 'granted' : previous ? 'withdrawn' : 'denied'
+  void fetch('/api/consent', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+    body: JSON.stringify({ visitorId: id, purposes: [purpose], decision, textVersion: BROWSER_TEXT_VERSION, source: saved ? 'settings' : 'banner' }),
   }).catch(() => {})
 }

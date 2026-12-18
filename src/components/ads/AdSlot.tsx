@@ -2,12 +2,11 @@
 
 import { getImageProps } from 'next/image'
 import { useEffect, useRef } from 'react'
-import { analyticsEnabled, getAnalyticsConsent } from '@/lib/analytics'
-import { adMeasurementAllowed, type PublicAd } from '@/lib/ads'
+import { browserCookieAllowed } from '@/lib/browser-privacy'
+import { type PublicAd } from '@/lib/ads'
 
-/** Measurement respects the consent mechanism: with analytics configured it needs an explicit "granted"; without it nothing identifying is stored anyway. */
 function measurementAllowed() {
-  return adMeasurementAllowed(analyticsEnabled, getAnalyticsConsent())
+  return browserCookieAllowed('advertising')
 }
 
 function send(id: string, kind: 'impression' | 'click') {

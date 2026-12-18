@@ -28,7 +28,7 @@ export function EmailComposer({ allCount, sellersCount, buyersCount }: Props) {
       const res = await fetch('/api/admin/email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subject, message, audience: target }),
+        body: JSON.stringify({ subject, message, audience: target, expectedCount: count }),
       })
       const data = await res.json()
       if (!res.ok) setResult({ ok: false, text: data.error || 'Грешка при изпращане.' })
@@ -90,7 +90,7 @@ export function EmailComposer({ allCount, sellersCount, buyersCount }: Props) {
           style={{ background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)', opacity: loading ? 0.6 : 1 }}>
           Прати тест на мен
         </button>
-        <button onClick={() => send(audience)} disabled={loading}
+        <button onClick={() => send(audience)} disabled={loading || count === 0}
           className="px-5 py-2.5 rounded-xl text-sm font-bold"
           style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', opacity: loading ? 0.6 : 1 }}>
           {loading ? 'Изпращане...' : `Изпрати на ${count}`}

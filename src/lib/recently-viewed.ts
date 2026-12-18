@@ -1,6 +1,8 @@
 // "Наскоро разгледани" — чисто клиентска функционалност (localStorage),
 // без база данни. Пази последните няколко разгледани обяви на устройството.
 
+import { browserCookieAllowed, RECENTLY_VIEWED_KEY } from './browser-privacy'
+
 export interface RecentlyViewedItem {
   id: string
   title: string
@@ -11,10 +13,11 @@ export interface RecentlyViewedItem {
   viewedAt: number
 }
 
-const STORAGE_KEY = 'recently-viewed-listings'
+const STORAGE_KEY = RECENTLY_VIEWED_KEY
 const MAX_ITEMS = 12
 
 export function getRecentlyViewed(): RecentlyViewedItem[] {
+  if (!browserCookieAllowed('functional')) return []
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return []
@@ -26,6 +29,7 @@ export function getRecentlyViewed(): RecentlyViewedItem[] {
 }
 
 export function addRecentlyViewed(item: Omit<RecentlyViewedItem, 'viewedAt'>): void {
+  if (!browserCookieAllowed('functional')) return
   try {
     const existing = getRecentlyViewed().filter(i => i.id !== item.id)
     const updated = [{ ...item, viewedAt: Date.now() }, ...existing].slice(0, MAX_ITEMS)

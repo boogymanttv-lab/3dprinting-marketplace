@@ -31,15 +31,17 @@ export async function POST(request: Request) {
     recipients = [user.email]
     unsub = new Map([[user.email, `${process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'}/account/privacy`]])
   } else {
-    const { data: profiles } = await admin
+    const { data: profiles, error: profileError } = await admin
       .from('profiles')
       .select('id, email')
       .eq('is_deactivated', false)
       .not('email', 'is', null)
 
+    if (profileError) return NextResponse.json({ error: 'Аудиторията не може да бъде проверена.' }, { status: 503 })
     let ids = new Set((profiles ?? []).map(p => p.id as string))
     if (audience === 'sellers' || audience === 'buyers') {
-      const { data: shops } = await admin.from('shops').select('owner_id')
+      const { data: shops, error: shopError } = await admin.from('shops').select('owner_id')
+      if (shopError) return NextResponse.json({ error: 'Аудиторията не може да бъде проверена.' }, { status: 503 })
       const owners = new Set((shops ?? []).map(s => s.owner_id))
       ids = new Set([...ids].filter(id => (audience === 'sellers' ? owners.has(id) : !owners.has(id))))
     }
@@ -47,11 +49,13 @@ export async function POST(request: Request) {
     // turn this off: sendBroadcast itself refuses a recipient without a link. Transactional mail does not use this route.
     const origin = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
     if (!unsubscribeUrl(origin, user.id)) return NextResponse.json({ error: 'Липсва настройка за отписване (PRINTINGBG_UNSUBSCRIBE_SECRET).' }, { status: 409 })
-    const { data: opted } = await admin.rpc('marketing_recipients')
+    const { data: opted, error: consentError } = await admin.rpc('marketing_recipients')
+    if (consentError) return NextResponse.json({ error: 'Съгласията не могат да бъдат проверени.' }, { status: 503 })
     let pool = ((opted ?? []) as { user_id: string; email: string }[]).filter(p => ids.has(p.user_id))
     unsub = new Map(pool.map(p => [p.email, unsubscribeUrl(origin, p.user_id)!]))
     pool = pool.filter(p => unsub!.has(p.email))
     recipients = [...new Set(pool.map(p => p.email))]
+    if (body.expectedCount !== recipients.length) return NextResponse.json({ error: 'Броят на получателите се промени. Обнови страницата.' }, { status: 409 })
   }
 
   if (recipients.length === 0) return NextResponse.json({ error: 'Няма получатели.' }, { status: 400 })

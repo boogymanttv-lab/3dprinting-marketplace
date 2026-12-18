@@ -61,7 +61,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   let myShop: { id: string } | null = null
   let myOffer: { id: string } | null = null
   if (user && !isBuyer) {
-    const { data: shop } = await supabase.from('my_shop').select('id').eq('owner_id', user.id).maybeSingle()
+    const { data: shop } = await supabase.from('my_shop').select('id').maybeSingle()
     myShop = shop
     if (shop) {
       const { data: offer } = await supabase

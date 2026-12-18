@@ -12,6 +12,9 @@ export async function POST(request: Request) {
   const input = parseConsentInput(body)
   if (!input) return NextResponse.json({ error: 'Invalid' }, { status: 400 })
   const { data: { user } } = await (await createClient()).auth.getUser()
+  if (input.purposes.includes('marketing_email') && (!user || input.purposes.length !== 1 || input.source !== 'account')) {
+    return NextResponse.json({ error: 'Marketing preference requires an account' }, { status: 403 })
+  }
   if (!user && !input.visitorId) return NextResponse.json({ error: 'Invalid' }, { status: 400 })
   const { error } = await createAdminClient().rpc('consent_record', {
     p_visitor: input.visitorId, p_subject: user?.id ?? null, p_purposes: input.purposes,

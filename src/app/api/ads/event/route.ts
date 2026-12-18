@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createHmac } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
+import { optionalCookieAllowed } from '@/lib/browser-privacy'
 import { createRateLimiter, visitorKey } from '@/lib/ads'
 
 // Ad counters. Protection against manipulation (005J):
@@ -14,6 +15,7 @@ const perCampaign = createRateLimiter(600, 60_000)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function POST(request: Request) {
+  if (!optionalCookieAllowed('advertising', request.headers.get('cookie') ?? '')) return new NextResponse(null, { status: 204 })
   const length = Number(request.headers.get('content-length') ?? '0')
   if (length > 512) return new NextResponse(null, { status: 413 })
   const body = await request.json().catch(() => null) as { id?: unknown; kind?: unknown } | null

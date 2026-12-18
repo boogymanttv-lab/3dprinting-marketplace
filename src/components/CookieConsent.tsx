@@ -2,68 +2,75 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
-import { analyticsEnabled, getAnalyticsConsent, saveAnalyticsConsent, subscribeToAnalyticsConsent } from '@/lib/analytics'
+import { getAnalyticsConsent, saveAnalyticsConsent, subscribeToAnalyticsConsent } from '@/lib/analytics'
+import { browserCookieAllowed, saveBrowserPrivacy } from '@/lib/browser-privacy'
+import { reportOptionalConsent } from '@/lib/foundation/consent-client'
 
-const SETTINGS_EVENT = '3dprintingbg:cookie-settings'
+const SETTINGS = '3dprintingbg:cookie-settings'
+const button = 'min-h-10 rounded-lg border border-line-strong px-3 py-2 text-sm font-semibold text-ink hover:border-ink focus-visible:outline-2'
+const initial = () => ({
+  functional: browserCookieAllowed('functional'),
+  analytics: getAnalyticsConsent() === 'granted',
+  advertising: browserCookieAllowed('advertising'),
+})
+type Choice = ReturnType<typeof initial>
+const categories = [
+  ['functional', 'Функционални', 'На това устройство се помнят до 12 разгледани обяви (до оттегляне или изчистване на браузъра) и последният раздел в таблото (30 дни).'],
+  ['analytics', 'Аналитични', 'Google Analytics 4 измерва посещенията. Google Analytics използва printingbg_ga и printingbg_ga_* с до 180 дни съхранение според настройката на сайта.'],
+  ['advertising', 'Маркетингови и рекламни', '3DPrintingBG измерва показвания и кликвания върху реклами. Записът ad:imp:* е само за текущата сесия; дневният сървърен идентификатор се изчиства след три дни.'],
+] as const
 
 export function CookieSettingsButton() {
-  if (!analyticsEnabled) return null
-  return (
-    <button type="button" className="cursor-pointer text-sm text-muted transition-colors hover:text-ink"
-      onClick={() => window.dispatchEvent(new Event(SETTINGS_EVENT))}>
-      Настройки на бисквитките
-    </button>
-  )
+  return <button type="button" className="text-sm text-muted hover:text-ink"
+    onClick={() => window.dispatchEvent(new Event(SETTINGS))}>Настройки на бисквитките</button>
 }
 
 export function CookieConsent() {
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settings, setSettings] = useState<Choice | null>(null)
   const [ready, setReady] = useState(false)
   const consent = useSyncExternalStore(subscribeToAnalyticsConsent, getAnalyticsConsent, () => null)
-
   useEffect(() => {
-    function openSettings() { setSettingsOpen(true) }
-    window.addEventListener(SETTINGS_EVENT, openSettings)
-    // Keep the floating banner out of the server HTML until the saved choice is known.
+    const open = () => setSettings(initial())
+    window.addEventListener(SETTINGS, open)
     const frame = requestAnimationFrame(() => setReady(true))
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener(SETTINGS_EVENT, openSettings)
-    }
+    return () => { window.removeEventListener(SETTINGS, open); cancelAnimationFrame(frame) }
   }, [])
+  if (!ready || (consent && !settings)) return null
 
-  if (!analyticsEnabled || !ready || (consent && !settingsOpen)) return null
+  function save(choice: Choice) {
+    const previous = initial()
+    reportOptionalConsent('personalization', previous.functional, choice.functional, !!consent)
+    reportOptionalConsent('advertising', previous.advertising, choice.advertising, !!consent)
+    saveBrowserPrivacy(choice.functional, choice.advertising)
+    saveAnalyticsConsent(choice.analytics ? 'granted' : 'denied')
+    setSettings(null)
+  }
 
-  return (
-    <section aria-label="Настройки на бисквитките"
-      className="fixed bottom-0 left-0 right-0 z-[200] p-4 md:pb-4 pb-24"
-      style={{ background: 'transparent' }}
-    >
-      <div
-        className="max-w-3xl mx-auto rounded-xl border border-line bg-white p-4 md:p-5 shadow-overlay flex flex-col md:flex-row items-start md:items-center gap-4"
-      >
-        <p className="text-sm flex-1" style={{ color: 'var(--text)' }}>
-          Необходимите бисквитки поддържат входа и сесиите. С твое съгласие използваме Google Analytics, за да измерваме посещенията и действията в сайта. Можеш да промениш избора си по всяко време. Прочети повече в{' '}
-          <Link href="/privacy" className="font-medium text-ink underline underline-offset-2">
-            Политиката за поверителност
-          </Link>.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => { saveAnalyticsConsent('denied'); setSettingsOpen(false) }}
-            className="h-10 px-4 rounded-lg border border-line-strong bg-white text-sm font-semibold text-ink cursor-pointer hover:border-ink">
-            Отказвам аналитични
-          </button>
-          <button type="button" onClick={() => { saveAnalyticsConsent('granted'); setSettingsOpen(false) }}
-            className="h-10 px-4 rounded-lg border border-line-strong bg-white text-sm font-semibold text-ink cursor-pointer hover:border-ink">
-            Приемам аналитични
-          </button>
-          {settingsOpen && consent && (
-            <button type="button" onClick={() => setSettingsOpen(false)} className="px-2 text-sm cursor-pointer" style={{ color: 'var(--muted)' }}>
-              Затвори
-            </button>
-          )}
-        </div>
+  return <section aria-label="Настройки на бисквитките" className="fixed inset-x-0 bottom-0 z-[200] p-4 pb-24 md:pb-4">
+    <div className="mx-auto max-h-[60dvh] max-w-3xl space-y-3 overflow-y-auto rounded-xl border border-line bg-white p-4 shadow-overlay md:p-5">
+      <p className="text-sm text-ink">Избираш кои незадължителни технологии да използва сайтът. Можеш да промениш избора по всяко време.{' '}
+        <Link href="/privacy" className="underline">Политика за поверителност</Link></p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={button} onClick={() => save({ functional: true, analytics: true, advertising: true })}>Приеми всички</button>
+        <button type="button" className={button} onClick={() => save({ functional: false, analytics: false, advertising: false })}>Откажи незадължителните</button>
+        <button type="button" className={button} aria-expanded={!!settings} onClick={() => setSettings(initial())}>Персонализирай настройките</button>
       </div>
-    </section>
-  )
+      {settings && <div className="space-y-3 border-t border-line pt-3">
+        <details className="text-sm"><summary className="font-semibold">Строго необходими · винаги активни</summary>
+          <p>Supabase съхранява сесията според срока на входа. 3DPrintingBG пази количката на устройството до изчистване, избора ти в printingbg_privacy_v1 за 180 дни и аналитичния избор локално до промяна.</p>
+        </details>
+        {categories.map(([key, title, description]) => <div key={key} className="space-y-1">
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" checked={settings[key]} onChange={event => {
+              const enabled = event.target.checked
+              setSettings(previous => previous && ({ ...previous, [key]: enabled }))
+            }} />{title}
+          </label>
+          <details className="text-sm text-muted"><summary>Технологии, доставчици и срокове</summary>{description}</details>
+        </div>)}
+        <button type="button" className={button} onClick={() => save(settings)}>Запази избора</button>
+        {consent && <button type="button" className={button} onClick={() => setSettings(null)}>Затвори</button>}
+      </div>}
+    </div>
+  </section>
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { CONSENT_TEXT_VERSION } from '@/lib/foundation/consent'
 import { safeInternalPath } from '@/lib/safe-redirect'
 
 import { trackAnalytics } from '@/lib/analytics'
@@ -18,6 +19,7 @@ export default function RegisterPage() {
   const [step, setStep] = useState<'form' | 'verify'>('form')
   const [form, setForm] = useState({ full_name: '', email: '', password: '', confirm: '' })
   const [agreed, setAgreed] = useState(false)
+  const [marketing, setMarketing] = useState(false)
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -112,8 +114,14 @@ export default function RegisterPage() {
             <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[#0A0A0A]" />
             <span>
               Съгласен съм с <Link href="/terms" target="_blank" className="font-medium text-ink underline underline-offset-2">Общите условия</Link> и{' '}
-              <Link href="/privacy" target="_blank" className="font-medium text-ink underline underline-offset-2">Политиката за поверителност</Link>, включително използването на бисквитки.
+              <Link href="/privacy" target="_blank" className="font-medium text-ink underline underline-offset-2">Политиката за поверителност</Link>.
             </span>
+          </label>
+
+          <label className="flex items-start gap-3 text-sm text-muted">
+            <input type="checkbox" checked={marketing} onChange={event => setMarketing(event.target.checked)}
+              className="mt-0.5 size-4 shrink-0 accent-[#0A0A0A]" />
+            Желая да получавам новини, предложения и информация за новите функционалности на 3DPrintingBG.
           </label>
 
           <Turnstile onVerify={setCaptchaToken} onExpire={() => setCaptchaToken(null)} resetKey={captchaReset} />
@@ -123,13 +131,13 @@ export default function RegisterPage() {
           </Button>
         </form>
       ) : (
-        <VerifyStep email={form.email} onBack={() => setStep('form')} />
+        <VerifyStep email={form.email} marketing={marketing} onBack={() => setStep('form')} />
       )}
     </AuthShell>
   )
 }
 
-function VerifyStep({ email, onBack }: { email: string; onBack: () => void }) {
+function VerifyStep({ email, marketing, onBack }: { email: string; marketing: boolean; onBack: () => void }) {
   const router = useRouter()
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
@@ -156,9 +164,8 @@ function VerifyStep({ email, onBack }: { email: string; onBack: () => void }) {
     setLoading(true)
     const supabase = createClient()
     const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: 'signup' })
-    setLoading(false)
-
     if (error) {
+      setLoading(false)
       setError(error.message.includes('expired') || error.message.includes('invalid')
         ? 'Кодът е грешен или е изтекъл. Провери го отново или изпрати нов.'
         : error.message)
@@ -182,6 +189,16 @@ function VerifyStep({ email, onBack }: { email: string; onBack: () => void }) {
         if (data.claimed) dest = '/open-shop'
       }
     } catch {}
+
+    if (marketing && data.session) {
+      const result = await fetch('/api/consent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(6000),
+        body: JSON.stringify({ purposes: ['marketing_email'], decision: 'granted', textVersion: CONSENT_TEXT_VERSION, source: 'account' }),
+      }).catch(() => null)
+      if (!result?.ok) dest = '/account/privacy?marketing=retry'
+    }
 
     router.push(dest)
     router.refresh()

@@ -1,4 +1,5 @@
 import { getNotificationFeed } from '@/lib/notifications'
+import { BROWSER_PRIVACY_COOKIE } from '@/lib/browser-privacy'
 import { cookies } from 'next/headers'
 import type { ReactNode } from 'react'
 import { createClient } from '@/lib/supabase/server'
@@ -37,7 +38,7 @@ export async function DashboardShell({ children }: { children: ReactNode }) {
     ads: adsEnabled(),
     manufacturing: manufacturingEnabled(),
   }
-  const saved = store.get('dash_area')?.value
+  const saved = /^1[01]$/.test(store.get(BROWSER_PRIVACY_COOKIE)?.value ?? '') ? store.get('dash_area')?.value : undefined
   const initialArea: DashboardArea = saved === 'maker' || saved === 'admin' ? saved : 'buyer'
 
   return <DashboardFrame context={context} initialArea={initialArea}>{children}</DashboardFrame>

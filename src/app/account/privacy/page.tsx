@@ -4,15 +4,17 @@ import { ruleEnabled } from '@/lib/foundation/rules'
 import { PRIVACY_KINDS, PRIVACY_LABELS } from '@/lib/foundation/privacy'
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
 import { ActionForm } from '@/components/legal/ActionForm'
+import { CookieSettingsButton } from '@/components/CookieConsent'
 import { MarketingToggle } from '@/components/legal/PrivacyClient'
 
 export const dynamic = 'force-dynamic'
 const STATUS: Record<string, string> = { received: 'Получена', in_progress: 'В обработка', extended: 'Срокът е удължен', completed: 'Приключена', rejected: 'Отхвърлена' }
 // G2/G3/G4/G7 for the signed-in person: marketing choice (always available), own-data download and requests (while the privacy flow is on).
-export default async function AccountPrivacyPage() {
+export default async function AccountPrivacyPage({ searchParams }: { searchParams: Promise<{ marketing?: string }> }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?redirectTo=/account/privacy')
+  const retryMarketing = (await searchParams).marketing === 'retry'
   const flow = await ruleEnabled('privacy_requests')
   const [{ data: last }, { data: reqs }] = await Promise.all([
     supabase.from('consent_records').select('decision').eq('subject_id', user.id).eq('purpose', 'marketing_email').order('id', { ascending: false }).limit(1),
@@ -21,6 +23,8 @@ export default async function AccountPrivacyPage() {
   return (
     <div className="max-w-3xl">
       <DashboardHeader title="Поверителност" description="Твоите данни и избори." />
+      <section className={card}><CookieSettingsButton /></section>
+      {retryMarketing && <p role="status" className="mb-3 text-sm text-muted">Акаунтът е потвърден. Изборът за маркетингови имейли може да се запише оттук.</p>}
       <section className={card}><h2 className="mb-3 font-semibold text-ink">Маркетингови имейли</h2><MarketingToggle initial={last?.[0]?.decision === 'granted'} />
         <p className="mt-2 text-xs text-muted">По подразбиране не получаваш такива. Поръчки, плащания и известия за акаунта не зависят от този избор.</p></section>
       {flow && <>

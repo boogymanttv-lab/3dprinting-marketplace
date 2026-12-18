@@ -1,8 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { analyticsEnabled, getAnalyticsConsent } from '@/lib/analytics'
-import { adMeasurementAllowed } from '@/lib/ads'
+import { browserCookieAllowed } from '@/lib/browser-privacy'
 
 function send(id: string, kind: 'impression' | 'click') {
   const body = JSON.stringify({ id, kind })
@@ -22,13 +21,13 @@ export function SponsoredFrame({ campaignId, children, preview = false }: { camp
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(e => e.isIntersecting)) return
       observer.disconnect()
-      if (adMeasurementAllowed(analyticsEnabled, getAnalyticsConsent())) send(campaignId, 'impression')
+      if (browserCookieAllowed('advertising')) send(campaignId, 'impression')
     }, { threshold: 0.5 })
     observer.observe(node)
     return () => observer.disconnect()
   }, [campaignId, preview])
   return (
-    <div ref={ref} onClickCapture={() => { if (!preview && adMeasurementAllowed(analyticsEnabled, getAnalyticsConsent())) send(campaignId, 'click') }}>
+    <div ref={ref} onClickCapture={() => { if (!preview && browserCookieAllowed('advertising')) send(campaignId, 'click') }}>
       <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted">Реклама</p>
       {children}
     </div>

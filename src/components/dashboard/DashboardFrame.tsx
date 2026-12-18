@@ -11,6 +11,8 @@ import {
   type DashboardArea, type DashboardContext, type NavItem,
 } from './navigation'
 
+import { BROWSER_PRIVACY_EVENT, browserCookieAllowed } from '@/lib/browser-privacy'
+
 const AREA_COOKIE = 'dash_area'
 
 function NavLink({ item, active, compact }: { item: NavItem; active: boolean; compact?: boolean }) {
@@ -58,7 +60,12 @@ function Frame({ context, initialArea, children }: { context: DashboardContext; 
   }, [pathname, search])
 
   useEffect(() => {
-    document.cookie = `${AREA_COOKIE}=${area}; path=/; max-age=2592000; samesite=lax`
+    function saveArea() {
+      if (browserCookieAllowed('functional')) document.cookie = `${AREA_COOKIE}=${area}; path=/; max-age=2592000; samesite=lax`
+    }
+    saveArea()
+    window.addEventListener(BROWSER_PRIVACY_EVENT, saveArea)
+    return () => window.removeEventListener(BROWSER_PRIVACY_EVENT, saveArea)
   }, [area])
 
   const groups = navFor(area, context)
