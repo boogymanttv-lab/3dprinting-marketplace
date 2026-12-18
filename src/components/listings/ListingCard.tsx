@@ -35,7 +35,7 @@ export function ListingCard({ listing, list, index, headingLevel: Heading = 'h3'
     <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white shadow-xs transition-[border-color,box-shadow] hover:border-gold/40 hover:shadow-raised">
         <div className="relative flex aspect-[4/3] storefront-card-image shrink-0 items-center justify-center overflow-hidden bg-subtle">
           {mainImage ? (
-            <Image src={mainImage} alt={listing.title} fill
+            <Image src={mainImage} alt={listing.title} fill unoptimized={mainImage.startsWith("/")}
               sizes="(min-width: 1280px) 280px, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, calc((100vw - 48px) / 2)"
               className="object-cover transition-transform duration-500 group-hover:scale-[1.02]" />
           ) : (

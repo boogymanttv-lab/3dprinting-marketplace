@@ -26,8 +26,8 @@ export function Choice<T extends string>({ label, value, options, onChange, clas
     <div role="radiogroup" aria-label={label} className={cn('flex flex-wrap gap-2', className)}>
       {options.map(opt => (
         <button key={opt.key} type="button" role="radio" aria-checked={value === opt.key} onClick={() => onChange(opt.key)}
-          className={cn('h-10 flex-1 rounded-lg border px-3 text-sm font-medium transition-colors',
-            value === opt.key ? 'border-ink bg-ink text-white' : 'border-line-strong bg-white text-ink hover:border-ink')}>
+          className={cn('min-h-11 flex-1 rounded-md border px-3 text-sm font-medium transition-colors',
+            value === opt.key ? 'border-gold bg-gold-soft text-gold' : 'border-line-strong bg-white text-ink hover:border-ink')}>
           {opt.label}
         </button>
       ))}

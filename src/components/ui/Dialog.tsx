@@ -65,14 +65,14 @@ export function Dialog({ open, onClose, title, description, children, footer, va
         <div
           className={cn(
             'flex flex-col bg-white shadow-overlay',
-            variant === 'center' && 'rounded-xl border border-line',
+            variant === 'center' && 'rounded-lg border border-line',
             variant === 'sheet' && 'h-full border-l border-line',
             className,
           )}
         >
-          <div className="flex items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-6">
+          <div className="flex items-start justify-between gap-4 border-b border-line px-5 pt-4 pb-4 sm:px-6">
             <div>
-              <h2 id={titleId} className="text-lg font-semibold text-ink">{title}</h2>
+              <h2 id={titleId} className="text-lg font-bold text-ink">{title}</h2>
               {description && <p id={descriptionId} className="mt-1 text-sm text-muted">{description}</p>}
             </div>
             <button
@@ -84,7 +84,7 @@ export function Dialog({ open, onClose, title, description, children, footer, va
               <X size={18} aria-hidden="true" />
             </button>
           </div>
-          {children && <div className={cn('px-5 pb-5 sm:px-6', variant === 'sheet' && 'flex-1 overflow-y-auto')}>{children}</div>}
+          {children && <div className={cn('px-5 pt-4 pb-5 sm:px-6', variant === 'sheet' && 'flex-1 overflow-y-auto')}>{children}</div>}
           {footer && (
             <div className="flex flex-col-reverse gap-2 border-t border-line px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
               {footer}

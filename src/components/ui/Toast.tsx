@@ -60,7 +60,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={item.id}
             className={cn(
-              'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line bg-white p-4 shadow-overlay',
+              'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-lg border border-line border-l-[3px] border-l-gold bg-white p-4 shadow-overlay',
             )}
           >
             <span className="mt-0.5">{icons[item.tone]}</span>

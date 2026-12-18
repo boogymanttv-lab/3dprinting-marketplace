@@ -198,7 +198,7 @@ function MessagesContent() {
   const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('') || '?'
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-4rem)] max-w-6xl flex-col px-4 py-6">
+    <div className="mx-auto flex h-[min(70dvh,720px)] min-h-[380px] max-w-6xl flex-col">
       <div className="mb-4 flex items-end justify-between gap-4">
         <div>
           <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-ink">Съобщения</h1>
@@ -234,7 +234,7 @@ function MessagesContent() {
               return (
                 <li key={conv.id}>
                   <button type="button" onClick={() => setActiveConv(conv)} aria-current={isActive ? 'true' : undefined}
-                    className={`flex w-full items-start gap-3 border-b border-line px-4 py-3.5 text-left transition-colors ${isActive ? 'bg-subtle' : 'hover:bg-subtle/60'}`}>
+                    className={`flex w-full items-start gap-3 border-b border-line px-4 py-3.5 text-left transition-colors ${isActive ? 'bg-gold-soft' : 'hover:bg-subtle/60'}`}>
                     <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-subtle text-xs font-semibold text-muted ring-1 ring-line">{initials(nameOf(conv))}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
@@ -288,7 +288,7 @@ function MessagesContent() {
                 return (
                   <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
                     <div className={`flex max-w-[80%] flex-col gap-1 sm:max-w-[70%] ${isMe ? 'items-end' : 'items-start'}`}>
-                      <p className={`whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${isMe ? 'rounded-br-md bg-ink text-white' : 'rounded-bl-md border border-line bg-white text-ink'}`}>{msg.content}</p>
+                      <p className={`whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${isMe ? 'rounded-br-md bg-gold text-white' : 'rounded-bl-md border border-line bg-white text-ink'}`}>{msg.content}</p>
                       <time className="px-1 text-[11px] text-muted">{formatRelativeTime(msg.created_at)}</time>
                     </div>
                   </div>
@@ -302,7 +302,7 @@ function MessagesContent() {
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
                 className="max-h-32 min-h-11 flex-1 resize-none rounded-lg border border-line-strong bg-white px-3.5 py-2.5 text-[15px] text-ink placeholder:text-muted/80 focus:border-ink focus:outline-none focus:ring-4 focus:ring-gold/15" />
               <button type="submit" disabled={sending || !newMsg.trim()} aria-label="Изпрати"
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-ink text-white transition-opacity disabled:opacity-40">
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-gold text-white transition-opacity disabled:opacity-40">
                 <Send size={17} aria-hidden="true" />
               </button>
             </form>

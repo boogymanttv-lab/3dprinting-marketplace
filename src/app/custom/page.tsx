@@ -53,9 +53,9 @@ export default async function CustomPage() {
           <SectionHeader id="custom-steps" eyebrow="Процес" title="Как протича" />
           <ol className="grid gap-4 md:grid-cols-3">
             {REQUEST_STEPS.map((step, index) => (
-              <li key={step.title} className="rounded-xl border border-line bg-white p-6 shadow-card">
+              <li key={step.title} className="border-t-2 border-gold/40 pt-5 pr-4">
                 <div className="mb-6 flex items-center justify-between">
-                  <span className="inline-flex size-11 items-center justify-center rounded-lg bg-sand text-ink"><step.icon size={20} strokeWidth={1.6} aria-hidden="true" /></span>
+                  <span className="inline-flex size-10 items-center justify-center rounded-md bg-gold-soft text-gold"><step.icon size={20} strokeWidth={1.6} aria-hidden="true" /></span>
                   <span className="font-mono text-sm text-muted" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
                 </div>
                 <h3 className="text-lg font-semibold text-ink"><span className="sr-only">Стъпка {index + 1}: </span>{step.title}</h3>

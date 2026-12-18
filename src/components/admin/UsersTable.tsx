@@ -57,7 +57,7 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-white">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="responsive-record-table w-full text-sm">
           <thead>
             <tr className="border-b border-line last:border-0">
               {['Потребител', 'Имейл', 'Статус', 'Роля', 'Регистриран', ''].map(h => (
@@ -68,11 +68,11 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
           <tbody>
             {users.map(u => (
               <tr key={u.id} className="border-b border-line last:border-0">
-                <td className="px-4 py-3">
+                <td data-label="Потребител" className="px-4 py-3">
                   <div className="font-semibold">{u.full_name || '—'}</div>
                   {u.has_shop && <span className="text-xs text-gold">има магазин</span>}
                 </td>
-                <td className="px-4 py-3">
+                <td data-label="Имейл" className="px-4 py-3">
                   <div className="flex items-center gap-1.5">
                     {u.email_confirmed
                       ? <CheckCircle2 size={14} className="text-success" />
@@ -80,7 +80,7 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
                     <span className="text-muted">{u.email}</span>
                   </div>
                 </td>
-                <td className="px-4 py-3">
+                <td data-label="Статус" className="px-4 py-3">
                   {u.is_deactivated ? (
                     <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full" style={{ background: 'rgba(234,179,8,0.12)', color: 'var(--warning)' }}>
                       <PauseCircle size={12} /> Деактивиран
@@ -91,7 +91,7 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
                     </span>
                   )}
                 </td>
-                <td className="px-4 py-3">
+                <td data-label="Роля" className="px-4 py-3">
                   {isSuperAdmin ? (
                     <select
                       value={u.role}
@@ -107,10 +107,10 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
                     <span className="text-xs font-semibold text-muted">{ROLE_LABELS[u.role]}</span>
                   )}
                 </td>
-                <td className="px-4 py-3 text-muted">
+                <td data-label="Регистриран" className="px-4 py-3 text-muted">
                   {new Date(u.created_at).toLocaleDateString('bg-BG')}
                 </td>
-                <td className="px-4 py-3">
+                <td data-label="Действия" className="px-4 py-3">
                   {u.id !== viewerId && (
                     <div className="flex items-center gap-1.5">
                       <button

@@ -165,7 +165,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   )
 
   return (
-    <div className="pt-8 pb-16 md:pt-12 md:pb-24">
+    <div className="catalog-page pt-6 pb-12 md:pt-8 md:pb-16">
       <Container>
         <nav aria-label="Навигация" className="mb-5 text-sm text-muted">
           <ol className="flex flex-wrap items-center gap-1.5">
@@ -176,7 +176,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
           </ol>
         </nav>
 
-        <header className="mb-6 flex flex-col gap-4 border-b border-line pb-6 lg:flex-row lg:items-end lg:justify-between">
+        <header className="catalog-heading mb-6 flex flex-col gap-4 border-b border-line pb-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <p className="eyebrow mb-2">Маркетплейс</p>
             <h1 className="text-3xl leading-tight font-semibold text-ink md:text-4xl">{title}</h1>
@@ -190,7 +190,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[260px_1fr] lg:gap-10">
           <aside className="hidden lg:block" aria-label="Филтри">
-            <div className="sticky top-[calc(var(--header-h)+24px)] rounded-xl border border-line bg-white p-5">
+            <div className="catalog-filter-panel sticky top-[calc(var(--header-h)+24px)] rounded-lg border border-line bg-white p-5">
               <h2 className="mb-4 text-base font-semibold text-ink">Филтри</h2>
               {filterForm('desktop')}
             </div>

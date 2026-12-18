@@ -195,8 +195,11 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
       </div>
     )}
     <div className="overflow-hidden rounded-xl border border-line bg-white">
+      {isSuperAdmin && <label className="flex items-center gap-2 border-b border-line px-4 py-3 text-sm md:hidden">
+        <input type="checkbox" checked={allSelected} onChange={toggleAll} className="accent-gold" /> Маркирай всички
+      </label>}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="responsive-record-table w-full text-sm">
           <thead>
             <tr className="border-b border-line last:border-0">
               {isSuperAdmin && (
@@ -214,14 +217,14 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
             {shops.map(shop => (
               <tr key={shop.id} style={{ borderBottom: '1px solid var(--border)', background: selected.has(shop.id) ? 'rgba(122,90,30,0.05)' : undefined }}>
                 {isSuperAdmin && (
-                  <td className="px-4 py-3">
+                  <td data-label="Избор" className="px-4 py-3">
                     <input type="checkbox" checked={selected.has(shop.id)} onChange={() => toggleOne(shop.id)}
                       className="accent-orange-500" />
                   </td>
                 )}
-                <td className="px-4 py-3 font-semibold">{shop.name}</td>
-                <td className="px-4 py-3 text-muted">{shop.owner_email ?? '—'}</td>
-                <td className="px-4 py-3">
+                <td data-label="Магазин" className="px-4 py-3 font-semibold">{shop.name}</td>
+                <td data-label="Собственик" className="px-4 py-3 text-muted">{shop.owner_email ?? '—'}</td>
+                <td data-label="План" className="px-4 py-3">
                   {isSuperAdmin && editingId === shop.id ? (
                     <div className="space-y-1.5" style={{ minWidth: 190 }}>
                       <select
@@ -286,8 +289,8 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                     </div>
                   )}
                 </td>
-                <td className="px-4 py-3 text-muted">{shop.city ?? '—'}</td>
-                <td className="px-4 py-3">
+                <td data-label="Град" className="px-4 py-3 text-muted">{shop.city ?? '—'}</td>
+                <td data-label="Статус" className="px-4 py-3">
                   <span className="text-xs px-2 py-1 rounded-full"
                     style={{
                       background: shop.is_active ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
@@ -296,7 +299,7 @@ export function ShopsTable({ shops, plans, isSuperAdmin }: {
                     {shop.is_active ? 'Активен' : 'Неактивен'}
                   </span>
                 </td>
-                <td className="px-4 py-3">
+                <td data-label="Подробности" className="px-4 py-3">
                   <Link href={`/stores/${shop.slug}`} target="_blank"
                     className="text-xs font-semibold text-gold">
                     Виж →

@@ -180,7 +180,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 md:py-10">
+    <div className="listing-detail mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-10 md:py-8">
       {!l.is_request_order && <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd).replace(/</g, '\\u003c') }}
@@ -206,7 +206,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         <span className="max-w-[240px] truncate text-ink" aria-current="page">{l.title}</span>
       </nav>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-8">
         <div className="space-y-10">
           <ImageGallery images={l.images ?? []} title={l.title} />
 
@@ -234,7 +234,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-xl border border-line bg-white p-6">
+          <div className="listing-panel rounded-lg border border-line bg-white p-5 sm:p-6">
             {l.category && <p className="eyebrow mb-2">{l.category.name}</p>}
             <p className="eyebrow mb-2">Обява</p>
             <h1 className="text-[24px] leading-snug font-semibold tracking-[-0.01em] text-ink">{l.title}</h1>
@@ -258,7 +258,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4"><FavoriteButton listingId={l.id} variant="labeled" /><ShareButton url={shareUrl} /></div>
           </div>
 
-          <div className="rounded-xl border border-line bg-white p-6">
+          <div className="listing-panel rounded-lg border border-line bg-white p-5 sm:p-6">
             <div className="flex items-center gap-3">
               <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-subtle">
                 {l.shop.logo_url && <Image src={l.shop.logo_url} alt={`${l.shop.name} лого`} fill sizes="48px" className="object-cover" />}

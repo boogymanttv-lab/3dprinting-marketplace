@@ -54,11 +54,11 @@ export default function HelpPage() {
           {GROUPS.map(group => (
             <section key={group.title} aria-labelledby={`help-${group.title}`}>
               <h2 id={`help-${group.title}`} className="mb-5 text-xl font-semibold text-ink">{group.title}</h2>
-              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
                 {group.items.map(item => (
                   <li key={item.href}>
-                    <Link href={item.href} className="group flex h-full gap-4 rounded-xl border border-line bg-white p-5 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-raised">
-                      <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-sand text-ink"><item.icon size={18} strokeWidth={1.6} aria-hidden="true" /></span>
+                    <Link href={item.href} className="group flex h-full gap-3 border-t border-line py-4 hover:text-gold">
+                      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-gold-soft text-gold"><item.icon size={18} strokeWidth={1.6} aria-hidden="true" /></span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-2 font-semibold text-ink">{item.title}<ArrowUpRight size={16} className="text-muted group-hover:text-ink" aria-hidden="true" /></span>
                         <span className="mt-1 block text-sm text-muted">{item.text}</span>

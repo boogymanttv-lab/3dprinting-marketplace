@@ -20,7 +20,7 @@ export function Skeleton({ className }: { className?: string }) {
 /** Skeleton shaped like a product card, for catalog grids. */
 export function CardSkeleton() {
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-white" aria-hidden="true">
+    <div className="overflow-hidden rounded-lg border border-line bg-white" aria-hidden="true">
       <Skeleton className="aspect-[4/3] rounded-none" />
       <div className="space-y-2 p-4">
         <Skeleton className="h-4 w-4/5" />
@@ -43,11 +43,11 @@ interface StateProps {
 /** Nothing to show yet: explain why and offer the next step. */
 export function EmptyState({ title, description, action, icon, className }: StateProps) {
   return (
-    <div className={cn('flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-subtle px-5 py-9 text-center sm:py-12', className)}>
+    <div className={cn('flex flex-col items-center rounded-lg border border-line bg-white px-5 py-8 text-center sm:py-12', className)}>
       <span className="mb-3 inline-flex size-10 items-center justify-center rounded-lg border border-line bg-white text-muted">
         {icon ?? <Inbox size={20} aria-hidden="true" />}
       </span>
-      <h3 className="text-base font-semibold text-ink">{title}</h3>
+      <h3 className="text-base font-bold text-ink">{title}</h3>
       {description && <p className="mt-1.5 max-w-sm text-sm text-muted">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
@@ -57,11 +57,11 @@ export function EmptyState({ title, description, action, icon, className }: Stat
 /** Something failed: say what, without technical detail, and offer a retry. */
 export function ErrorState({ title, description, action, className }: Omit<StateProps, 'icon'>) {
   return (
-    <div role="alert" className={cn('flex flex-col items-center rounded-xl border border-line bg-white px-6 py-14 text-center', className)}>
+    <div role="alert" className={cn('flex flex-col items-center rounded-lg border border-line bg-white px-6 py-14 text-center', className)}>
       <span className="mb-4 inline-flex size-11 items-center justify-center rounded-full bg-danger-soft text-danger">
         <AlertTriangle size={20} aria-hidden="true" />
       </span>
-      <h3 className="text-base font-semibold text-ink">{title}</h3>
+      <h3 className="text-base font-bold text-ink">{title}</h3>
       {description && <p className="mt-1.5 max-w-sm text-sm text-muted">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>

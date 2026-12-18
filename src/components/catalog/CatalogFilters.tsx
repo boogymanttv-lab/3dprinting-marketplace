@@ -31,7 +31,7 @@ export function CatalogFilterForm({ idPrefix, filters, facets, categories, subca
   const subs = parent ? subcategories.filter(sub => sub.parent_id === parent.id) : []
   const subChip = (active: boolean) => cn(
     'inline-flex h-8 items-center rounded-md border px-3 text-[12px] font-medium transition-colors',
-    active ? 'border-ink bg-sand text-ink' : 'border-line bg-white text-muted hover:border-line-strong hover:text-ink',
+    active ? 'border-gold bg-gold-soft text-gold' : 'border-line bg-white text-muted hover:border-line-strong hover:text-ink',
   )
 
   return (
@@ -109,7 +109,7 @@ export function CatalogFilterForm({ idPrefix, filters, facets, categories, subca
       )}
 
       <div className="flex flex-col gap-2 pt-1">
-        <button type="submit" className="inline-flex h-11 items-center justify-center rounded-lg bg-ink px-4 text-sm font-medium text-white transition-colors hover:bg-ink-soft">
+        <button type="submit" className="inline-flex h-11 items-center justify-center rounded-lg bg-gold px-4 text-sm font-semibold text-white transition-colors hover:bg-gold-hover">
           Покажи резултатите
         </button>
         <Link href={catalogUrl({ q: filters.q })}

@@ -127,10 +127,10 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
   const control = 'h-11 rounded-lg border border-line-strong bg-white px-3.5 text-[15px] text-ink focus:border-ink focus:outline-none focus:ring-4 focus:ring-gold/15'
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 md:py-10">
+    <div className="store-directory mx-auto max-w-[1560px] px-4 py-6 sm:px-6 lg:px-10 md:py-8">
       {typeof params.q === 'string' && params.q.trim() && <SearchImpression area="stores" count={shops?.length ?? 0} />}
 
-      <header className="mb-8">
+      <header className="directory-heading mb-6 border-b border-line pb-5">
         <p className="eyebrow mb-3">Продавачи</p>
         <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.02em] text-ink">{makers ? 'Производители' : 'Магазини'}</h1>
         <p className="mt-2 max-w-2xl text-[15px] text-muted">
@@ -148,7 +148,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
         </nav>
       </header>
 
-      <form action="/stores" method="GET" role="search" aria-label="Филтри за магазини" className="mb-6 grid gap-3 rounded-xl border border-line bg-subtle p-3 md:grid-cols-[minmax(0,1fr)_200px_200px_auto_auto] md:items-center">
+      <form action="/stores" method="GET" role="search" aria-label="Филтри за магазини" className="mb-6 grid gap-3 rounded-lg border border-line bg-subtle p-3 md:grid-cols-[minmax(0,1fr)_200px_200px_auto_auto] md:items-center">
         {makers && <input type="hidden" name="type" value="makers" />}
         <div className="relative">
           <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
@@ -180,7 +180,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {shops.map(shop => (
             <li key={shop.id}>
-              <Link href={`/stores/${shop.slug}`} className="relative flex h-full flex-col rounded-xl border border-line bg-white p-5 transition-colors hover:border-line-strong">
+              <Link href={`/stores/${shop.slug}`} className="directory-card relative flex h-full flex-col rounded-lg border border-line bg-white p-5 transition-colors hover:border-line-strong">
                 <CornerShopBadge shop={shop} />
                 <div className="flex items-start gap-3">
                   <span className="relative inline-flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-subtle text-base font-semibold text-muted">

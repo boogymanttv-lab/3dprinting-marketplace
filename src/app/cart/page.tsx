@@ -128,12 +128,12 @@ export default function CartPage() {
   const shopCount = Object.keys(shopGroups).length
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 md:py-10">
-      <div className="mb-8">
+    <div className="checkout-page mx-auto max-w-6xl px-4 py-6 sm:px-6 md:py-9">
+      <div className="checkout-heading mb-6">
         <Link href="/listings" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink">
           <ArrowLeft size={14} aria-hidden="true" /> Продължи пазаруването
         </Link>
-        <h1 className="mt-3 text-[28px] font-semibold tracking-[-0.02em] text-ink">Количка</h1>
+        <h1 className="mt-3 text-[32px] font-bold tracking-[-0.02em] text-ink">Количка</h1>
         {items.length > 0 && <p className="mt-1 text-sm text-muted">{count} {count === 1 ? 'артикул' : 'артикула'} от {shopCount} {shopCount === 1 ? 'магазин' : 'магазина'}</p>}
       </div>
 
@@ -191,7 +191,7 @@ export default function CartPage() {
           </div>
 
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <div className="rounded-xl border border-line bg-white p-6">
+            <div className="checkout-summary rounded-lg border border-line bg-white p-5 sm:p-6">
               <h2 className="text-lg font-semibold text-ink">3. Обобщение</h2>
               <dl className="mt-4 space-y-2 text-sm">
                 {Object.values(shopGroups).map(g => (

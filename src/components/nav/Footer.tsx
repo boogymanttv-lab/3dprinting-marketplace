@@ -34,7 +34,7 @@ const linkClass = 'text-sm text-muted transition-colors hover:text-ink'
 function Column({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h2 className="mb-4 font-mono text-[12px] font-medium tracking-[0.08em] text-ink uppercase">{title}</h2>
+      <h2 className="mb-4 text-[13px] font-semibold tracking-[0.04em] text-ink uppercase">{title}</h2>
       <ul className="space-y-2.5">{children}</ul>
     </div>
   )
@@ -45,7 +45,7 @@ export async function Footer() {
 
   return (
     <footer className="border-t border-line bg-subtle">
-      <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-10">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-4 lg:grid-cols-12 lg:gap-x-8 lg:py-16">
           <div className="col-span-2 md:col-span-4 lg:col-span-4 lg:pr-8">
             <Link href="/" aria-label="3DPrintingBG, начало" className="inline-block rounded-md">

@@ -22,17 +22,17 @@ export function SellerVerificationTable({ rows }: { rows: SellerRow[] }) {
     <div>
       {message && <p role="status" className="mb-3 text-sm text-danger">{message}</p>}
       <div className="overflow-x-auto rounded-xl border border-line bg-white">
-        <table className="w-full text-sm">
+        <table className="responsive-record-table w-full text-sm">
           <thead className="text-left text-xs text-muted">
             <tr><th className="p-3 font-medium">Магазин</th><th className="p-3 font-medium">Тип</th><th className="p-3 font-medium">Декларация</th><th className="p-3 font-medium">Статус</th><th className="p-3 font-medium">Stripe</th></tr>
           </thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.shop_id} className="border-t border-line">
-                <td className="p-3 font-medium text-ink">{r.name}</td>
-                <td className="p-3">{sellerTypeLabels[r.seller_type]}</td>
-                <td className="p-3 text-muted">{r.declared_at ? `${r.declared_trader ? 'Търговец' : 'Нетърговец'} · ${new Date(r.declared_at).toLocaleDateString('bg-BG')}` : '—'}</td>
-                <td className="p-3">
+                <td data-label="Магазин" className="p-3 font-medium text-ink">{r.name}</td>
+                <td data-label="Тип" className="p-3">{sellerTypeLabels[r.seller_type]}</td>
+                <td data-label="Декларация" className="p-3 text-muted">{r.declared_at ? `${r.declared_trader ? 'Търговец' : 'Нетърговец'} · ${new Date(r.declared_at).toLocaleDateString('bg-BG')}` : '—'}</td>
+                <td data-label="Статус" className="p-3">
                   <label className="sr-only" htmlFor={`st-${r.shop_id}`}>Статус на {r.name}</label>
                   <select id={`st-${r.shop_id}`} value={r.verification_status} disabled={busy === r.shop_id}
                     onChange={e => setStatus(r.shop_id, e.target.value as VerificationStatus)}
@@ -40,7 +40,7 @@ export function SellerVerificationTable({ rows }: { rows: SellerRow[] }) {
                     {VERIFICATION_STATUSES.map(s => <option key={s} value={s}>{verificationLabels[s]}</option>)}
                   </select>
                 </td>
-                <td className="p-3 text-muted">{r.stripe_state ?? '—'}{r.stripe_type_review ? <span className="block text-danger">Типът в Stripe се различава от декларирания — за преглед</span> : null}</td>
+                <td data-label="Stripe" className="p-3 text-muted">{r.stripe_state ?? '—'}{r.stripe_type_review ? <span className="block text-danger">Типът в Stripe се различава от декларирания — за преглед</span> : null}</td>
               </tr>
             ))}
           </tbody>

@@ -21,7 +21,7 @@ export function MobileFilters({ activeCount, children }: { activeCount: number; 
         )}
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Филтри" variant="sheet">
-        <div onSubmit={() => setOpen(false)} onClick={event => {
+        <div onClick={event => {
           if ((event.target as HTMLElement).closest('a')) setOpen(false)
         }}>
           {children}

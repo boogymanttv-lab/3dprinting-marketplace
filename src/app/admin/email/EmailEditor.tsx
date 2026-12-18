@@ -5,7 +5,7 @@ import { CAMPAIGN_BODY_LIMIT, CAMPAIGN_SUBJECT_LIMIT, EMAIL_HTML_PREFIX, escapeC
 
 type Category = 'service' | 'contract' | 'marketing'
 type Template = { id: string; name: string; category: Category; subject: string; body: string }
-const btn = 'rounded-lg border border-line-strong px-3 py-2 text-sm disabled:opacity-50'
+const btn = 'rounded-md border border-line-strong bg-white px-3 py-2 text-sm hover:border-accent disabled:opacity-50'
 const field = 'block w-full rounded-lg border border-line p-2 text-sm'
 
 export function TemplatePicker({ category, subject, body, apply }: {
@@ -52,7 +52,7 @@ async function renderPreview(subject: string, body: string): Promise<PreviewResu
 
 export function EmailPreview({ html, title = 'Преглед на имейла' }: { html: string; title?: string }) {
   const [size, setSize] = useState<'desktop'|'mobile'>('desktop')
-  return <div className="space-y-2 rounded-xl border border-line p-3">
+  return <div className="email-preview space-y-3 rounded-lg border border-line bg-subtle p-3">
     <div className="flex flex-wrap gap-2">
       {(['desktop','mobile'] as const).map(s => <button key={s} type="button" className={btn} aria-pressed={size === s}
         onClick={() => setSize(s)}>{s === 'desktop' ? 'Desktop' : 'Mobile'}</button>)}
@@ -172,8 +172,8 @@ export function MailFields({ subject, body, setSubject, setBody, previewBody, on
   return <div className="space-y-3">
     <label className="block text-sm">Тема<input className={field} maxLength={CAMPAIGN_SUBJECT_LIMIT} value={subject}
       onChange={e => { setSubject(e.target.value); setPreview(''); onPreview?.(false) }} /></label>
-    {mode === 'visual' && <div className="flex flex-wrap gap-2" role="toolbar" aria-label="Форматиране">
-      {commands.map(([label,cmd,value]) => <button key={label} type="button" className={btn}
+    {mode === 'visual' && <div className="email-toolbar flex flex-wrap gap-1.5 rounded-lg border border-line bg-subtle p-2" role="toolbar" aria-label="Форматиране">
+      {commands.map(([label,cmd,value]) => <button key={label} type="button" aria-label={({ bold: "Получер", italic: "Курсив", underline: "Подчертан" } as Record<string, string>)[cmd] ?? label} className={btn}
         onMouseDown={e => e.preventDefault()} onClick={() => command(cmd,value)}>{label}</button>)}
       <button type="button" className={btn} onMouseDown={e => e.preventDefault()} onClick={() => link(false)}>Връзка</button>
       <button type="button" className={btn} onMouseDown={e => e.preventDefault()} onClick={() => link(true)}>CTA бутон</button>
@@ -194,6 +194,6 @@ export function MailFields({ subject, body, setSubject, setBody, previewBody, on
     </div>
     {error && <p role="status" className="text-sm">{error}</p>}
     {preview && <EmailPreview html={preview} />}
-    <style jsx>{' .email-visual :global(p) { margin: 0 0 12px } .email-visual :global(h2) { font-size: 21px; font-weight: bold; margin: 16px 0 8px } .email-visual :global(h3) { font-size: 18px; font-weight: bold; margin: 14px 0 8px } .email-visual :global(ul) { list-style: disc; padding-left: 22px } .email-visual :global(ol) { list-style: decimal; padding-left: 22px } .email-visual :global(table) { border-collapse: collapse; width: 100%; margin: 8px 0 } .email-visual :global(td), .email-visual :global(th) { border: 1px solid #d8d2c5; padding: 6px; text-align: left } .email-visual :global(blockquote) { border-left: 3px solid #a58145; background: #f6f4ef; padding: 10px; margin: 12px 0 } .email-visual :global(a) { text-decoration: underline; color: #6e501d } .email-visual :global(a[data-email-cta]) { background: #111; color: white; padding: 8px; text-decoration: none } .email-visual :global(hr) { border-top: 1px solid #d8d2c5; margin: 14px 0 } '}</style>
+    <style jsx>{' .email-visual :global(p) { margin: 0 0 12px } .email-visual :global(h2) { font-size: 21px; font-weight: bold; margin: 16px 0 8px } .email-visual :global(h3) { font-size: 18px; font-weight: bold; margin: 14px 0 8px } .email-visual :global(ul) { list-style: disc; padding-left: 22px } .email-visual :global(ol) { list-style: decimal; padding-left: 22px } .email-visual :global(table) { border-collapse: collapse; width: 100%; margin: 8px 0 } .email-visual :global(td), .email-visual :global(th) { border: 1px solid #d8d2c5; padding: 6px; text-align: left } .email-visual :global(blockquote) { border-left: 3px solid #7044cf; background: #f4f0ff; padding: 10px; margin: 12px 0 } .email-visual :global(a) { text-decoration: underline; color: #5834b4 } .email-visual :global(a[data-email-cta]) { background: #5834b4; color: white; padding: 8px; text-decoration: none } .email-visual :global(hr) { border-top: 1px solid #d8d2c5; margin: 14px 0 } '}</style>
   </div>
 }

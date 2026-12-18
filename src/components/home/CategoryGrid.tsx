@@ -27,7 +27,7 @@ export function CategoryGrid({ parents, subcategories, limit }: { parents: Categ
           return <li key={category.id}>
             <Link href={`/category/${category.slug}`} className="storefront-category group flex h-full min-h-[88px] items-center gap-2 rounded-xl p-2 transition-colors hover:border-gold sm:gap-3 sm:p-2.5">
               <span className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg sm:size-[66px]">
-                {image ? <Image src={`/marketplace/${image}.webp`} alt="" fill sizes="66px" className="object-cover" /> : <LayoutGrid size={24} className="text-gold" aria-hidden="true" />}
+                {image ? <Image src={`/marketplace/${image}.webp`} alt="" fill unoptimized sizes="66px" className="object-cover" /> : <LayoutGrid size={24} className="text-gold" aria-hidden="true" />}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[14px] leading-tight font-bold text-ink">{category.name}</span>

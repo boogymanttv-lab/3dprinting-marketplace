@@ -73,11 +73,11 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const newHref = user ? '/requests/new' : '/login?redirectTo=/requests/new'
   const budget = (r: Row) => r.budget_min && r.budget_max ? `${formatPrice(r.budget_min, r.currency)} – ${formatPrice(r.budget_max, r.currency)}`
     : r.budget_min || r.budget_max ? formatPrice((r.budget_min ?? r.budget_max)!, r.currency) : null
-  const chip = (active: boolean) => `inline-flex h-9 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors ${active ? 'border-ink bg-ink text-white' : 'border-line-strong bg-white text-ink hover:border-ink'}`
+  const chip = (active: boolean) => `inline-flex h-9 shrink-0 items-center rounded-md border px-4 text-sm font-medium transition-colors ${active ? 'border-gold bg-gold-soft text-gold' : 'border-line-strong bg-white text-ink hover:border-ink'}`
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 md:py-10">
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="request-directory mx-auto max-w-5xl px-4 py-6 sm:px-6 md:py-8">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <div className="max-w-xl">
           <p className="eyebrow mb-3">Индивидуална изработка</p>
           <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.02em] text-ink">Заявки за 3D печат</h1>
@@ -109,7 +109,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
             const offers = r.offers?.length
             return (
               <li key={r.id}>
-                <Link href={`/requests/${r.id}`} className="block rounded-xl border border-line bg-white p-5 transition-colors hover:border-line-strong">
+                <Link href={`/requests/${r.id}`} className="block rounded-lg border border-line bg-white p-4 sm:p-5 transition-colors hover:border-line-strong">
                   <div className="flex items-start justify-between gap-3">
                     <h2 className="text-base font-medium leading-snug text-ink">{r.title}</h2>
                     <Badge variant={r.status === 'open' ? 'success' : r.status === 'assigned' ? 'info' : 'muted'}>{REQUEST_STATUS_LABELS[r.status as RequestStatus]}</Badge>

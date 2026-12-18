@@ -50,8 +50,8 @@ export default async function PlansPage({
 
   return (
     <div className="bg-white">
-      <div className="border-b border-line bg-subtle">
-        <div className="mx-auto max-w-6xl px-4 py-12 text-center md:py-16">
+      <div className="public-intro border-b border-line bg-subtle">
+        <div className="mx-auto max-w-6xl px-4 py-8 text-center md:py-10">
           {!myShop && (
             <ol className="mb-8 flex items-center justify-center gap-2 text-xs text-muted" aria-label="Стъпки за отваряне на магазин">
               {['Избери план', 'Основна информация', 'Фирмени данни'].map((label, i) => (
@@ -64,7 +64,7 @@ export default async function PlansPage({
             </ol>
           )}
           <p className="eyebrow mb-4">Планове за магазини</p>
-          <h1 className="text-3xl font-semibold tracking-[-0.02em] text-ink md:text-[40px]">{myShop ? 'Планът на магазина ти' : 'Избери план за магазина си'}</h1>
+          <h1 className="text-[30px] font-bold tracking-[-0.035em] text-ink md:text-[38px]">{myShop ? 'Планът на магазина ти' : 'Избери план за магазина си'}</h1>
           <p className="mx-auto mt-3 max-w-xl text-[15px] text-muted">
             Цените са в евро, само месечни. Комисионата и всички функции са еднакви за четирите плана — разликата е броят на активните обяви.
           </p>

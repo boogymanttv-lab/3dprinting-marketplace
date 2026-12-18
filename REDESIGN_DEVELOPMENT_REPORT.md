@@ -1,40 +1,73 @@
-# 3DPrintingBG redesign development report
+# 3DPrintingBG — Premium Violet redesign
 
-## Executive Summary
-**PARTIAL.** Implemented the premium violet storefront, original hero and category artwork, revised navigation, shared palette, controls, section typography and listing cards. Existing routes and business logic remain in place. Full page-by-page visual verification and dedicated redesign of every workflow remain outstanding.
+## Статус
 
-## Starting state
-- Clean detached worktree at bc9cde3f0ed3fb677664020db86da633b02c5b13, matching the local origin/main ref.
-- Branch redesign/premium-marketplace in the existing isolated worktree.
-- Other mission worktrees exist. No merge or changes to their files were made. Their later changes may conflict with shared navigation and styles.
-- Implementation commit c0e398d (Redesign marketplace storefront and shared visual system).
+**PARTIAL — интегрирана версия за локален преглед.** Основните публични екрани и работните панели използват общата Premium Violet система. Има индивидуални промени по ключови екрани и адаптивни компоненти. Част от специализираните административни и производителски форми все още разчитат на общата рамка. Пълните процеси с реални записи, роли и платежен доставчик не са потвърдени.
 
-## Implementation
-- Home hero uses a locally stored original studio render, live search and real navigation.
-- Category links use existing database categories and original illustrative renders where matched.
-- Featured listings retain real data, promotion and favorites behavior.
-- Navbar provides service and product menus, search, favorites, cart and authentication links.
-- Shared color tokens, buttons, containers and section headings affect public pages, forms and dashboard screens. Existing layouts and permissions remain intact.
-- Listing cards retain source photos and real pricing.
+## Git и интеграция
 
-## Files and assets
-Changed src/app/globals.css, src/app/page.tsx, src/components/LogoMark.tsx, SafetyBanner.tsx, home/CategoryGrid.tsx, home/HomeHero.tsx, listings/ListingCard.tsx, nav/Navbar.tsx, search/SearchBar.tsx, ui/Button.tsx and ui/Layout.tsx.
-New assets in public/marketplace: studio-vase.webp and printer, resin, accessories, lattice, model, scanner, gear, filament and layers WebP files. Generated with the built-in image tool as original illustrations, then cropped and compressed locally. No third-party stock licenses were used. Generated unused category variants are retained for future matching categories.
+- Работен клон `redesign/premium-marketplace` в отделния worktree.
+- Проверен чрез `git ls-remote origin refs/heads/main` на 18.12.2026. Remote main е `bc9cde3f0ed3fb677664020db86da633b02c5b13`.
+- Базата на клона съвпада с remote main. Тя включва професионалния имейл редактор от `68525cd` и последващия отчет за публикуването.
+- `c0e398d` съдържа първата реализация на витрината и общата система. `bef1774` актуализира предишния отчет.
+- В текущата промяна са запазени редакторът, API маршрутите, проверките за роли и съществуващата бизнес логика. Не е необходим merge за проверената база. Не са използвани разрушителни Git операции и други worktrees не са премахвани.
+- Няма production deployment, реални плащания, официални известия или стартиран гратисен период.
 
-## Infrastructure and compatibility
-No database migrations, schema, RLS, authentication, payment, webhook, pricing, commission, subscription or access-rule changes. No production writes, payments, notifications or deployment were performed. SEO metadata, canonical routes, structured data and sitemap code were left intact. Local WebP assets reduce image transfer overhead, but performance metrics were not measured. Focus and reduced-motion styles remain available. Full accessibility audit remains outstanding.
+## Визуални промени
 
-## Verification
-- TypeScript check completed successfully before the final card styling edit. The final TypeScript check also passed.
-- Local Next development server returned HTTP 200 for / using an isolated read-only mock. No production database was connected.
-- Browser navigation timed out in the embedded browser. No valid screenshots were captured. Desktop and mobile visual comparison remains unverified.
-- Reference screenshot was supplied during implementation. Hero composition follows its light studio scene and violet palette. A numerical similarity score cannot be substantiated without a rendered comparison.
-- Build, full lint and automated regression suite remain unverified.
+### Публични екрани
 
-## Remaining work
-Dedicated review and refinement of catalog filters, detail galleries, manufacturer directories and profiles, authentication, checkout, requests, administrative and dashboard screens remain necessary. Verify responsive layouts at 360–1920px, keyboard navigation, forms and payment compatibility in an isolated environment. Check all existing automated tests and build. No preview URL was created because isolated hosted credentials were unavailable.
+- Начало — студийна композиция с оригинална ваза, търсене, категории и реални предложения.
+- Каталог, категории и търсене — заглавия, филтри с GET адреси, резултати и адаптивен филтърен прозорец.
+- Обява — галерия с миниатюри, модален преглед, клавиши за смяна на снимката и Escape.
+- Магазини и профили — обновени заглавия и оформление на директорията.
+- Индивидуална изработка, заявки, планове, помощ, ръководства, вход и регистрация — обновена типография, раздели, действия и общи полета. Индексът на ръководствата и секциите за помощ имат самостоятелно оформление.
+- 3D Studio — обновена работна област с мрежа за преглед. Съществуващите инструменти и файлови операции са запазени.
+- Количка — отделени артикули, доставка и обобщение. Проверен е и попълнен вариант с локални записи.
 
-## Integration and rollback
-Review the branch diff against the latest integration base, reconcile overlapping navigation and CSS changes, run checks in an isolated environment, and request owner approval before any production deployment. Rollback by reverting the reviewed redesign commits on the integration branch if later integrated. No database rollback is required.
+### Клиент, производител и администрация
 
+- Общата рамка включва избор на област, странична навигация, breadcrumbs, компактно заглавие и показатели. При малък екран навигацията се отваря от отделен контрол.
+- Клиентските профил, поръчки, любими, следвани магазини, заявки, известия, съобщения и поверителност използват общата рамка. Съобщенията имат адаптивна област за разговори.
+- Производителските табло, обяви, поръчки, заявки, производство, план, реклама, статистики, фактури, плащания, верификация и настройки използват рамката и споделените състояния. Ограниченията и feature flags се определят от съществуващата логика.
+- Административните екрани използват същата рамка. Таблиците за обяви, потребители, магазини и верификация имат мобилно представяне с етикети. Редакторът на имейли запазва визуален и HTML режим, шаблони, предварителен преглед и ограниченията за изпращане.
+- Подобрени са общите бутони, модални прозорци, известия, празни и грешни състояния, форми, навигация и footer.
 
+### Изображения
+
+Оригиналните локални WebP илюстрации са в `public/marketplace`. Включват студийната ваза и изображения за категории и примерни визуални композиции. Използването им в каталога е ограничено до съответните категории. Снимките на реалните обяви остават източникът за продуктовите карти и галериите.
+
+## Проверки
+
+- `python scripts/redesign-preview.py --build` — успешен Next.js production build и TypeScript проверка с изолирана локална база.
+- ESLint върху променените TS/TSX файлове и `git diff --check` — успешни.
+- 15 теста от `010-experience`, `nav-makers`, `email-professional-render`, `card-availability` и `009-studio` — успешни.
+- Chromium чрез Playwright — 47 маршрута при 1440 × 900 и 390 × 844. Проверени са HTTP статус, пренасочване към вход и хоризонтално преливане. Допълнителна проверка на основни маршрути при 360, 768 и 1920 px.
+- Проверени са отваряне и затваряне на галерията с клавиатура, филтриране на каталога, визуален имейл преглед и промяна на количество в локална количка. Последните браузърни резултати са в `docs/redesign-preview/results.json` и `interaction-results.json`.
+- Запазени са desktop и mobile снимки в `docs/redesign-preview/`. Данните са синтетични и служат за визуална проверка. Някои екрани показват празни състояния. Допълнителните производствени и рекламни екрани са прегледани с включени само локални тестови флагове. Не са променяни production настройки.
+
+## Оставаща работа и ограничения
+
+- Индивидуален преглед на специализираните екрани за верификация, рекламации, финанси, SEO, автоматизации, договорни известия и редактиране на записи с реалистични набори от данни. Общата рамка не гарантира завършен индивидуален дизайн.
+- Пълни процеси с отделни роли, реалистични поръчки, оферти, доставки, неуспешни плащания и Stripe Connect остават непотвърдени. За тях е необходима разрешена изолирана среда с подходящи тестови данни и sandbox интеграции.
+- Локалният имейл преглед не изпраща съобщения. Външни изображения и услуги са блокирани в браузърния сценарий, затова визуалният преглед на външни ресурси е ограничен.
+- Не е извършен пълен одит за достъпност или проверка на всички динамични подмаршрути. Build предупреждава за повече от един lockfile извън worktree. Компилацията завършва успешно.
+- Не са променяни цени, комисионни, лимити, RLS, платежни правила или настройки за production. Няма публикуван preview URL.
+
+## Локален преглед
+
+При налични Node.js, Python, зависимости по проекта, Python Playwright и Chromium:
+
+~~~powershell
+python scripts/redesign-preview.py --serve
+~~~
+
+Отвори `http://127.0.0.1:3210`. Сценарият стартира локална база с read-only фикстури на порт 3211. За преглед на защитените екрани отвори `http://127.0.0.1:3211/preview-login`. Локалната тестова сесия се премахва чрез `http://127.0.0.1:3211/preview-logout`.
+
+~~~powershell
+python scripts/redesign-preview.py
+python scripts/redesign-preview.py --interactions-only
+python scripts/redesign-preview.py --build
+~~~
+
+Автоматичният браузър блокира външните заявки и записващите операции. Разрешени са само необходимите локални четящи заявки и генерирането на имейл преглед. За собственически преглед използвай отделна разрешена тестова среда за реални данни. Публикуване в Production изисква окончателно одобрение.

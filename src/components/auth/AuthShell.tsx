@@ -12,10 +12,10 @@ const POINTS = [
 /** Two-column frame for sign-in pages: what the account gives (left) and the form (right). */
 export function AuthShell({ title, description, children, footer }: { title: string; description?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
-    <div className="grid min-h-[calc(100vh-4rem)] lg:grid-cols-2">
-      <aside className="hidden border-r border-line bg-subtle lg:flex lg:flex-col lg:justify-center lg:px-16 xl:px-24">
+    <div className="auth-page grid min-h-[calc(100vh-4rem)] bg-white lg:grid-cols-2">
+      <aside className="auth-aside hidden border-r border-line bg-subtle lg:flex lg:flex-col lg:justify-center lg:px-16 xl:px-24">
         <p className="eyebrow mb-5">3DPrintingBG</p>
-        <p className="max-w-md text-[32px] leading-[1.15] font-semibold tracking-[-0.02em] text-ink">
+        <p className="max-w-md text-[36px] leading-[1.12] font-bold tracking-[-0.02em] text-ink">
           Маркетплейс за 3D печат в България.
         </p>
         <ul className="mt-8 space-y-3">
@@ -32,8 +32,8 @@ export function AuthShell({ title, description, children, footer }: { title: str
 
       <div className="flex items-center justify-center px-4 py-12 sm:px-8">
         <div className="w-full max-w-[420px]">
-          <Link href="/" aria-label="Към началото" className="mb-8 inline-flex"><LogoMark size={44} /></Link>
-          <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.02em] text-ink">{title}</h1>
+          <Link href="/" aria-label="Към началото" className="mb-5 inline-flex"><LogoMark size={44} /></Link>
+          <h1 className="text-[30px] leading-tight font-bold tracking-[-0.02em] text-ink">{title}</h1>
           {description && <p className="mt-2 text-[15px] text-muted">{description}</p>}
           <div className="mt-8">{children}</div>
           {footer && <div className="mt-8 border-t border-line pt-6 text-sm text-muted">{footer}</div>}

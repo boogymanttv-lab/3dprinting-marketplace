@@ -9,7 +9,7 @@ export function SafetyBanner() {
   const pathname = usePathname()
   const [visible, setVisible] = useState(true)
 
-  if (!visible || pathname === '/') return null
+  if (!visible || pathname === '/' || /^\/(admin|dashboard|account|messages|favorites)(\/|$)/.test(pathname)) return null
 
   return (
     <div className="border-b border-line bg-sand">

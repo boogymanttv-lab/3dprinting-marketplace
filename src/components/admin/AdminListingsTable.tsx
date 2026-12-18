@@ -98,7 +98,7 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
     <>
       <div className="overflow-hidden rounded-xl border border-line bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="responsive-record-table w-full text-sm">
             <thead>
               <tr className="border-b border-line last:border-0">
                 {['Обява', 'Магазин', 'Цена', 'Статус', ''].map(h => (
@@ -109,21 +109,21 @@ export function AdminListingsTable({ listings, viewerRole }: { listings: AdminLi
             <tbody>
               {listings.map(l => (
                 <tr key={l.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3">
+                  <td data-label="Обява" className="px-4 py-3">
                     <div className="font-semibold">{l.title}</div>
                     <div className="text-xs text-muted">{l.category_name ?? '—'}</div>
                     {l.moderation_status === 'flagged' && l.moderation_note && (
                       <div className="text-xs mt-1 text-warning">{l.moderation_note}</div>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-muted">{l.shop_name}</td>
-                  <td className="px-4 py-3 font-semibold text-gold">
+                  <td data-label="Магазин" className="px-4 py-3 text-muted">{l.shop_name}</td>
+                  <td data-label="Цена" className="px-4 py-3 font-semibold text-gold">
                     {formatPrice(l.price, l.currency)}
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Статус" className="px-4 py-3">
                     <ListingStatus listing={l} />
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Действия" className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <Link href={`/listings/${l.id}`} target="_blank" title="Виж"
                         className="p-1.5 rounded-lg bg-subtle text-ink">

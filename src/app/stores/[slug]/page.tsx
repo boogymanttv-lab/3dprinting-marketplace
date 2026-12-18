@@ -214,7 +214,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
       <Container className="grid gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <nav aria-label="Раздели на магазина" className="flex flex-wrap gap-2 border-b border-line pb-4 lg:col-span-2">
           {[['store-products', 'Продукти'], ['store-reviews', 'Отзиви'], ['store-about', 'За магазина']].map(([id, label]) => (
-            <a key={id} href={'#' + id} className="inline-flex min-h-11 items-center rounded-lg border border-line bg-white px-4 text-sm font-medium text-ink hover:border-line-strong">{label}</a>
+            <a key={id} href={'#' + id} className="inline-flex min-h-11 items-center rounded-md border-b-2 border-transparent px-3 text-sm font-semibold text-muted hover:border-gold hover:text-gold">{label}</a>
           ))}
         </nav>
         <section aria-labelledby="store-products">
@@ -254,11 +254,11 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
             />
           )}
 
-          <section aria-labelledby="store-reviews" className="mt-12">
+          <section aria-labelledby="store-reviews" className="mt-8 border-t border-line pt-6">
             <h2 id="store-reviews" className="mb-5 text-xl font-semibold text-ink">Отзиви</h2>
             {reviews && reviews.length > 0 ? (
               <div className="grid gap-6 md:grid-cols-[220px_1fr]">
-                <div className="rounded-xl border border-line p-5">
+                <div className="rounded-lg border border-line bg-white p-5">
                   <p className="text-[40px] leading-none font-semibold text-ink">{Number(shop.rating).toFixed(1)}</p>
                   <p className="mt-1 text-sm text-muted">от {ratingRows.length} {ratingRows.length === 1 ? 'отзив' : 'отзива'}</p>
                   <ul className="mt-4 space-y-1.5">
@@ -298,7 +298,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
         </section>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <section aria-labelledby="store-about" className="rounded-xl border border-line p-5">
+          <section aria-labelledby="store-about" className="rounded-lg border border-line bg-white p-5">
             <h2 id="store-about" className="text-sm font-medium text-ink">За магазина</h2>
             <dl className="mt-3 space-y-3 text-sm">
               {owner?.created_at && (

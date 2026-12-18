@@ -122,8 +122,8 @@ export default async function CategoryPage({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
 
-      <section className="border-b border-line bg-subtle px-4 py-10 md:py-14">
-        <div className="mx-auto max-w-5xl">
+      <section className="public-intro border-b border-line bg-subtle px-4 py-7 md:py-9">
+        <div className="mx-auto max-w-[1560px]">
           <nav aria-label="Навигация" className="mb-4 text-[13px] text-muted">
             <Link href="/" className="hover:text-ink">Начало</Link> / {subCategory ? <><Link href={`/category/${slug}`} className="hover:text-ink">{category.name}</Link> / <span className="text-ink">{name}</span></> : <span className="text-ink">{name}</span>}
           </nav>
@@ -135,15 +135,15 @@ export default async function CategoryPage({
       </section>
 
       {subCategories.length > 0 && (
-        <nav aria-label="Подкатегории" className="mx-auto flex max-w-7xl flex-wrap gap-2 px-4 pt-6">
+        <nav aria-label="Подкатегории" className="mx-auto flex max-w-[1560px] flex-wrap gap-2 px-4 pt-6">
           {[{ href: `/category/${slug}`, label: 'Всички', active: !sub }, ...subCategories.map(s => ({ href: `/category/${slug}?sub=${s.slug}`, label: s.name, active: sub === s.slug }))].map(c => (
             <Link key={c.href} href={c.href} aria-current={c.active ? 'true' : undefined}
-              className={`inline-flex h-9 items-center rounded-full border px-4 text-sm font-medium transition-colors ${c.active ? 'border-ink bg-ink text-white' : 'border-line-strong bg-white text-ink hover:border-ink'}`}>{c.label}</Link>
+              className={`inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium transition-colors ${c.active ? 'border-gold bg-gold-soft text-gold' : 'border-line-strong bg-white text-ink hover:border-ink'}`}>{c.label}</Link>
           ))}
         </nav>
       )}
 
-      <div className="mx-auto max-w-7xl px-4 py-8">
+      <div className="mx-auto max-w-[1560px] px-4 py-6">
         {listings && listings.length > 0 ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             <CatalogListImpression list="category" ids={listings.map(l => l.id)} />

@@ -50,7 +50,7 @@ export function PlansGrid({ shop = null, purchasable }: { shop?: PlansShop | nul
           const canBuy = purchasable.includes(plan.id)
           const href = `/open-shop?plan=${plan.id}`
           return (
-            <li key={plan.id} data-plan={plan.id} className={cn('relative flex flex-col rounded-xl border bg-white p-6', plan.highlight ? 'border-ink shadow-raised' : 'border-line')}>
+            <li key={plan.id} data-plan={plan.id} className={cn('relative flex flex-col rounded-lg border bg-white p-5 sm:p-6', plan.highlight ? 'border-gold shadow-card' : 'border-line')}>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-lg font-semibold text-ink">{plan.name}</h3>
                 {current && <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-success">Текущ план</span>}

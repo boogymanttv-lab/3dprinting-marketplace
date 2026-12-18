@@ -143,8 +143,8 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-line bg-white/95 supports-[backdrop-filter]:bg-white/90 supports-[backdrop-filter]:backdrop-blur-sm">
-        <div className="mx-auto flex h-16 w-full max-w-[1640px] items-center gap-3 px-4 sm:px-8 lg:px-10">
+      <header className="site-header sticky top-0 z-50 border-b border-line bg-white/95 supports-[backdrop-filter]:bg-white/90 supports-[backdrop-filter]:backdrop-blur-sm">
+        <div className="site-header-inner mx-auto flex h-16 w-full max-w-[1640px] items-center gap-3 px-4 sm:px-8 lg:px-10">
           <Link href="/" aria-label="3DPrintingBG, начало" className="mr-2 shrink-0 rounded-md">
             <Logo />
           </Link>
@@ -167,7 +167,7 @@ export function Navbar() {
               {[
                 { href: '/studio', label: '3D Studio' },
                 { href: '/category/filament', label: 'Материали' },
-                { href: '/stores', label: 'Производители' },
+                PRIMARY_LINKS.find(link => link.href === '/stores')!,
               ].map(link => <li key={link.href}><Link href={link.href} className="inline-flex min-h-11 items-center rounded-lg px-3 text-[15px] font-medium text-ink hover:bg-subtle">{link.label}</Link></li>)}
             </ul>
           </nav>

@@ -21,15 +21,15 @@ function NavLink({ item, active, compact }: { item: NavItem; active: boolean; co
       href={item.href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'group flex items-center gap-3 rounded-lg text-[14px] font-medium transition-colors',
-        compact ? 'h-9 shrink-0 border px-3 whitespace-nowrap' : 'h-10 px-3',
+        'group relative flex items-center gap-3 rounded-md text-[14px] font-medium transition-colors',
+        compact ? 'min-h-9 border px-2 whitespace-nowrap' : 'min-h-10 px-3 py-2',
         active
-          ? compact ? 'border-ink bg-ink text-white' : 'bg-sand text-ink'
+          ? compact ? 'border-gold bg-gold text-white' : 'bg-gold-soft text-gold before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-gold'
           : compact ? 'border-line-strong bg-white text-ink' : 'text-muted hover:bg-subtle hover:text-ink',
       )}
     >
       {!compact && <item.icon size={17} strokeWidth={1.75} aria-hidden="true" className={active ? 'text-gold' : undefined} />}
-      <span className={cn(!compact && 'flex-1 truncate')}>{item.label}</span>
+      <span className={cn(!compact && 'min-w-0 flex-1')}>{item.label}</span>
       {item.badge ? (
         <span className={cn('inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold',
           active && compact ? 'bg-white text-ink' : 'bg-gold text-white')}>
@@ -64,12 +64,12 @@ function Frame({ context, initialArea, children }: { context: DashboardContext; 
   const crumbs = breadcrumbsFor(pathname, search, area, groups)
 
   const switcher = areas.length > 1 && (
-    <div role="tablist" aria-label="Раздел" className="flex rounded-lg border border-line bg-subtle p-1">
+    <div role="tablist" aria-label="Раздел" className="grid grid-flow-col auto-cols-fr rounded-lg border border-line bg-subtle p-1">
       {areas.map(option => (
-        <Link key={option} href={AREA_HOME[option]} role="tab" aria-selected={option === area}
-          className={cn('flex h-8 flex-1 items-center justify-center rounded-md px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors',
+        <Link key={option} href={AREA_HOME[option]} role="tab" aria-label={AREA_LABELS[option]} aria-selected={option === area}
+          className={cn('flex h-8 flex-1 items-center justify-center rounded-md px-1.5 text-[12px] font-medium whitespace-nowrap transition-colors',
             option === area ? 'bg-white text-ink shadow-xs' : 'text-muted hover:text-ink')}>
-          {AREA_LABELS[option]}
+          {option === 'admin' ? 'Админ' : AREA_LABELS[option]}
         </Link>
       ))}
     </div>
@@ -77,9 +77,10 @@ function Frame({ context, initialArea, children }: { context: DashboardContext; 
 
   return (
     <div className="mx-auto w-full max-w-[1440px] lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
-      <aside className="hidden border-r border-line lg:block" aria-label="Меню на профила">
-        <div className="sticky top-[var(--header-h)] flex max-h-[calc(100dvh-var(--header-h))] flex-col gap-6 overflow-y-auto px-5 py-7">
-          <div>
+      <aside className="workspace-sidebar hidden border-r border-line bg-white lg:block" aria-label="Меню на профила">
+        <div className="sticky top-[var(--header-h)] flex max-h-[calc(100dvh-var(--header-h))] flex-col gap-5 overflow-y-auto px-4 py-6">
+          <div className="workspace-identity">
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gold">{AREA_LABELS[area]}</p>
             <p className="truncate text-[15px] font-semibold text-ink">{area === 'maker' && context.shop ? context.shop.name : context.name}</p>
             <p className="mt-0.5 truncate text-[13px] text-muted">
               {area === 'admin' ? ROLE_LABELS[context.role]
@@ -106,7 +107,7 @@ function Frame({ context, initialArea, children }: { context: DashboardContext; 
         </div>
       </aside>
 
-      <div className="min-w-0">
+      <div className="workspace-content min-w-0">
         {/* Keep the current workspace visible without horizontal scrolling. */}
         <div className="border-b border-line bg-white lg:hidden">
           <div className="space-y-3 px-4 py-3 sm:px-6">
@@ -128,8 +129,8 @@ function Frame({ context, initialArea, children }: { context: DashboardContext; 
           </div>
         </div>
 
-        <div className="px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
-          <nav aria-label="Навигация" className="mb-5 text-[13px] text-muted">
+        <div className="workspace-inner px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+          <nav aria-label="Навигация" className="workspace-crumbs mb-5 text-[13px] text-muted">
             <ol className="flex flex-wrap items-center gap-1">
               {crumbs.map((crumb, index) => (
                 <li key={crumb.label + index} className="flex items-center gap-1">
@@ -150,7 +151,7 @@ function Frame({ context, initialArea, children }: { context: DashboardContext; 
 export function DashboardFrame(props: { context: DashboardContext; initialArea: DashboardArea; children: ReactNode }) {
   // useSearchParams needs a Suspense boundary; the fallback still shows the page itself.
   return (
-    <Suspense fallback={<div className="px-4 py-6 sm:px-6 lg:px-10 lg:py-8">{props.children}</div>}>
+    <Suspense fallback={<div className="workspace-inner px-4 py-5 sm:px-6 lg:px-8 lg:py-7">{props.children}</div>}>
       <Frame {...props} />
     </Suspense>
   )
