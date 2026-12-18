@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { sendBroadcast } from '@/lib/email'
 import { unsubscribeUrl } from '@/lib/foundation/privacy'
 import { recordAudit } from '@/lib/foundation/audit'
+import { eligibleEmail } from '@/lib/email-composition'
 import { CAMPAIGN_BODY_LIMIT, CAMPAIGN_SUBJECT_LIMIT } from '@/lib/marketing-content'
 
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
@@ -20,17 +20,8 @@ export async function POST(request: Request) {
   const action = input?.action
   const audience = input?.audience
   if (!subject || !message || subject.length > CAMPAIGN_SUBJECT_LIMIT || message.length > CAMPAIGN_BODY_LIMIT) return fail('Попълни валидни тема и съобщение.')
-  if (!['draft', 'queue', 'test'].includes(action)) return fail('Невалидно действие.')
+  if (!['draft', 'queue'].includes(action)) return fail('Невалидно действие.')
   const origin = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
-  if (action === 'test') {
-    if (!user.email) return fail('Няма имейл.')
-    const url = unsubscribeUrl(origin, user.id)
-    if (!url) return fail('Липсва настройка за отписване.', 409)
-    try {
-      const result = await sendBroadcast([user.email], subject, message, new Map([[user.email, url]]))
-      return result.failed ? fail('Тестовото съобщение не е изпратено.', 503) : NextResponse.json({ ok: true })
-    } catch { return fail('Тестовото съобщение не е изпратено.', 503) }
-  }
   if (!uuid(input?.key) || (input.id != null && !uuid(input.id)) ||
     !['all', 'sellers', 'buyers', 'selected'].includes(audience)) return fail('Невалидна кампания.')
   if (action === 'queue' && (process.env.PRINTINGBG_MARKETING_MAIL !== 'on' || process.env.PRINTINGBG_EMAIL_BUDGET !== 'on')) {
@@ -41,7 +32,7 @@ export async function POST(request: Request) {
   const db = createAdminClient()
   const { data: pool, error } = await db.rpc('marketing_campaign_audience', { p_audience: audience, p_selected: selected })
   if (error || !Array.isArray(pool)) return fail('Аудиторията не може да бъде проверена.', 503)
-  const ids = (pool as { id: string }[]).map(row => row.id)
+  const ids = (pool as { id: string; email: string }[]).filter(row => eligibleEmail(row.email)).map(row => row.id)
   if (action === 'queue') {
     if (!unsubscribeUrl(origin, user.id)) return fail('Липсва настройка за отписване.', 409)
     if (!ids.length || input.expectedCount !== ids.length) return fail('Броят на получателите се промени или е нула. Обнови страницата.', 409)

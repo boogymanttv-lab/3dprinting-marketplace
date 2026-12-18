@@ -4,6 +4,7 @@ import { classifySendError, guardHoldUntil, MailDeferred, MailPermanent, recipie
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { syncPublicListings } from '@/lib/cache-sync'
 import { catalogPlan } from '@/lib/plans/catalog'
+import { eligibleEmail } from '@/lib/email-composition'
 
 // Delivery of plan notifications (Mission 005G). The rows are created by the database (plan_notify, plan_notifications_schedule,
 // plan_transition_*) with a unique dedupe key, so a notification exists once no matter how often the scheduler or a webhook runs.
@@ -124,7 +125,7 @@ export async function drainPlanNotifications(db: SupabaseClient, options: { tran
             if (!notice || notice.owner_id !== job.user_id) throw new MailPermanent('notice held for review')
             const { data: identity, error: identityError } = await db.auth.admin.getUserById(job.user_id)
             const user = identity?.user
-            if (identityError || !user?.email || !user.email_confirmed_at) throw new MailPermanent('confirmed recipient required')
+            if (identityError || !user?.email || !user.email_confirmed_at || !eligibleEmail(user.email)) throw new MailPermanent('confirmed eligible recipient required')
             message = { to: user.email, subject: notice.subject, html: notice.html, text: notice.text }
           }
         } else if (job.payload?.notice_recipient_id) {
@@ -133,7 +134,7 @@ export async function drainPlanNotifications(db: SupabaseClient, options: { tran
           if (validationError || !valid) throw new MailPermanent('notice delivery under review')
           const { data: identity, error: identityError } = await db.auth.admin.getUserById(job.user_id)
           const user = identity?.user
-          if (identityError || !user?.email || !user.email_confirmed_at) throw new MailPermanent('confirmed recipient required')
+          if (identityError || !user?.email || !user.email_confirmed_at || !eligibleEmail(user.email)) throw new MailPermanent('confirmed eligible recipient required')
           message = planMail(user.email, job.kind, job.payload)
         } else {
           const { data: profile } = await db.from('profiles').select('email').eq('id', job.user_id).maybeSingle()

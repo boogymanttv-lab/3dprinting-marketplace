@@ -1,15 +1,9 @@
 import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { budgetEnabled } from '@/lib/email-budget'
-import { noticeAudienceRows, renderNoticeRows } from '@/lib/plans/notice-workflow'
-import { noticeDates } from '@/lib/plans/transition-notice.mjs'
 
 const uuid = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v)
 const reply = (data: object, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
-const sendingReady = () => process.env.STRIPE_MODE === 'live' && budgetEnabled() &&
-  process.env.PRINTINGBG_BILLING_LIFECYCLE === 'true' && process.env.PRINTINGBG_PLAN_TRANSITION === 'true' &&
-  process.env.PRINTINGBG_PLAN_NOTIFICATIONS === 'true' && Boolean(process.env.RESEND_WEBHOOK_SECRET && process.env.RESEND_API_KEY)
 
 export async function GET(request: Request) {
   const { user, role } = await getCurrentUserAndRole()
@@ -30,38 +24,9 @@ export async function GET(request: Request) {
   return reply({ html: data.html, history })
 }
 
-export async function POST(request: Request) {
+// Creation and sending are managed centrally in /admin/email.
+export async function POST() {
   const { user, role } = await getCurrentUserAndRole()
   if (!user || role !== 'super_admin') return reply({ error: 'Достъпът е отказан.' }, 403)
-  const origin = request.headers.get('origin')
-  if ((origin && origin !== new URL(request.url).origin) || !request.headers.get('content-type')?.includes('application/json'))
-    return reply({ error: 'Невалидна заявка.' }, 403)
-  const input = await request.json().catch(() => null)
-  const admin = createAdminClient()
-  try {
-    // Refuse the new workflow until the 31-day database contract is installed.
-    await admin.rpc('plan_notice_status_v2', { p_version: null }).limit(1).throwOnError()
-    if (input?.action === 'draft') {
-      if (typeof input.intro !== 'string' || !input.intro.trim() || input.intro.length > 500 ||
-          typeof input.start !== 'string' || !noticeDates(input.start)) return reply({ error: 'Невалиден текст или дата.' }, 400)
-      const rows = renderNoticeRows(await noticeAudienceRows(admin), input.intro, input.start)
-      const { data } = await admin.rpc('plan_notice_create', { p_actor: user.id, p_intro: input.intro.trim(), p_start: input.start, p_rows: rows }).throwOnError()
-      return reply({ id: data })
-    }
-    if (input?.action === 'approve' && uuid(input.id) && input.confirm === 'ОДОБРЯВАМ') {
-      const { data } = await admin.rpc('plan_notice_approve', { p_actor: user.id, p_version: input.id }).throwOnError()
-      return data ? reply({ ok: true }) : reply({ error: 'Версията не може да бъде одобрена.' }, 409)
-    }
-    if (input?.action === 'queue' && uuid(input.id) && input.confirm === 'ИЗПРАТИ') {
-      if (!sendingReady()) return reply({ error: 'Изпращането е блокирано до активиране на защитения worker и бюджета.' }, 409)
-      const { data } = await admin.rpc('plan_notice_queue', { p_actor: user.id, p_version: input.id }).throwOnError()
-      return reply({ queued: data })
-    }
-    if (input?.action === 'retry' && uuid(input.id) && input.confirm === 'ПОВТОРИ') {
-      if (!sendingReady()) return reply({ error: 'Изпращането е блокирано.' }, 409)
-      await admin.rpc('plan_notice_retry', { p_actor: user.id, p_recipient: input.id }).throwOnError()
-      return reply({ ok: true })
-    }
-    return reply({ error: 'Невалидно действие.' }, 400)
-  } catch { return reply({ error: 'Действието е отказано. Провери датата, актуалността на списъка и състоянието.' }, 409) }
+  return reply({ error: 'Управлявай предизвестията от /admin/email.' }, 410)
 }

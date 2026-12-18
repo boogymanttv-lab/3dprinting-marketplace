@@ -2,8 +2,8 @@ import { redirect } from 'next/navigation'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { PlansAdmin, type AdminPlanRow } from './PlansAdmin'
-import { PlanNoticeWorkflow } from './PlanNoticeWorkflow'
-import { noticeWorkflow, noticeSendingReady, proposedNoticeDate } from '@/lib/plans/notice-workflow'
+import Link from 'next/link'
+import { noticeWorkflow } from '@/lib/plans/notice-workflow'
 
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
 
@@ -44,7 +44,11 @@ export default async function AdminPlansPage() {
           Цени, лимит на обяви и описание на плановете. Промяната на цена създава нова цена в Stripe:
           новите абонати плащат новата, а текущите остават на старата.
         </>} />
-      <PlanNoticeWorkflow workflow={workflow} proposed={proposedNoticeDate()} sendingReady={noticeSendingReady()} />
+      <section className="mb-6 rounded-lg border border-line p-4">
+        <h2 className="font-semibold">Статус на договорните предизвестия</h2>
+        <p className="text-sm">{workflow ? 'Получатели с променени условия — ' + workflow.audience.length : 'Статусът е недостъпен.'}</p>
+        <Link className="text-sm underline" href="/admin/email">Управление на предизвестията в Комуникации</Link>
+      </section>
       <PlansAdmin plans={rows} />
     </div>
   )

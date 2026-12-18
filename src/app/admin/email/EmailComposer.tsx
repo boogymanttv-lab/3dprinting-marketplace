@@ -1,7 +1,7 @@
 'use client'
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { CAMPAIGN_BODY_LIMIT, CAMPAIGN_SUBJECT_LIMIT, escapeCampaignText, renderCampaignBody } from '@/lib/marketing-content'
+import { MailFields, TemplatePicker } from './EmailEditor'
 
 export type Recipient = { id: string; email: string }
 type Audience = 'all' | 'sellers' | 'buyers' | 'selected'
@@ -16,26 +16,15 @@ export function EmailComposer({ recipients, sellerIds, buyerIds, history, ready,
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
   const [draftId, setDraftId] = useState<string | null>(null)
-  const [preview, setPreview] = useState(false)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState('')
-  const textarea = useRef<HTMLTextAreaElement>(null)
   const key = useRef<string | null>(null)
   const count = audience === 'all' ? recipients.length : audience === 'sellers' ? sellerIds.length :
     audience === 'buyers' ? buyerIds.length : recipients.filter(r => selected.includes(r.id)).length
-  function insert(before: string, after = '') {
-    const field = textarea.current
-    if (!field) return
-    const { selectionStart: start, selectionEnd: end } = field
-    const value = message.slice(0, start) + before + message.slice(start, end) + after + message.slice(end)
-    if (value.length > CAMPAIGN_BODY_LIMIT) return
-    setMessage(value)
-    requestAnimationFrame(() => { field.focus(); field.setSelectionRange(start + before.length, end + before.length) })
-  }
   function reuse(c: Campaign, edit: boolean) {
     setSubject(c.subject); setMessage(c.body); setAudience(c.audience); setSelected(c.selected_ids ?? [])
     setDraftId(edit && c.state === 'draft' ? c.id : null); key.current = null
-    setResult(''); setPreview(false)
+    setResult('')
   }
   async function submit(action: 'test' | 'draft' | 'queue') {
     if (!subject.trim() || !message.trim()) { setResult('Попълни тема и съобщение.'); return }
@@ -43,8 +32,8 @@ export function EmailComposer({ recipients, sellerIds, buyerIds, history, ready,
     setLoading(true); setResult('')
     try {
       if (!key.current) key.current = crypto.randomUUID()
-      const response = await fetch('/api/admin/email', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, key: key.current, id: draftId, subject, message, audience, selected, expectedCount: count }) })
+      const response = await fetch(action === 'test' ? '/api/admin/email-test' : '/api/admin/email', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(action === 'test' ? { key: key.current, subject, body: message } : { action, key: key.current, id: draftId, subject, message, audience, selected, expectedCount: count }) })
       const data = await response.json()
       if (!response.ok) { setResult(data.error || 'Действието е неуспешно.'); return }
       if (action === 'test') setResult('Тестовото съобщение е изпратено.')
@@ -67,22 +56,8 @@ export function EmailComposer({ recipients, sellerIds, buyerIds, history, ready,
         {recipients.map(r => <label key={r.id} className="flex gap-2 text-sm"><input type="checkbox" checked={selected.includes(r.id)}
           onChange={e => setSelected(old => e.target.checked ? [...old, r.id] : old.filter(id => id !== r.id))} />{r.email}</label>)}
       </div>}
-      <label className="block text-sm">Тема<input value={subject} maxLength={CAMPAIGN_SUBJECT_LIMIT} onChange={e => setSubject(e.target.value)}
-        className="block w-full rounded-lg border border-line p-2" /></label>
-      <div>
-        <div className="mb-2 flex flex-wrap gap-2">
-          {([['Заглавие', '## ', ''], ['Удебеляване', '**', '**'], ['Списък', '- ', ''], ['Връзка', '[', '](https://)'],
-            ['Изображение', '![', '](https://)'], ['Бутон', '[Бутон: ', '](https://)']] as const).map(([label, a, b]) =>
-            <button type="button" key={label} onClick={() => insert(a, b)} className="rounded border border-line px-2 py-1 text-xs">{label}</button>)}
-        </div>
-        <label className="block text-sm">Съобщение<textarea ref={textarea} value={message} maxLength={CAMPAIGN_BODY_LIMIT}
-          onChange={e => setMessage(e.target.value)} rows={10} className="block w-full rounded-lg border border-line p-2" /></label>
-        <p className="text-xs text-muted">Изображенията трябва да са публични файлове от разрешените каталози на сайта.</p>
-      </div>
-      <button type="button" aria-expanded={preview} onClick={() => setPreview(!preview)} className="rounded border border-line px-3 py-2">
-        {preview ? 'Скрий прегледа' : 'Преглед'}</button>
-      {preview && <iframe title="Преглед на съобщението" sandbox="" className="h-64 w-full border border-line"
-        srcDoc={'<meta charset="UTF-8"><h2>' + escapeCampaignText(subject) + '</h2>' + renderCampaignBody(message, process.env.NEXT_PUBLIC_SUPABASE_URL)} />}
+      <TemplatePicker category="marketing" subject={subject} body={message} apply={(s,b) => { setSubject(s); setMessage(b); key.current = null }} />
+      <MailFields subject={subject} body={message} setSubject={setSubject} setBody={setMessage} />
       <div className="flex flex-wrap gap-2">
         <button disabled={loading} onClick={() => submit('test')} className="rounded border border-line px-3 py-2">Тест до мен</button>
         <button disabled={loading || !ready} onClick={() => submit('draft')} className="rounded border border-line px-3 py-2">Запази чернова</button>

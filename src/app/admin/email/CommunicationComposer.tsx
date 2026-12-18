@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { MailFields, TemplatePicker } from './EmailEditor'
 
 type Audience = 'all' | 'sellers' | 'buyers'
 type Row = { id: string; email: string | null; seller: boolean }
@@ -48,7 +49,7 @@ export function CommunicationComposer() {
       key.current ??= crypto.randomUUID()
       const r = await fetch('/api/admin/communications', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, key: key.current, title, body, reason, justification, necessary,
-          audience: onlySelected ? 'selected' : audience, users: selected }) })
+          audience: onlySelected ? 'selected' : audience, users: selected, expectedCount: onlySelected ? selected.length : data?.list.count }) })
       const d = await r.json()
       if (!r.ok) { setMessage(d.error ?? 'Действието не успя.'); return }
       setMessage(action === 'service_queue' ? `Добавени в служебната опашка: ${d.count}.` : action === 'announcement_draft' ? 'Черновата е запазена.' : 'Съобщението е публикувано в платформата.')
@@ -70,7 +71,7 @@ export function CommunicationComposer() {
       <label className="block text-sm">Вътрешна обосновка и засегнати потребители<textarea className={field} maxLength={1000} value={justification} onChange={e => setJustification(e.target.value)} /></label>
       <div className="space-y-2"><p className="font-medium">Регистрирани потребители</p>
         <div className="flex flex-wrap gap-2">{(Object.keys(labels) as Audience[]).map(a => <button key={a} className={btn} aria-pressed={a === audience}
-          onClick={() => { setAudience(a); setOffset(0); setData(null) }}>{labels[a]}</button>)}</div>
+          onClick={() => { setAudience(a); setOffset(0); setData(null); setSelected([]) }}>{labels[a]}</button>)}</div>
         <label className="flex gap-2 text-sm"><input type="checkbox" checked={onlySelected} onChange={e => setOnlySelected(e.target.checked)} />Само избраните потребители ({selected.length})</label>
         <p className="text-sm text-muted">Общо: {data?.list.count ?? '…'}. За изпращане се включват само потвърдени имейли.</p>
         <div className="max-h-44 overflow-auto">{data?.list.rows.map(r => <label key={r.id} className="flex gap-2 text-sm">
@@ -80,10 +81,17 @@ export function CommunicationComposer() {
           <button className={btn} disabled={!data || offset+50>=data.list.count} onClick={() => { setOffset(offset+50); setData(null) }}>Напред</button></div>
       </div>
     </> : <p className="text-sm text-muted">Публикува се в известията на всички влезли потребители. Не се изпраща имейл.</p>}
-    <label className="block text-sm">Заглавие<input className={field} maxLength={150} value={title} onChange={e => setTitle(e.target.value)} /></label>
-    <label className="block text-sm">Текст<textarea className={field} rows={6} maxLength={12000} value={body} onChange={e => setBody(e.target.value)} /></label>
-    <button className={btn} onClick={() => setPreview(!preview)} aria-expanded={preview}>Преглед</button>
-    {preview && <article className="rounded-lg border border-line p-4"><h3 className="font-semibold">{title}</h3><p className="whitespace-pre-wrap">{body}</p></article>}
+    {mode === 'service' && <TemplatePicker category="service" subject={title} body={body} apply={(s,b) => { setTitle(s); setBody(b); setPreview(false) }} />}
+    <MailFields subject={title} body={body} setSubject={setTitle} setBody={setBody} onPreview={setPreview} />
+    {mode === 'service' && <button className={btn} disabled={busy || !title.trim() || !body.trim()} onClick={async () => {
+      if (!confirm('Изпрати тест само до текущия администратор?')) return
+      setBusy(true); setMessage('')
+      try {
+        const r = await fetch('/api/admin/email-test', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subject: title, body, key: crypto.randomUUID() }) })
+        setMessage(r.ok ? 'Тестът е изпратен.' : 'Тестът е недостъпен или непотвърден.')
+      } catch { setMessage('Резултатът е непотвърден.') } finally { setBusy(false) }
+    }}>Тест до администратора</button>}
     {mode === 'service' ? <>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={necessary} onChange={e => setNecessary(e.target.checked)} />
         Потвърждавам, че съобщението е необходимо за избраните получатели и не е маркетинг.</label>

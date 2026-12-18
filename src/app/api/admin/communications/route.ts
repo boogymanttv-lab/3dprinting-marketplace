@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { escapeCampaignText, CAMPAIGN_BODY_LIMIT, CAMPAIGN_SUBJECT_LIMIT } from '@/lib/marketing-content'
+import { CAMPAIGN_BODY_LIMIT, CAMPAIGN_SUBJECT_LIMIT } from '@/lib/marketing-content'
+import { brandedMail } from '@/lib/email-composition'
 import { recordAudit } from '@/lib/foundation/audit'
 import { serviceMailReady } from '@/lib/service-mail-ready'
 
@@ -63,11 +64,11 @@ export async function POST(request: Request) {
   if (!reasons.includes(reason) || ![...audiences,'selected'].includes(audience) || input.necessary !== true ||
       justification.length < 10 || justification.length > 1000 || users.length > 5000 ||
       (audience === 'selected' && !users.length)) return fail('Потвърди необходимостта, основанието и засегнатите получатели.')
-  // Plain text only for service messages. Promotional links and images are intentionally excluded.
-  const html = '<h2>' + escapeCampaignText(title) + '</h2><p>' + escapeCampaignText(body).replace(/\r?\n/g, '<br>') + '</p>'
-  const { data, error } = await db.rpc('admin_queue_service_notice', {
+  const html = brandedMail(title, body)
+  if (!Number.isSafeInteger(input.expectedCount) || input.expectedCount < 1) return fail('Провери броя получатели.')
+  const { data, error } = await db.rpc('admin_queue_service_notice_checked', {
     p_key: input.key, p_actor: auth.user.id, p_reason: reason, p_justification: justification,
-    p_audience: audience, p_users: users, p_subject: title, p_body: body, p_html: html,
+    p_audience: audience, p_users: users, p_subject: title, p_body: body, p_html: html, p_expected: input.expectedCount,
   })
   if (error || !data) return fail('Опашката не можа да бъде записана. Провери обхвата (до 5000).', 503)
   await recordAudit({ actorId: auth.user.id, actorRole: auth.role, action: 'admin.service.queue', entityType: 'email',

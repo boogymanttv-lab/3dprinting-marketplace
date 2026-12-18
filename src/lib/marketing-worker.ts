@@ -3,7 +3,8 @@ import { sendWithBudget, type DirectPayload } from '@/lib/email-budget'
 import { MailDeferred, MailPermanent, recipientAllowed, guardHoldUntil } from '@/lib/email-delivery'
 import { sendQueuedMail } from '@/lib/email'
 import { unsubscribeUrl } from '@/lib/foundation/privacy'
-import { escapeCampaignText, renderCampaignBody } from '@/lib/marketing-content'
+import { escapeCampaignText } from '@/lib/marketing-content'
+import { brandedMail, eligibleEmail } from '@/lib/email-composition'
 
 type Claim = { id: string; user_id: string; lease_token: string; first_attempt_at: string | null; subject: string; body: string }
 
@@ -25,14 +26,12 @@ export async function drainMarketing(admin: SupabaseClient, transport = sendQueu
     }
     try {
       const { data: address } = await admin.rpc('marketing_campaign_address', { p_id: row.id, p_token: row.lease_token }).throwOnError()
-      if (!address) { await finish(row.first_attempt_at ? 'uncertain' : 'skipped'); continue }
+      if (!address || !eligibleEmail(address)) { await finish(row.first_attempt_at ? 'uncertain' : 'skipped'); continue }
       if (!recipientAllowed(address)) { await finish('pending', null, guardHoldUntil()); continue }
       const url = unsubscribeUrl(origin, row.user_id)
       if (!url || !url.startsWith('https://')) { await finish('pending', null, guardHoldUntil()); continue }
-      const html = '<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px">' +
-        '<h2>' + escapeCampaignText(row.subject) + '</h2>' +
-        renderCampaignBody(row.body, process.env.NEXT_PUBLIC_SUPABASE_URL) +
-        '<p><a href="' + escapeCampaignText(url) + '">Отпиши се от маркетингови съобщения</a></p></div>'
+      const html = brandedMail(row.subject, row.body).replace('</td></tr></table></td></tr></table></body>',
+        '<p><a href="' + escapeCampaignText(url) + '">Отпиши се от маркетингови съобщения</a></p></td></tr></table></td></tr></table></body>')
       const payload: DirectPayload = { from: (process.env.NEXT_PUBLIC_APP_NAME ?? '3DPrintingBG') + ' <noreply@3dprintingbg.com>',
         to: address, subject: row.subject, html,
         headers: { 'List-Unsubscribe': '<' + url + '>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }
