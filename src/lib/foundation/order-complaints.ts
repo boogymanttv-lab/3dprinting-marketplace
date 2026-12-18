@@ -51,6 +51,11 @@ export function noticesFor(n: ComplaintNotice): { party: 'buyer' | 'seller'; sub
 /** Queues the e-mails of events not notified yet into the existing legal outbox. Idempotent: the dedupe key is per event and recipient, an event is marked only after queueing, so a crash
  *  between the two repeats the (deduplicated) enqueue. Sending itself is the existing legal-mail worker (rule + env gated, provider quota and daily budget aware). */
 export async function flushComplaintNotices(admin: SupabaseClient, limit = 20) {
+  // The interface alone never authorizes legal mail. Leave pending events for a reviewed rollout.
+  if (process.env.PRINTINGBG_COMPLAINTS_UI === 'on') {
+    const { ruleEnabled } = await import('@/lib/foundation/rules')
+    if (!(await ruleEnabled('order_complaints'))) return { queued: 0, marked: 0 }
+  }
   const { data } = await admin.rpc('order_complaint_pending_notices', { p_limit: limit }).throwOnError()
   let queued = 0, marked = 0
   for (const n of (data ?? []) as ComplaintNotice[]) {

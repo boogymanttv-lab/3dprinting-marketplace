@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { ruleEnabled } from '@/lib/foundation/rules'
+import { complaintsAvailable } from '@/lib/foundation/complaint-availability'
 import { recordAudit } from '@/lib/foundation/audit'
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
 import { ActionForm } from '@/components/legal/ActionForm'
@@ -15,7 +15,7 @@ const when = (v: string | null) => (v ? new Date(v).toLocaleString('bg-BG', { da
 export default async function AdminOrderComplaintsPage() {
   const { user, role } = await getCurrentUserAndRole()
   if (!user || !hasMinRole(role, 'operator')) redirect('/admin')
-  const enabled = await ruleEnabled('order_complaints')
+  const enabled = await complaintsAvailable()
   const admin = createAdminClient()
   const { data: list } = enabled ? await admin.from('order_complaints').select('id, order_id, shop_id, category, body, response, escalated_at, escalated_by, created_at').eq('status', 'escalated').order('escalated_at').limit(50) : { data: [] }
   const ids = (list ?? []).map(c => c.id)
@@ -28,7 +28,7 @@ export default async function AdminOrderComplaintsPage() {
   return (
     <div className="max-w-4xl">
       <DashboardHeader title="Ескалирани рекламации" description="Случаи, насочени от купувача или без отговор над вътрешната цел от 72 ч. Решението се записва в историята и се изпраща на двете страни." />
-      {!enabled && <p className="rounded-xl border border-line bg-white p-5 text-sm text-muted">Правилото „order_complaints“ е изключено — системата за рекламации не е активна.</p>}
+      {!enabled && <p className="rounded-xl border border-line bg-white p-5 text-sm text-muted">Системата за рекламации не е активна.</p>}
       {enabled && (list ?? []).length === 0 && <p className="rounded-xl border border-line bg-white p-5 text-sm text-muted">Няма ескалирани рекламации.</p>}
       <ul className="space-y-5">{(list ?? []).map(c => (
         <li key={c.id} className="rounded-xl border border-line bg-white p-5 text-sm">

@@ -24,17 +24,27 @@ async function getResend() {
 
 // D58: every Resend send goes through the shared budget (see email-budget.ts). Workers with their own queue let MailDeferred bubble up; direct mails keep what matters.
 type Resend = NonNullable<Awaited<ReturnType<typeof getResend>>>
-async function sendOne(resend: Resend, source: string, priority: EmailPriority, message: DirectPayload & { text?: string }, key?: string): Promise<string | null> {
+async function sendOne(resend: Resend, source: string, priority: EmailPriority, message: DirectPayload & { text?: string }, key?: string, budgetFallback = false): Promise<string | null> {
   // every send has a stable idempotency key (workers pass theirs; direct mails derive it from their content), so a retry after a crash is de-duplicated by the provider and reuses its budget unit
   const k = key ?? (!budgetEnabled() ? undefined : 'direct/' + createHash('sha256').update([source, message.to, message.subject, message.html].join('\u0001')).digest('hex').slice(0, 48))
-  const r = await sendWithBudget({ source, priority, key: k }, () => resend.emails.send(message, k ? { idempotencyKey: k } : undefined), x => x.data?.id ?? null)
-  if (r.error) throw classifySendError(r.error)
+  const deliver = async () => {
+    const result = await resend.emails.send(message, k ? { idempotencyKey: k } : undefined)
+    if (result.error) throw classifySendError(result.error)
+    return result
+  }
+  const r = budgetFallback ? await deliver() : await sendWithBudget({ source, priority, key: k }, deliver, x => x.data?.id ?? null)
   return r.data?.id ?? null
 }
 // Direct (no outbox) mails: quota -> critical/high mails go to the durable queue (sent later by /api/cron/email-queue, no duplicates); normal/bulk mails are skipped, never sent over the limit.
 async function sendDirect(resend: Resend, source: string, priority: EmailPriority, message: DirectPayload) {
   try { await sendOne(resend, source, priority, message) } catch (e) {
     if (!(e instanceof MailDeferred)) throw e
+    // Only the existing direct transactional senders may bypass an unavailable budget.
+    // A real quota refusal still defers, and bulk mail never uses this path.
+    if (e.reason === 'email budget unavailable' && priority !== 'bulk') {
+      await sendOne(resend, source, priority, message, undefined, true)
+      return
+    }
     if (priority === 'critical' || priority === 'high') await enqueueDirect(source, priority, message, e.until)
     else console.warn('[email] skipped (quota):', source)
   }

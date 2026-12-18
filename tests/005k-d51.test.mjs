@@ -185,12 +185,14 @@ test('pure helpers: validation, content sniffing, notice matrix and the Resend F
   assert.equal(delivery.mailBudget(0, 10, { PRINTINGBG_MAIL_DAILY_CAP: '3' }), 3); assert.equal(delivery.mailBudget(0, 10, { PRINTINGBG_MAIL_DAILY_CAP: 'abc' }), 10); assert.equal(delivery.mailBudget(0, 10, { PRINTINGBG_MAIL_DAILY_CAP: '0' }), 0)
 })
 
-test('routes and UI: gated by the rule first (404 while off), identity only from the session, cron protected and flagged, private evidence, admin queue is staff-only', () => {
+test('routes and UI: gated by availability first (404 while off), identity only from the session, cron protected and flagged, private evidence, admin queue is staff-only', () => {
   const routes = ['src/app/api/order-complaints/route.ts', 'src/app/api/order-complaints/[id]/route.ts', 'src/app/api/order-complaints/[id]/respond/route.ts', 'src/app/api/order-complaints/[id]/close/route.ts',
     'src/app/api/order-complaints/[id]/escalate/route.ts', 'src/app/api/order-complaints/[id]/evidence/route.ts', 'src/app/api/order-complaints/evidence/[evidenceId]/route.ts', 'src/app/api/admin/order-complaints/[id]/decide/route.ts']
   for (const r of routes) { const s = F(r); assert.ok(s.indexOf('complaintGate()') > 0 && s.indexOf('complaintGate()') < s.indexOf('request') + 400 || s.includes('await complaintGate()'), r)
     assert.ok(!/body\??\.\s*(user|buyer|actor|owner)/i.test(s) && !/p_(buyer|actor|user): (b|body)/.test(s), r + ' takes no identity from the request') }
-  const gate = F('src/lib/foundation/order-complaints-api.ts'); assert.ok(gate.indexOf("ruleEnabled('order_complaints')") < gate.indexOf('getCurrentUserAndRole()'), 'rule check comes before anything else')
+  const gate = F('src/lib/foundation/order-complaints-api.ts'); assert.ok(gate.indexOf('await complaintsAvailable()') >= 0 && gate.indexOf('await complaintsAvailable()') < gate.indexOf('await getCurrentUserAndRole()'), 'availability check precedes authentication')
+  const availability = F('src/lib/foundation/complaint-availability.ts')
+  assert.ok(availability.includes("PRINTINGBG_COMPLAINTS_UI === 'on'") && availability.includes("ruleEnabled('order_complaints')"))
   assert.ok(F('src/lib/foundation/rules.ts').includes("'order_complaints'"))
   assert.ok(F('src/app/api/admin/order-complaints/[id]/decide/route.ts').includes('!g.staff'))
   const ev = F('src/app/api/order-complaints/[id]/evidence/route.ts'); assert.ok(ev.includes('sniffEvidence') && ev.includes("'order-complaint-evidence'") && ev.includes('storage.from(BUCKET).remove'))
@@ -198,7 +200,7 @@ test('routes and UI: gated by the rule first (404 while off), identity only from
   const dl = F('src/app/api/order-complaints/evidence/[evidenceId]/route.ts'); assert.ok(dl.includes('createSignedUrl(path, 60)') && !dl.includes('getPublicUrl'))
   const cron = F('src/app/api/cron/order-complaints/route.ts'); assert.ok(cron.includes('cronGate(request') && cron.includes("PRINTINGBG_ORDER_COMPLAINTS === 'true'") && cron.includes("ruleEnabled('order_complaints')"))
   assert.ok(JSON.parse(F('vercel.json')).crons.some(c => c.path === '/api/cron/order-complaints'))
-  assert.ok(F('src/components/complaints/OrderComplaintSection.tsx').includes("ruleEnabled('order_complaints')") && F('src/components/complaints/OrderComplaintSection.tsx').includes('return null'))
+  assert.ok(F('src/components/complaints/OrderComplaintSection.tsx').includes('await complaintsAvailable()') && F('src/components/complaints/OrderComplaintSection.tsx').includes('return null'))
   for (const [f, party] of [['src/app/dashboard/my-orders/page.tsx', 'buyer'], ['src/app/dashboard/orders/page.tsx', 'seller']]) assert.ok(F(f).includes(`<OrderComplaintSection orderId={order.id} party="${party}" />`), f)
   assert.ok(F('src/app/admin/order-complaints/page.tsx').includes("hasMinRole(role, 'operator')") && F('src/components/dashboard/navigation.ts').includes('/admin/order-complaints'))
   assert.ok(F('src/lib/foundation/legal-mail.ts').includes('legal_mail_claim') && F('src/lib/foundation/legal-mail.ts').includes("'order_complaint'"))

@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { ruleEnabled } from '@/lib/foundation/rules'
+import { complaintsAvailable } from '@/lib/foundation/complaint-availability'
 import { ActionForm } from '@/components/legal/ActionForm'
 import { EvidenceUpload } from './EvidenceUpload'
 import { COMPLAINT_CATEGORIES, COMPLAINT_STATUS } from '@/lib/foundation/order-complaints'
@@ -11,7 +11,7 @@ const when = (v: string) => new Date(v).toLocaleString('bg-BG', { dateStyle: 'sh
 /** D51: complaint block of an order, for the buyer (my-orders) or the shop owner (orders). Not rendered while the rule is off. Reads go through RLS with the session client:
  *  a user only ever gets their own complaints. The 48 h / 72 h figures are internal targets and are described as such. */
 export async function OrderComplaintSection({ orderId, party }: { orderId: string; party: 'buyer' | 'seller' }) {
-  if (!(await ruleEnabled('order_complaints'))) return null
+  if (!(await complaintsAvailable())) return null
   const supabase = await createClient()
   const { data: list } = await supabase.from('order_complaints').select('id, category, body, status, response, admin_response, created_at, resolution').eq('order_id', orderId).order('created_at', { ascending: false })
   const ids = (list ?? []).map(c => c.id)
@@ -23,7 +23,7 @@ export async function OrderComplaintSection({ orderId, party }: { orderId: strin
     <section aria-label="Рекламация" className="mt-6 rounded-xl border border-line bg-white p-5">
       <h3 className="mb-1 text-base font-semibold text-ink">Рекламация</h3>
       <p className="mb-3 text-xs text-muted">Сроковете за отговор (48 ч напомняне, 72 ч към администратор) са вътрешни цели на платформата и не ограничават правата ти по закон.</p>
-      {party === 'buyer' && !hasOpen && <ActionForm endpoint="/api/order-complaints" submit="Подай рекламация" success="Рекламацията е подадена. Производителят е уведомен." fixed={{ order_id: orderId }} fields={[
+      {party === 'buyer' && !hasOpen && <ActionForm endpoint="/api/order-complaints" submit="Подай рекламация" success="Рекламацията е записана." fixed={{ order_id: orderId }} fields={[
         { name: 'category', label: 'Причина', type: 'select', required: true, options: Object.entries(COMPLAINT_CATEGORIES) as [string, string][] },
         { name: 'body', label: 'Опиши проблема (поне 10 знака)', type: 'textarea', required: true, max: 3000 }]} />}
       {(list ?? []).length === 0 && party === 'seller' && <p className="text-sm text-muted">Няма рекламации по тази поръчка.</p>}
