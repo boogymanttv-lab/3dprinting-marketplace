@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import Image from 'next/image'
+import { trackAnalytics } from '@/lib/analytics'
 import { Share2, X, ChevronLeft, ChevronRight } from 'lucide-react'
 
 // ── Image gallery with thumbnail switching + fullscreen lightbox ────
@@ -117,7 +118,7 @@ export function ShareButton({ url }: { url: string }) {
   return (
     <button
       type="button"
-      onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000) }}
+      onClick={async () => { await navigator.clipboard.writeText(url); trackAnalytics('public_link_shared', undefined); setCopied(true); setTimeout(() => setCopied(false), 2000) }}
       className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted transition-colors hover:text-ink"
     >
       <Share2 size={14} aria-hidden="true" /> <span aria-live="polite">{copied ? 'Линкът е копиран' : 'Копирай линка'}</span>

@@ -11,6 +11,8 @@ import type { Listing } from '@/types'
 import Image from 'next/image'
 import { MapPin, Star, Package, ShoppingBag, ExternalLink, CalendarDays, FileText, Flag, PencilRuler, Store } from 'lucide-react'
 import { ShareButton, PhoneReveal } from './StoreActions'
+import { FollowShop } from '@/components/growth/GrowthActions'
+import { ShopView } from '@/components/growth/ShopView'
 import { ShopBadges } from '@/components/shops/ShopBadge'
 import { SellerBadge } from '@/components/seller/SellerBadge'
 import { Container } from '@/components/ui/Layout'
@@ -201,7 +203,9 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
                   <ExternalLink size={14} aria-hidden="true" /> Уебсайт
                 </a>
               )}
+              <ShopView id={shop.id} />
               <ShareButton url={shareUrl} />
+              <FollowShop id={shop.id} />
             </div>
           </div>
         </Container>

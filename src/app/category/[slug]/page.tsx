@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { GuideLinks } from '@/components/growth/GuideLinks'
 import { catalogHref, categoryScope, metaDescription } from '@/lib/seo'
 import { getCategoryCopy, getSubcategoryCopy, hasSubcategoryEditorial } from '@/lib/category-copy'
 import { createClient } from '@/lib/supabase/server'
@@ -127,6 +128,7 @@ export default async function CategoryPage({
             <Link href="/" className="hover:text-ink">Начало</Link> / {subCategory ? <><Link href={`/category/${slug}`} className="hover:text-ink">{category.name}</Link> / <span className="text-ink">{name}</span></> : <span className="text-ink">{name}</span>}
           </nav>
           <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.02em] text-ink md:text-4xl">{name}</h1>
+          <GuideLinks />
           <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{intro}</p>
           {slug === 'uslugi' && <p className="mt-3 text-sm"><Link href="/requests" className="font-medium text-ink underline underline-offset-4">Индивидуални заявки за 3D печат</Link></p>}
         </div>

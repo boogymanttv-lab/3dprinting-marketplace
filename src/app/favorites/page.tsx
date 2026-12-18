@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { Heart } from 'lucide-react'
+import Link from 'next/link'
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
 import { ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/States'
@@ -39,6 +40,7 @@ export default async function FavoritesPage() {
         actions={<ButtonLink href="/listings" variant="secondary">Към каталога</ButtonLink>}
       />
 
+      <p className="mb-5 text-sm"><Link href="/account/growth" className="underline">Следвани магазини и запазени търсения</Link></p>
       {listings.length === 0 ? (
         <EmptyState
           icon={<Heart size={22} aria-hidden="true" />}

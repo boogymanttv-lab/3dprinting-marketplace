@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { GuideLinks } from '@/components/growth/GuideLinks'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { getPublishedPost, getPublishedPosts, readMinutes } from '@/lib/blog'
@@ -91,6 +92,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           ← Обратно към блога
         </Link>
       </div>
+      <GuideLinks />
     </article>
   )
 }

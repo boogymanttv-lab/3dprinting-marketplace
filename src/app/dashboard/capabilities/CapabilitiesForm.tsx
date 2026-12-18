@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { trackAnalytics } from '@/lib/analytics'
 import { Field, Input, Select, Textarea } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { AVAILABILITIES, AVAILABILITY_LABELS, FINISHING_LABELS, MATERIALS, MATERIAL_LABELS_MFG, SERVICES, TECHNOLOGIES, TECHNOLOGY_LABELS } from '@/lib/manufacturing/spec'
@@ -27,6 +28,7 @@ export function CapabilitiesForm({ initial }: { initial: Capabilities | null }) 
     e.preventDefault(); setBusy(true); setMsg(null)
     const res = await fetch('/api/manufacturing/capabilities', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accepts_custom: accepts, technologies: tech, materials: mats, services: svc, max_x_mm: d.x, max_y_mm: d.y, max_z_mm: d.z, capacity_per_week: d.cap, availability: d.availability, lead_days_min: d.lmin, lead_days_max: d.lmax, note: d.note }) })
     const out = await res.json().catch(() => null)
+    if (res.ok) trackAnalytics('manufacturing_capabilities_saved', undefined)
     setBusy(false); setMsg(res.ok ? { ok: true, text: 'Запазено.' } : { ok: false, text: out?.error ?? 'Грешка при запис.' })
   }
   return (

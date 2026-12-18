@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { GuideLinks } from '@/components/growth/GuideLinks'
 import { livePilotAllows } from '@/lib/billing/policy'
 import { findCityByName } from '@/lib/cities'
 import { isPublicId, metaDescription } from '@/lib/seo'
@@ -287,6 +288,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         </aside>
       </div>
 
+      <GuideLinks material={l.material} />
       {/* Similar listings */}
       {similarListings.length > 0 && (
         <div className="mt-14 border-t border-line pt-10">

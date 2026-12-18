@@ -102,6 +102,7 @@ export function OffersList({ offers, requestOpen }: OffersListProps) {
       return
     }
 
+    trackAnalytics('quote_accepted', undefined)
     router.push(`/listings/${listingId}?fromRequest=1`)
   }
 

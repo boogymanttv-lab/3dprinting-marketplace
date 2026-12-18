@@ -1,3 +1,4 @@
+import { RepeatListingLink } from '@/components/growth/RepeatListingLink'
 import { OrderNotifications } from '@/components/orders/OrderNotifications'
 import { cardSessionId, orderUuid, orderNumber, paymentLabel } from '@/lib/order-display'
 import { OrderStatusBadge, OrderTimeline } from '@/components/orders/OrderState'
@@ -37,9 +38,9 @@ const FILTERS = [
   { key: 'all', label: 'Всички', match: () => true },
 ] as const
 
-type Item = { id: string; listing_title: string; quantity: number; unit_price?: number | null }
+type Item = { id: string; listing_id?: string | null; listing_title: string; quantity: number; unit_price?: number | null }
 type Order = {
-  id: string; status: string; created_at: string; updated_at?: string | null
+  id: string; listing_id?: string | null; status: string; created_at: string; updated_at?: string | null
   listing_title: string; listing_image: string | null; quantity: number; total_amount: number
   payment_method: string; stripe_payment_intent_id: string | null; tracking_number: string | null
   shipping_address: Record<string, string> | null
@@ -185,7 +186,10 @@ function Thumb({ src, size = 'md' }: { src: string | null; size?: 'md' | 'lg' })
   )
 }
 
-function OrderDetail({ order, reviewed }: { order: Order; reviewed: boolean }) {
+async function OrderDetail({ order, reviewed }: { order: Order; reviewed: boolean }) {
+  const client = await createClient()
+  const candidates = [...new Set((order.items?.length ? order.items.map(i => i.listing_id) : [order.listing_id]).filter((id): id is string => !!id))]
+  const { data: available } = order.status === 'completed' && candidates.length ? await client.from('listings').select('id,title').in('id', candidates).eq('is_active',true).gt('quantity',0) : { data: [] }
   const shipping = order.shipping_address
   const courierKey = shipping?.courier
   const trackUrl = courierKey ? COURIER_TRACK[courierKey] : null
@@ -210,6 +214,9 @@ function OrderDetail({ order, reviewed }: { order: Order; reviewed: boolean }) {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
+          {!!available?.length && <section className="space-y-2 rounded-xl border border-line p-4"><h2 className="font-semibold">Поръчай отново</h2>
+            <p className="text-sm text-muted">Провери актуалната цена и наличност преди нова поръчка.</p>
+            {available.map(l => <div key={l.id}><RepeatListingLink id={l.id} title={l.title} /></div>)}</section>}
           <section aria-labelledby="progress-title" className="rounded-xl border border-line bg-white p-5">
             <h2 id="progress-title" className="mb-5 text-sm font-medium text-ink">Етап</h2>
             <OrderTimeline status={status} />

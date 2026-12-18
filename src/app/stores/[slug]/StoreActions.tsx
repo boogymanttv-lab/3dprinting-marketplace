@@ -2,6 +2,7 @@
 
 import { Check, Phone, Share2 } from 'lucide-react'
 import { useState } from 'react'
+import { trackAnalytics } from '@/lib/analytics'
 
 export function ShareButton({ url }: { url: string }) {
   const [copied, setCopied] = useState(false)
@@ -9,6 +10,7 @@ export function ShareButton({ url }: { url: string }) {
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(url)
+      trackAnalytics('public_link_shared', undefined)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {

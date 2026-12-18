@@ -24,6 +24,7 @@ const publicPages: Readonly<Record<string, string>> = {
   '/requests': 'Заявки',
   '/plans': 'Планове',
   '/blog': 'Блог',
+  '/guides': 'Ръководства',
   '/faq': 'Въпроси',
   '/safety': 'Безопасност',
   '/terms': 'Общи условия',
@@ -39,6 +40,7 @@ const publicDetails = [
   { pattern: /^\/category\/[^/]+$/, path: '/category/detail', title: 'Категория' },
   { pattern: /^\/grad\/[^/]+$/, path: '/grad/detail', title: 'Град' },
   { pattern: /^\/stores\/[^/]+$/, path: '/stores/detail', title: 'Магазин' },
+  { pattern: /^\/guides\/[^/]+$/, path: '/guides/article', title: 'Ръководство' },
   { pattern: /^\/blog\/[^/]+$/, path: '/blog/article', title: 'Статия' },
   { pattern: /^\/requests\/(?!new$)[^/]+$/, path: '/requests/detail', title: 'Заявка' },
 ]
@@ -88,6 +90,14 @@ type Events = {
   begin_checkout: BeginCheckout
   purchase: Commerce & { currency: string; value: number; transaction_id: string }
   subscription_started: { billing_interval: 'monthly' | 'yearly' }
+  store_followed: undefined
+  search_saved: undefined
+  public_link_shared: undefined
+  referral_registered: undefined
+  repeat_order_started: undefined
+  quote_accepted: undefined
+  ad_campaign_submitted: undefined
+  manufacturing_capabilities_saved: undefined
 }
 
 let temporaryConsent: AnalyticsConsent | undefined

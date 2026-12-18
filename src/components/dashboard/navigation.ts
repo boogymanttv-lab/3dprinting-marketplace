@@ -47,6 +47,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
         { href: '/account/requests', label: 'Моите заявки', icon: ClipboardList },
         { href: '/messages', label: 'Съобщения', icon: MessageCircle },
         { href: '/favorites', label: 'Любими', icon: Heart },
+        { href: '/account/growth', label: 'Следвани и покани', icon: Star },
         { href: '/account/notifications', label: 'Известия', icon: Bell, badge: context.unread || undefined },
         { href: '/account/privacy', label: 'Поверителност', icon: ShieldCheck },
         { href: '/account/reviews', label: 'Отзиви', icon: Star },
@@ -93,6 +94,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
   const groups: NavGroup[] = [{
     items: [
       { href: '/admin', label: 'Общ преглед', icon: LayoutDashboard },
+      ...(atLeast(role, 'operator') ? [{ href: '/admin/growth', label: 'Развитие', icon: BarChart3 }] : []),
       ...(atLeast(role, 'operator') ? [
         { href: '/admin/users', label: 'Потребители', icon: Users },
         { href: '/admin/shops', label: 'Магазини', icon: Store },

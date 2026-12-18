@@ -22,6 +22,7 @@ import { CatalogFilterForm, type CatalogFacets } from '@/components/catalog/Cata
 import { MobileFilters } from '@/components/catalog/MobileFilters'
 import { SortSelect } from '@/components/catalog/SortSelect'
 import { SearchBar } from '@/components/search/SearchBar'
+import { SaveSearch } from '@/components/growth/GrowthActions'
 import { Container } from '@/components/ui/Layout'
 import { ButtonLink } from '@/components/ui/Button'
 import { CardSkeleton, EmptyState } from '@/components/ui/States'
@@ -261,7 +262,7 @@ async function Results({ filters, categoryIds, cityName, page, chips, activeCoun
       {banner && <div className="mb-6"><AdSlot ad={banner} wide /></div>}
       <PromotedListings items={promoted} />
 
-      {filters.q && page === 1 && <SearchImpression area="listings" count={count} />}
+      {filters.q && page === 1 && <><SearchImpression area="listings" count={count} /><div className="mb-5"><SaveSearch query={filters.q} category={filters.category ?? ''} /></div></>}
 
       {listings.length > 0 ? (
         <>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { trackAnalytics } from '@/lib/analytics'
 import { Megaphone, Package, Store } from 'lucide-react'
 import { ListingCard } from '@/components/listings/ListingCard'
 import { AdSlot } from '@/components/ads/AdSlot'
@@ -81,6 +82,7 @@ export function AdsSeller({ salesEnabled, maxAhead, placements, listings, shop, 
     const sub = await fetch(`/api/seller/ads/${data.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'submit' }) })
     setBusy(false)
     if (!sub.ok) { setError((await sub.json().catch(() => null))?.error ?? 'Кампанията е запазена като чернова, но не беше изпратена.'); router.refresh(); return }
+    trackAnalytics('ad_campaign_submitted', undefined)
     setFile(null); setFileUrl(null); setTitle(''); setAlt(''); setUrl(''); router.refresh()
   }
 

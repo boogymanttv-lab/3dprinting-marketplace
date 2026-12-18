@@ -56,6 +56,10 @@ export function CookieConsent() {
         <button type="button" className={button} aria-expanded={!!settings} onClick={() => setSettings(initial())}>Персонализирай настройките</button>
       </div>
       {settings && <div className="space-y-3 border-t border-line pt-3">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={button} onClick={() => setSettings({ functional: true, analytics: true, advertising: true })}>Избери всички</button>
+          <button type="button" className={button} onClick={() => setSettings({ functional: false, analytics: false, advertising: false })}>Откажи незадължителните</button>
+        </div>
         <details className="text-sm"><summary className="font-semibold">Строго необходими · винаги активни</summary>
           <p>Supabase съхранява сесията според срока на входа. 3DPrintingBG пази количката на устройството до изчистване, избора ти в printingbg_privacy_v1 за 180 дни и аналитичния избор локално до промяна.</p>
         </details>

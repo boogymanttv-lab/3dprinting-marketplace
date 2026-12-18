@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
+import { GuideLinks } from '@/components/growth/GuideLinks'
 import { getPublishedPosts, readMinutes } from '@/lib/blog'
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
@@ -29,6 +30,7 @@ export default async function BlogIndexPage() {
         </p>
       </div>
 
+      <GuideLinks />
       {posts.length === 0 ? (
         <p className="text-center text-sm text-muted">Скоро ще има нови статии.</p>
       ) : (

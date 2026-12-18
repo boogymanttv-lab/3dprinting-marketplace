@@ -4,6 +4,7 @@ import { isBlogSchemaUnavailable } from '@/lib/blog'
 import { hasSubcategoryEditorial } from '@/lib/category-copy'
 import { catalogHref } from '@/lib/seo'
 import { BULGARIAN_CITIES } from '@/lib/cities'
+import { GROWTH_GUIDES } from '@/lib/growth-guides'
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
 
@@ -34,6 +35,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (error) throw new Error('Unable to load the public sitemap', { cause: error })
 
   const staticRoutes: MetadataRoute.Sitemap = [
+    { url: `${BASE_URL}/guides`, changeFrequency: 'monthly', priority: 0.5 },
+    ...GROWTH_GUIDES.map(g => ({ url: `${BASE_URL}/guides/${g.slug}`, changeFrequency: 'monthly' as const, priority: 0.5 })) ,
     { url: `${BASE_URL}/`, changeFrequency: 'hourly', priority: 1 },
     { url: `${BASE_URL}/stores`, changeFrequency: 'daily', priority: 0.8 },
     { url: `${BASE_URL}/listings`, changeFrequency: 'hourly', priority: 0.9 },

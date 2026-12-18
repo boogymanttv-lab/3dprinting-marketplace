@@ -20,11 +20,16 @@ export default async function NotificationsPage() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?redirectTo=/account/notifications')
 
-  const feed = await getNotificationFeed(supabase, user.id)
+  const [feed, announcements] = await Promise.all([getNotificationFeed(supabase, user.id),
+    supabase.from('platform_announcements').select('id,title,body,published_at').not('published_at','is',null).order('published_at',{ ascending: false }).limit(50)])
 
   return (
     <div className="max-w-3xl">
       <DashboardHeader title="Известия" description={feed.count ? `${feed.count} за внимание` : 'Всичко е прегледано.'} />
+      {!!announcements.data?.length && <section className="mb-6 space-y-3" aria-label="Съобщения от платформата">
+        <h2 className="text-lg font-semibold">Съобщения от платформата</h2>
+        {announcements.data.map(a => <article key={a.id} className="rounded-xl border border-line p-4"><h3 className="font-semibold">{a.title}</h3><p className="mt-1 whitespace-pre-wrap text-sm">{a.body}</p></article>)}
+      </section>}
       {feed.count === 0 ? (
         <EmptyState icon={<Bell size={20} aria-hidden="true" />} title="Няма нови известия"
           description="Тук се показват непрочетени съобщения, потвърдени плащания, поръчки за отговор, обяви за редакция и нови оферти." />

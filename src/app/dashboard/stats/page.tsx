@@ -5,13 +5,16 @@ import { createClient } from '@/lib/supabase/server'
 import { ORDER_STATUS_LABELS, type OrderStatus } from '@/types'
 import { DashboardHeader, StatCard } from '@/components/dashboard/PageHeader'
 import { EmptyState } from '@/components/ui/States'
+import { SellerGrowth } from '@/components/growth/SellerGrowth'
 import { WeeklyChart, weeklySeries } from '@/components/dashboard/WeeklyChart'
 
 export const dynamic = 'force-dynamic'
 
 // Counts from the shop's own records: listing views (listings.view_count), orders by status
 // and offers on requests. Nothing is estimated or extrapolated.
-export default async function StatsPage() {
+export default async function StatsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
+  const requestedDays = Number((await searchParams).days)
+  const days = [7, 30, 90].includes(requestedDays) ? requestedDays : 30
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login?redirectTo=/dashboard/stats')
@@ -36,6 +39,7 @@ export default async function StatsPage() {
     <div className="max-w-5xl">
       <DashboardHeader title="Статистика" description="Прегледи на обявите, поръчки по статус и оферти по заявки." />
 
+      <SellerGrowth shopId={shop.id} days={days} />
       <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatCard label="Прегледи на обяви" value={views.toLocaleString('bg-BG')} hint="Общо за всички обяви" />
         <StatCard label="Поръчки" value={(orders ?? []).length} href="/dashboard/orders" hint={`${shop.total_sales ?? 0} отчетени продажби`} />

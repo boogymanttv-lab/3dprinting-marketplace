@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
+import { CommunicationComposer } from './CommunicationComposer'
 import { EmailComposer, type Campaign, type Recipient } from './EmailComposer'
 
 export const dynamic = 'force-dynamic'
@@ -28,7 +29,9 @@ export default async function AdminEmailPage() {
   const complete = !consent.error && consent.count === consent.data?.length && total.count !== null
   const withdrawn = [...latest.values()].filter(x => x === 'withdrawn').length
   return <div>
-    <DashboardHeader title="Маркетингови имейли" description="Кампании само до потребители с документирано съгласие." />
+    <DashboardHeader title="Комуникации" description="Служебни уведомления, съобщения в платформата и отделни маркетингови кампании." />
+    <CommunicationComposer />
+    <h2 className="mt-8 text-xl font-semibold">Маркетингови имейли</h2>
     <p className="mb-4 text-sm text-muted">
       Регистрирани: {total.count ?? 'няма данни'} · Допустими: {ready ? recipients.length : 'няма данни'} ·
       Отписани: {complete ? withdrawn : 'няма данни'} · Без документиран избор: {complete ? Math.max(0, total.count! - latest.size) : 'няма данни'}

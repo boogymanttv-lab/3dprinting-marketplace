@@ -20,6 +20,9 @@ export default function RegisterPage() {
   const [form, setForm] = useState({ full_name: '', email: '', password: '', confirm: '' })
   const [agreed, setAgreed] = useState(false)
   const [marketing, setMarketing] = useState(false)
+  const [useReferral, setUseReferral] = useState(false)
+  const referral = useSyncExternalStore(() => () => {}, () => new URLSearchParams(window.location.search).get('ref') ?? '', () => '')
+  const validReferral = /^[a-f0-9]{32}$/.test(referral)
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -65,6 +68,9 @@ export default function RegisterPage() {
     })
 
     setLoading(false)
+    if (!error) {
+      try { if (validReferral && useReferral) sessionStorage.setItem('printingbg:pending-referral', referral); else sessionStorage.removeItem('printingbg:pending-referral') } catch { /* Storage unavailable */ }
+    }
 
     if (error) {
       const msg = error.message.toLowerCase()
@@ -124,6 +130,7 @@ export default function RegisterPage() {
             Желая да получавам новини, предложения и информация за новите функционалности на 3DPrintingBG.
           </label>
 
+          {validReferral && <label className="flex items-start gap-3 text-sm text-muted"><input type="checkbox" checked={useReferral} onChange={e => setUseReferral(e.target.checked)} className="mt-0.5 size-4" />Отбележи, че си поканен чрез тази връзка. Поканилият ще вижда само общия брой регистрации.</label>}
           <Turnstile onVerify={setCaptchaToken} onExpire={() => setCaptchaToken(null)} resetKey={captchaReset} />
 
           <Button type="submit" variant="primary" size="lg" className="w-full" loading={loading} disabled={!agreed || (captchaRequired && !captchaToken)}>
@@ -173,6 +180,16 @@ function VerifyStep({ email, marketing, onBack }: { email: string; marketing: bo
     }
 
     if (data.user) trackAnalytics('sign_up', { method: 'email' })
+    if (data.session) {
+      try {
+        const code = sessionStorage.getItem('printingbg:pending-referral')
+        sessionStorage.removeItem('printingbg:pending-referral')
+        if (code && /^[a-f0-9]{32}$/.test(code)) {
+          const { data: claimed } = await supabase.rpc('growth_claim_referral', { p_code: code })
+          if (claimed) trackAnalytics('referral_registered', undefined)
+        }
+      } catch { /* Referral attribution is optional. */ }
+    }
 
     // Промо линк (/register?promo=КОД) → закачаме промото и водим към отваряне на магазин
     const requested = safeInternalPath(new URLSearchParams(window.location.search).get('redirectTo'), '/')
