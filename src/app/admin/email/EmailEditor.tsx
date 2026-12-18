@@ -1,9 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { brandedMail } from '@/lib/email-composition'
-import { renderCampaignBody } from '@/lib/marketing-content'
-import { CAMPAIGN_BODY_LIMIT, CAMPAIGN_SUBJECT_LIMIT } from '@/lib/marketing-content'
+import { CAMPAIGN_BODY_LIMIT, CAMPAIGN_SUBJECT_LIMIT, EMAIL_HTML_PREFIX, escapeCampaignText } from '@/lib/marketing-content'
 
 type Category = 'service' | 'contract' | 'marketing'
 type Template = { id: string; name: string; category: Category; subject: string; body: string }
@@ -42,80 +40,160 @@ export function TemplatePicker({ category, subject, body, apply }: {
   </details>
 }
 
-// The editor stores the same restricted formatting syntax used by the mail renderer.
-function editorText(root: HTMLElement): string {
-  function visit(node: Node): string {
-    if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? ''
-    if (!(node instanceof HTMLElement)) return ''
-    const content = [...node.childNodes].map(visit).join('')
-    switch (node.tagName) {
-      case 'BR': return '\n'
-      case 'STRONG': case 'B': return '**' + content + '**'
-      case 'H1': case 'H2': case 'H3': return '\n## ' + content + '\n'
-      case 'LI': return '- ' + content.trim() + '\n'
-      case 'UL': case 'OL': return '\n' + content + '\n'
-      case 'A': {
-        const href = node.getAttribute('href') ?? ''
-        return /^https:\/\//i.test(href) ? '[' + content + '](' + href + ')' : content
-      }
-      case 'P': case 'DIV': return content + '\n\n'
-      default: return content
-    }
-  }
-  return [...root.childNodes].map(visit).join('').replace(/\n{3,}/g, '\n\n').trim().slice(0, CAMPAIGN_BODY_LIMIT)
+
+type PreviewResult = { body: string; fragment: string; html: string }
+
+async function renderPreview(subject: string, body: string): Promise<PreviewResult> {
+  const r = await fetch('/api/admin/email-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ subject, body }), cache: 'no-store' })
+  if (!r.ok) throw Error('Прегледът е недостъпен.')
+  return r.json()
+}
+
+export function EmailPreview({ html, title = 'Преглед на имейла' }: { html: string; title?: string }) {
+  const [size, setSize] = useState<'desktop'|'mobile'>('desktop')
+  return <div className="space-y-2 rounded-xl border border-line p-3">
+    <div className="flex flex-wrap gap-2">
+      {(['desktop','mobile'] as const).map(s => <button key={s} type="button" className={btn} aria-pressed={size === s}
+        onClick={() => setSize(s)}>{s === 'desktop' ? 'Desktop' : 'Mobile'}</button>)}
+    </div>
+    <iframe title={title} sandbox="" srcDoc={html} className="mx-auto block h-[480px] w-full rounded border border-line"
+      style={{ maxWidth: size === 'desktop' ? 660 : 375 }} />
+  </div>
 }
 
 export function MailFields({ subject, body, setSubject, setBody, previewBody, onPreview }: {
   subject: string; body: string; setSubject: (s: string) => void; setBody: (s: string) => void; previewBody?: string; onPreview?: (shown: boolean) => void
 }) {
-  const fieldRef = useRef<HTMLTextAreaElement>(null)
   const visualRef = useRef<HTMLDivElement>(null)
-  const [visual, setVisual] = useState(true)
-  const [preview, setPreview] = useState(false)
+  const emitted = useRef<string | null>(null)
+  const selection = useRef<Range | null>(null)
+  const [mode, setMode] = useState<'visual'|'html'>('visual')
+  const [preview, setPreview] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
   useEffect(() => {
+    if (mode !== 'visual' || (emitted.current === body && visualRef.current?.dataset.loaded === 'true')) return
+    const controller = new AbortController()
     const el = visualRef.current
-    if (el && document.activeElement !== el) el.innerHTML = renderCampaignBody(body, process.env.NEXT_PUBLIC_SUPABASE_URL)
-  }, [body, visual])
-  function updateBody(value: string) { setBody(value); setPreview(false); onPreview?.(false) }
-  function updateSubject(value: string) { setSubject(value); setPreview(false); onPreview?.(false) }
-  function format(kind: 'heading'|'bold'|'list'|'link') {
-    if (visual && visualRef.current) {
-      const el = visualRef.current
-      el.focus()
-      if (kind === 'heading') document.execCommand('formatBlock', false, 'h3')
-      if (kind === 'bold') document.execCommand('bold')
-      if (kind === 'list') document.execCommand('insertUnorderedList')
-      if (kind === 'link') {
-        const url = window.prompt('HTTPS адрес')
-        if (url && /^https:\/\/[^\s]+$/i.test(url)) document.execCommand('createLink', false, url)
-      }
-      updateBody(editorText(el))
-      return
-    }
-    const el = fieldRef.current
     if (!el) return
-    const a = el.selectionStart, b = el.selectionEnd
-    const marks = { heading: ['## ',''], bold: ['**','**'], list: ['- ',''], link: ['[','](https://)'] }
-    const [before,after] = marks[kind]
-    const next = body.slice(0,a) + before + body.slice(a,b) + after + body.slice(b)
-    if (next.length > CAMPAIGN_BODY_LIMIT) return
-    updateBody(next)
-    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a+before.length,b+before.length) })
+    fetch('/api/admin/email-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subject: '', body }), signal: controller.signal, cache: 'no-store' })
+      .then(async r => { if (!r.ok) throw Error(); return r.json() as Promise<PreviewResult> })
+      .then(d => { if (!controller.signal.aborted && visualRef.current === el) { el.innerHTML = d.fragment; el.dataset.loaded = 'true'; emitted.current = body } })
+      .catch(() => { if (!controller.signal.aborted) setError('Редакторът не можа да зареди съдържанието.') })
+    return () => controller.abort()
+  }, [body, mode])
+
+  function change(value: string) {
+    if (value.length > CAMPAIGN_BODY_LIMIT) { setError('Достигнат е максималният размер на съдържанието.'); return false }
+    emitted.current = value
+    setBody(value); setPreview(''); onPreview?.(false); setError('')
+    return true
   }
+  function sync() {
+    const el = visualRef.current
+    if (!el) return
+    const value = EMAIL_HTML_PREFIX + el.innerHTML
+    if (!change(value)) {
+      emitted.current = null
+      renderPreview('', body).then(d => { if (visualRef.current === el) el.innerHTML = d.fragment }).catch(() => {})
+    }
+  }
+  function remember() {
+    const s = window.getSelection(), el = visualRef.current
+    if (s?.rangeCount && el?.contains(s.anchorNode) && el.contains(s.focusNode)) selection.current = s.getRangeAt(0).cloneRange()
+  }
+  function restore() {
+    const el = visualRef.current
+    if (!el) return
+    el.focus()
+    const s = window.getSelection()
+    if (s && selection.current && el.contains(selection.current.commonAncestorContainer)) {
+      s.removeAllRanges(); s.addRange(selection.current)
+    }
+  }
+  function command(name: string, value?: string) {
+    restore(); document.execCommand(name, false, value); sync(); remember()
+  }
+  function link(cta: boolean) {
+    const url = window.prompt('HTTPS адрес')
+    if (!url) return
+    try {
+      const parsed = new URL(url)
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw Error()
+      const label = cta ? window.prompt('Текст на бутона', 'Продължи') : null
+      if (cta && label) command('insertHTML', '<p><a data-email-cta="true" href="' + escapeCampaignText(parsed.href) + '">' + escapeCampaignText(label) + '</a></p>')
+      else if (!cta) {
+        if (selection.current?.collapsed) command('insertHTML', '<a href="' + escapeCampaignText(parsed.href) + '">' + escapeCampaignText(parsed.href) + '</a>')
+        else command('createLink', parsed.href)
+      }
+    } catch { setError('Въведи валиден HTTPS адрес.') }
+  }
+  async function paste(e: React.ClipboardEvent<HTMLDivElement>) {
+    e.preventDefault(); remember()
+    const html = e.clipboardData.getData('text/html'), plain = e.clipboardData.getData('text/plain')
+    if (!html && !plain) return
+    try {
+      const d = await renderPreview('', html ? EMAIL_HTML_PREFIX + html : plain)
+      command('insertHTML', d.fragment)
+    } catch { setError('Поставянето не успя. Опитай отново.') }
+  }
+  async function switchMode() {
+    if (mode === 'visual') {
+      setLoading(true)
+      try {
+        const d = await renderPreview('', body)
+        emitted.current = null
+        change(EMAIL_HTML_PREFIX + d.fragment)
+        setMode('html')
+      } catch { setError('HTML режимът е недостъпен.') } finally { setLoading(false) }
+    } else {
+      setLoading(true)
+      try {
+        const d = await renderPreview('', body)
+        emitted.current = null
+        if (change(d.body)) setMode('visual')
+      } catch { setError('HTML съдържанието не можа да бъде проверено.') } finally { setLoading(false) }
+    }
+  }
+  async function showPreview() {
+    if (preview) { setPreview(''); onPreview?.(false); return }
+    setLoading(true); setError('')
+    try { const d = await renderPreview(subject, previewBody ?? body); setPreview(d.html); onPreview?.(true) }
+    catch { setError('Прегледът не е достъпен.'); onPreview?.(false) } finally { setLoading(false) }
+  }
+  const commands: [string,string,string?][] = [
+    ['Заглавие','formatBlock','h2'],['Подзаглавие','formatBlock','h3'],['Абзац','formatBlock','p'],
+    ['B','bold'],['I','italic'],['U','underline'],['• Списък','insertUnorderedList'],['1. Списък','insertOrderedList'],
+    ['Ляво','justifyLeft'],['Център','justifyCenter'],['Дясно','justifyRight'],
+  ]
   return <div className="space-y-3">
-    <label className="block text-sm">Тема<input className={field} maxLength={CAMPAIGN_SUBJECT_LIMIT} value={subject} onChange={e => updateSubject(e.target.value)} /></label>
+    <label className="block text-sm">Тема<input className={field} maxLength={CAMPAIGN_SUBJECT_LIMIT} value={subject}
+      onChange={e => { setSubject(e.target.value); setPreview(''); onPreview?.(false) }} /></label>
+    {mode === 'visual' && <div className="flex flex-wrap gap-2" role="toolbar" aria-label="Форматиране">
+      {commands.map(([label,cmd,value]) => <button key={label} type="button" className={btn}
+        onMouseDown={e => e.preventDefault()} onClick={() => command(cmd,value)}>{label}</button>)}
+      <button type="button" className={btn} onMouseDown={e => e.preventDefault()} onClick={() => link(false)}>Връзка</button>
+      <button type="button" className={btn} onMouseDown={e => e.preventDefault()} onClick={() => link(true)}>CTA бутон</button>
+      <button type="button" className={btn} onMouseDown={e => e.preventDefault()} onClick={() => command('insertHorizontalRule')}>Разделител</button>
+      <button type="button" className={btn} onMouseDown={e => e.preventDefault()} onClick={() => command('formatBlock','blockquote')}>Инфо секция</button>
+      <button type="button" className={btn} onMouseDown={e => e.preventDefault()}
+        onClick={() => command('insertHTML','<table><thead><tr><th>Заглавие</th><th>Стойност</th></tr></thead><tbody><tr><td>Текст</td><td>Текст</td></tr></tbody></table><p><br></p>')}>Таблица</button>
+    </div>}
+    {mode === 'visual' ? <div ref={visualRef} role="textbox" aria-label="Съдържание на имейла" aria-multiline="true"
+      contentEditable suppressContentEditableWarning className="email-visual min-h-56 rounded-lg border border-line p-4 text-base leading-normal"
+      onInput={sync} onKeyUp={remember} onMouseUp={remember} onPaste={paste} onDrop={e => e.preventDefault()} /> :
+      <label className="block text-sm">Безопасен HTML<textarea className={field + ' font-mono'} rows={12}
+        value={body.startsWith(EMAIL_HTML_PREFIX) ? body.slice(EMAIL_HTML_PREFIX.length) : body}
+        onChange={e => change(EMAIL_HTML_PREFIX + e.target.value)} /></label>}
     <div className="flex flex-wrap gap-2">
-      {([['heading','Заглавие'],['bold','Удебеляване'],['list','Списък'],['link','Връзка']] as const).map(([kind,label]) =>
-        <button key={kind} type="button" className={btn} onMouseDown={e => e.preventDefault()} onClick={() => format(kind)}>{label}</button>)}
-      <button type="button" className={btn} onClick={() => setVisual(!visual)}>{visual ? 'Текстов режим' : 'Визуален редактор'}</button>
+      <button type="button" className={btn} disabled={loading} onClick={switchMode}>{mode === 'visual' ? 'HTML режим' : 'Визуален редактор'}</button>
+      <button type="button" className={btn} disabled={loading} aria-expanded={Boolean(preview)} onClick={showPreview}>{preview ? 'Скрий прегледа' : 'Преглед'}</button>
     </div>
-    {visual ? <div ref={visualRef} role="textbox" aria-label="Съдържание на имейла" aria-multiline="true" contentEditable suppressContentEditableWarning
-      className="min-h-48 rounded-lg border border-line p-3 text-sm"
-      onInput={() => { if (visualRef.current) updateBody(editorText(visualRef.current)) }}
-      onPaste={e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')) }}
-      onDrop={e => e.preventDefault()} /> :
-      <label className="block text-sm">Съдържание<textarea ref={fieldRef} className={field} rows={10} maxLength={CAMPAIGN_BODY_LIMIT} value={body} onChange={e => updateBody(e.target.value)} /></label>}
-    <button type="button" className={btn} aria-expanded={preview} onClick={() => { setPreview(!preview); onPreview?.(!preview) }}>{preview ? 'Скрий прегледа' : 'Преглед'}</button>
-    {preview && <iframe title="Преглед на имейла" sandbox="" className="h-96 w-full rounded border border-line" srcDoc={brandedMail(subject, previewBody ?? body)} />}
+    {error && <p role="status" className="text-sm">{error}</p>}
+    {preview && <EmailPreview html={preview} />}
+    <style jsx>{' .email-visual :global(p) { margin: 0 0 12px } .email-visual :global(h2) { font-size: 21px; font-weight: bold; margin: 16px 0 8px } .email-visual :global(h3) { font-size: 18px; font-weight: bold; margin: 14px 0 8px } .email-visual :global(ul) { list-style: disc; padding-left: 22px } .email-visual :global(ol) { list-style: decimal; padding-left: 22px } .email-visual :global(table) { border-collapse: collapse; width: 100%; margin: 8px 0 } .email-visual :global(td), .email-visual :global(th) { border: 1px solid #d8d2c5; padding: 6px; text-align: left } .email-visual :global(blockquote) { border-left: 3px solid #a58145; background: #f6f4ef; padding: 10px; margin: 12px 0 } .email-visual :global(a) { text-decoration: underline; color: #6e501d } .email-visual :global(a[data-email-cta]) { background: #111; color: white; padding: 8px; text-decoration: none } .email-visual :global(hr) { border-top: 1px solid #d8d2c5; margin: 14px 0 } '}</style>
   </div>
 }

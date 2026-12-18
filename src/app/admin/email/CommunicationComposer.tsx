@@ -82,7 +82,11 @@ export function CommunicationComposer() {
       </div>
     </> : <p className="text-sm text-muted">Публикува се в известията на всички влезли потребители. Не се изпраща имейл.</p>}
     {mode === 'service' && <TemplatePicker category="service" subject={title} body={body} apply={(s,b) => { setTitle(s); setBody(b); setPreview(false) }} />}
-    <MailFields subject={title} body={body} setSubject={setTitle} setBody={setBody} onPreview={setPreview} />
+    {mode === 'service' ? <MailFields subject={title} body={body} setSubject={setTitle} setBody={setBody} onPreview={setPreview} /> :
+      <><label className="block text-sm">Заглавие<input className={field} maxLength={150} value={title} onChange={e => { setTitle(e.target.value); setPreview(false) }} /></label>
+        <label className="block text-sm">Текст<textarea className={field} rows={6} maxLength={12000} value={body} onChange={e => { setBody(e.target.value); setPreview(false) }} /></label>
+        <button type="button" className={btn} onClick={() => setPreview(!preview)}>{preview ? 'Скрий прегледа' : 'Преглед'}</button>
+        {preview && <article className="rounded border border-line p-3"><strong>{title}</strong><p className="whitespace-pre-wrap">{body}</p></article>}</>}
     {mode === 'service' && <button className={btn} disabled={busy || !title.trim() || !body.trim()} onClick={async () => {
       if (!confirm('Изпрати тест само до текущия администратор?')) return
       setBusy(true); setMessage('')

@@ -3,8 +3,7 @@ import { sendWithBudget, type DirectPayload } from '@/lib/email-budget'
 import { MailDeferred, MailPermanent, recipientAllowed, guardHoldUntil } from '@/lib/email-delivery'
 import { sendQueuedMail } from '@/lib/email'
 import { unsubscribeUrl } from '@/lib/foundation/privacy'
-import { escapeCampaignText } from '@/lib/marketing-content'
-import { brandedMail, eligibleEmail } from '@/lib/email-composition'
+import { marketingMail, eligibleEmail } from '@/lib/email-composition'
 
 type Claim = { id: string; user_id: string; lease_token: string; first_attempt_at: string | null; subject: string; body: string }
 
@@ -30,8 +29,7 @@ export async function drainMarketing(admin: SupabaseClient, transport = sendQueu
       if (!recipientAllowed(address)) { await finish('pending', null, guardHoldUntil()); continue }
       const url = unsubscribeUrl(origin, row.user_id)
       if (!url || !url.startsWith('https://')) { await finish('pending', null, guardHoldUntil()); continue }
-      const html = brandedMail(row.subject, row.body).replace('</td></tr></table></td></tr></table></body>',
-        '<p><a href="' + escapeCampaignText(url) + '">Отпиши се от маркетингови съобщения</a></p></td></tr></table></td></tr></table></body>')
+      const html = marketingMail(row.subject, row.body, url)
       const payload: DirectPayload = { from: (process.env.NEXT_PUBLIC_APP_NAME ?? '3DPrintingBG') + ' <noreply@3dprintingbg.com>',
         to: address, subject: row.subject, html,
         headers: { 'List-Unsubscribe': '<' + url + '>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }

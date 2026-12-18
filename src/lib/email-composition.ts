@@ -1,4 +1,5 @@
-import { escapeCampaignText, renderCampaignBody } from './marketing-content'
+import { EMAIL_HTML_PREFIX, escapeCampaignText } from './marketing-content'
+import { emailFrame, emailFragment, emailPlainText, normalizeEmailBody } from './email-html'
 import { DEFAULT_NOTICE_INTRO, renderTransitionNotice, noticeDates } from './plans/transition-notice.mjs'
 
 export function eligibleEmail(value: string | null | undefined) {
@@ -7,32 +8,41 @@ export function eligibleEmail(value: string | null | undefined) {
 }
 
 export function brandedMail(subject: string, body: string) {
-  return `<!doctype html><html lang="bg"><head><meta charset="utf-8"></head><body style="margin:0;background:#f4f3ef;font-family:Arial,Helvetica,sans-serif;color:#191919">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:20px 8px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#fff;border:1px solid #e1dfd9;border-radius:10px"><tr><td style="padding:28px 32px">
-  <div style="border-bottom:2px solid #7a5a1e;padding-bottom:16px"><strong style="font-size:20px">3DPrintingBG</strong></div>
-  <h1 style="font-size:24px;line-height:1.25;margin:22px 0 12px">${escapeCampaignText(subject)}</h1>
-  <div style="line-height:1.6">${renderCampaignBody(body, process.env.NEXT_PUBLIC_SUPABASE_URL)}</div>
-  </td></tr></table></td></tr></table></body></html>`
+  return emailFrame(subject, emailFragment(body, true))
+}
+export function marketingMail(subject: string, body: string, unsubscribe: string) {
+  const footer = '<p style="margin:12px 0 0;font-size:13px"><a style="color:#6e501d" href="' +
+    escapeCampaignText(unsubscribe) + '">Отпиши се от маркетингови съобщения</a></p>'
+  return brandedMail(subject,body).replace('<!--email-footer-->', footer)
 }
 
-// The existing approved notice supplies the initial wording and plan information.
+// Preserve the existing approved wording and plan values when upgrading its presentation.
 export function contractBody(intro = DEFAULT_NOTICE_INTRO) {
   return renderTransitionNotice({ intro, currentLimit: 1234567, futureLimit: 2345678, affected: 3456789,
     startDate: '{{start}}', endDate: '{{end}}' }).text
     .replace('1234567','{{current_limit}}').replace('2345678','{{future_limit}}').replace('3456789','{{affected}}')
 }
+export function contractRichBody(intro = DEFAULT_NOTICE_INTRO) {
+  const parts = contractBody(intro).split('\n\n')
+  const rows = parts.slice(2,6).map(line => line.split(' · ').map(x => '<td>' + escapeCampaignText(x) + '</td>').join(''))
+  const e = escapeCampaignText
+  return EMAIL_HTML_PREFIX + '<p>' + e(parts[0]) + '</p><blockquote><strong>' + e(parts[6]) + '</strong></blockquote>' +
+    '<table><thead><tr><th>План</th><th>На месец</th><th>Активни обяви</th></tr></thead><tbody>' +
+    rows.map(row => '<tr>' + row + '</tr>').join('') + '</tbody></table><p>' + e(parts[1]) + '</p><p>' + e(parts[7]) + '</p>' +
+    '<p><a data-email-cta="true" href="https://www.3dprintingbg.com/dashboard/subscription">Управление на абонамента</a></p>' +
+    '<p><a href="https://www.3dprintingbg.com/dashboard/listings/limit">Избор на активни обяви</a></p>' +
+    '<p>Въпроси? <a href="https://www.3dprintingbg.com/help">Свържи се с платформата</a></p>'
+}
 
 export function renderContract(subject: string, body: string, row: { current_cap: number | null; future_cap: number | null; excess_count: number }, start: string, end: string) {
-  const dates = noticeDates(start)
-  const endDate = noticeDates(end)
+  const dates = noticeDates(start), endDate = noticeDates(end)
   if (!dates || !endDate) throw new Error('Invalid dates')
   const cap = (n: number | null) => n == null ? 'Неограничени' : String(n)
   const values: Record<string,string> = { start: dates.startLabel, end: endDate.startLabel,
     current_limit: cap(row.current_cap), future_limit: cap(row.future_cap), affected: String(row.excess_count) }
-  const expanded = body.replace(/\{\{(start|end|current_limit|future_limit|affected)\}\}/g, (_, key: string) => values[key])
-  return { subject, html: brandedMail(subject, expanded), body_text: expanded }
+  const expanded = normalizeEmailBody(body.replace(/\{\{(start|end|current_limit|future_limit|affected)\}\}/g, (_, key: string) => values[key]))
+  return { subject, html: brandedMail(subject, expanded), body_text: emailPlainText(expanded) }
 }
-
 export function validContractBody(body: string) {
-  return body.length > 0 && body.length <= 12000 && body.includes('{{start}}') && body.includes('{{end}}')
+  return body.length > 0 && body.length <= 12000 && emailPlainText(body).includes('{{start}}') && emailPlainText(body).includes('{{end}}')
 }

@@ -1,13 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { MailFields, TemplatePicker } from './EmailEditor'
+import { EmailPreview, MailFields, TemplatePicker } from './EmailEditor'
 import { noticeDates } from '@/lib/plans/transition-notice.mjs'
 
 type Audience = { shop_id: string; name: string; current_cap: number | null; future_cap: number | null }
 type Version = { id: string; start: string; end: string; state: 'draft'|'approved'|'queued'; count: number;
   subject: string; body: string; managed: boolean; delivery: { delivered: number; sent: number; failed: number } }
-type Data = { audience: Audience[]; versions: Version[]; sendingReady: boolean }
+type Data = { audience: Audience[]; versions: Version[]; compactBody: string; sendingReady: boolean }
 const btn = 'rounded-lg border border-line-strong px-3 py-2 text-sm disabled:opacity-50'
 const field = 'rounded-lg border border-line p-2 text-sm'
 function today() { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Sofia' }).format(new Date()) }
@@ -76,6 +76,10 @@ export function ContractComposer() {
     <div className="flex flex-wrap gap-3"><label className="text-sm">Начало<input className={field} type="date" value={start}
       onChange={e => { setStart(e.target.value); setEnd(noticeDates(e.target.value)?.end ?? ''); setHtml('') }} /></label>
       <label className="text-sm">Край<input className={field} type="date" value={end} onChange={e => { setEnd(e.target.value); setHtml('') }} /></label></div>
+    <button type="button" className={btn} disabled={!data?.compactBody} onClick={() => {
+      if (body && !confirm('Да заменя ли текущия текст с компактния шаблон?')) return
+      setSource(''); applyTemplate(subject || 'Промени в абонаментните планове на 3DPrintingBG', data!.compactBody)
+    }}>Компактен шаблон за предизвестие</button>
     <TemplatePicker category="contract" subject={subject} body={body} apply={(s,b) => { setSource(''); applyTemplate(s,b) }} />
     <p className="text-xs text-muted">Датите в текста се попълват чрез {'{{start}}'} и {'{{end}}'}. За персонализация са налични {'{{current_limit}}'}, {'{{future_limit}}'}, {'{{affected}}'}.</p>
     <MailFields subject={subject} body={body} setSubject={s => { setSubject(s); setHtml('') }} setBody={b => { setBody(b); setHtml('') }} />
@@ -92,7 +96,7 @@ export function ContractComposer() {
     <div className="flex flex-wrap gap-2"><button className={btn} disabled={busy || !valid} onClick={() => submit('preview')}>Персонализиран преглед</button>
       <button className={btn} disabled={busy || !valid} onClick={() => submit('test')}>Тест до администратора</button>
       <button className={btn} disabled={busy || !valid || !html} onClick={() => submit('draft')}>Запази нова версия</button></div>
-    {html && <iframe title="Персонализиран преглед" sandbox="" srcDoc={html} className="h-[480px] w-full rounded border border-line" />}
+    {html && <EmailPreview html={html} title="Персонализиран преглед" />}
     {status && <p role="status">{status}</p>}
     <h3 className="font-semibold">История и доставки</h3>
     {data?.versions.map(v => <article key={v.id} className="rounded border border-line p-3 text-sm">
