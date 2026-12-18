@@ -1,55 +1,53 @@
 'use client'
-
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getNotificationFeed, type NotificationFeed } from '@/lib/notifications'
 
-const POLL_MS = 90_000
-const MIN_GAP_MS = 8_000
+const POLL_MS = 180_000
+const MIN_GAP_MS = 15_000
 
-/**
- * Header counters without a socket: one fetch on mount, on tab focus, after a route change (throttled)
- * and every 90 s while the tab is visible. Nothing runs for hidden tabs or signed-out visitors.
- */
+// Refresh only visible, signed-in sessions. Failed polls back off without losing the last feed.
 export function useNotificationFeed(supabase: SupabaseClient, userId: string | null, pathname: string) {
   const [feed, setFeed] = useState<NotificationFeed | null>(null)
   const lastRun = useRef(0)
   const inflight = useRef(false)
-
-  const refresh = useCallback(async (force = false) => {
-    if (!userId || inflight.current) return
-    if (!force && Date.now() - lastRun.current < MIN_GAP_MS) return
+  const failures = useRef(0)
+  const generation = useRef(0)
+  const invalidate = useCallback(() => { generation.current++ }, [])
+  const refresh = useCallback(async () => {
+    if (!userId || inflight.current || Date.now()-lastRun.current < MIN_GAP_MS) return
+    const version = generation.current
     inflight.current = true
     lastRun.current = Date.now()
     try {
       const next = await getNotificationFeed(supabase, userId)
-      setFeed(next)
+      if (version === generation.current) { setFeed(next); failures.current = 0 }
     } catch {
-      /* keep the previous counters on a transient error */
-    } finally {
-      inflight.current = false
-    }
+      failures.current = Math.min(failures.current + 1, 3)
+    } finally { inflight.current = false }
   }, [supabase, userId])
-
   useEffect(() => {
     if (!userId) return
-    const kick = setTimeout(() => { void refresh(true) }, 0)
-    const onVisible = () => { if (document.visibilityState === 'visible') void refresh() }
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') void refresh(true) }, POLL_MS)
-    document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('focus', onVisible)
-    return () => {
-      clearTimeout(kick); clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('focus', onVisible)
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout>
+    const poll = async () => {
+      if (document.visibilityState === 'visible') await refresh()
+      if (!stopped) timer = setTimeout(poll, POLL_MS * 2**failures.current)
     }
-  }, [refresh, userId])
-
+    const visible = () => { if (document.visibilityState === 'visible') void refresh() }
+    timer = setTimeout(poll, 0)
+    document.addEventListener('visibilitychange', visible)
+    window.addEventListener('focus', visible)
+    return () => {
+      stopped = true; invalidate(); lastRun.current = 0; failures.current = 0
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', visible); window.removeEventListener('focus', visible)
+    }
+  }, [refresh, userId, invalidate])
   useEffect(() => {
     if (!userId) return
-    const t = setTimeout(() => { void refresh() }, 0)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => { void refresh() }, 0)
+    return () => clearTimeout(timer)
   }, [pathname, refresh, userId])
-
   return { feed: userId ? feed : null, refresh }
 }

@@ -94,7 +94,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
   const groups: NavGroup[] = [{
     items: [
       { href: '/admin', label: 'Общ преглед', icon: LayoutDashboard },
-      ...(atLeast(role, 'operator') ? [{ href: '/admin/growth', label: 'Развитие', icon: BarChart3 }] : []),
+      ...(atLeast(role, 'operator') ? [{ href: '/admin/growth', label: 'Развитие', icon: BarChart3 }, { href: '/admin/operations', label: 'Оперативно управление', icon: ClipboardList }] : []),
       ...(atLeast(role, 'operator') ? [
         { href: '/admin/users', label: 'Потребители', icon: Users },
         { href: '/admin/shops', label: 'Магазини', icon: Store },

@@ -70,7 +70,7 @@ const getFacets = unstable_cache(async (): Promise<CatalogFacets> => {
 
 function catalogQuery(filters: CatalogFilters, categoryIds: string[], cityName: string | null, head = false) {
   let query = createAdminClient().from('listings')
-    .select('*, shop:shops!inner(id, name, city, rating, is_active, created_at, verified_at, top_at, stripe_connect_charges_enabled), category:categories(id, name, slug)', { count: 'exact', head })
+    .select('id,shop_id,category_id,title,description,price,currency,quantity,condition,material,images,tags,city,is_active,is_featured,is_request_order,promo_rank,promo_until,view_count,created_at,updated_at,shop:shops!inner(id,name,city,rating,is_active,created_at,verified_at,top_at,stripe_connect_charges_enabled),category:categories(id,name,slug)', { count: 'exact', head })
     .eq('is_active', true).eq('shop.is_active', true).eq('is_request_order', false)
   if (filters.q) query = query.textSearch('title', filters.q, { type: 'websearch' })
   if (categoryIds.length) query = query.in('category_id', categoryIds)
@@ -83,13 +83,14 @@ function catalogQuery(filters: CatalogFilters, categoryIds: string[], cityName: 
 }
 
 // Checked before streaming starts, so a page past the end answers with a real 404 status.
-const getCount = unstable_cache(async (filters: CatalogFilters, categoryIds: string[], cityName: string | null) => {
+const loadCount = async (filters: CatalogFilters, categoryIds: string[], cityName: string | null) => {
   const { count, error } = await catalogQuery(filters, categoryIds, cityName, true)
   if (error) throw new Error('Unable to count the public catalog', { cause: error })
   return count ?? 0
-}, ['catalog-count'], { revalidate: 60, tags: [LISTINGS_TAG, SHOPS_TAG] })
+}
+const getCount = unstable_cache(loadCount, ['catalog-count'], { revalidate: 60, tags: [LISTINGS_TAG, SHOPS_TAG] })
 
-const getResults = unstable_cache(async (filters: CatalogFilters, categoryIds: string[], cityName: string | null, page: number) => {
+const loadResults = async (filters: CatalogFilters, categoryIds: string[], cityName: string | null, page: number) => {
   const base = () => catalogQuery(filters, categoryIds, cityName)
 
   const from = (page - 1) * CATALOG_PAGE_SIZE
@@ -105,7 +106,8 @@ const getResults = unstable_cache(async (filters: CatalogFilters, categoryIds: s
   if (error?.code === 'PGRST103') return null
   if (error) throw new Error('Unable to load the public catalog', { cause: error })
   return { listings: (data ?? []) as unknown as Listing[], count: count ?? 0 }
-}, ['catalog-results'], { revalidate: 60, tags: [LISTINGS_TAG, SHOPS_TAG] })
+}
+const getResults = unstable_cache(loadResults, ['catalog-results'], { revalidate: 60, tags: [LISTINGS_TAG, SHOPS_TAG] })
 
 export default async function CatalogPage({ searchParams }: { searchParams: Promise<RawParams> }) {
   const raw = await searchParams
@@ -136,7 +138,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const blank = ['q', 'category', 'sub', 'material', 'city', 'condition', 'min', 'max', 'sort'].some(key => raw[key] === '')
   if (blank) redirect(catalogUrl(normalized, page))
   const categoryIds = scope.map(category => category.id)
-  if (page > 1 && (page - 1) * CATALOG_PAGE_SIZE >= await getCount(normalized, categoryIds, city?.name ?? null)) notFound()
+  if (page > 1 && (page - 1) * CATALOG_PAGE_SIZE >= await (normalized.q ? loadCount : getCount)(normalized, categoryIds, city?.name ?? null)) notFound()
   const url = catalogUrl(normalized, page)
   const filtered = isFilteredCatalog(normalized)
   const activeCount = [normalized.category, normalized.material, normalized.city, normalized.condition,
@@ -222,7 +224,8 @@ async function Results({ filters, categoryIds, cityName, page, chips, activeCoun
 }) {
   // 005J: paid placements (page 1 only). Both are empty until a paid, approved campaign is live.
   const [promoted, banner] = page === 1 ? await Promise.all([getPromotedListings('catalog_listings', 4), getBanner('catalog_banner')]) : [[], null]
-  const result = await getResults(filters, categoryIds, cityName, page)
+  // User-entered search text never becomes a shared cache key.
+  const result = await (filters.q ? loadResults : getResults)(filters, categoryIds, cityName, page)
   if (!result || (page > 1 && (page - 1) * CATALOG_PAGE_SIZE >= result.count)) notFound()
   const { listings, count } = result
   const totalPages = Math.max(1, Math.ceil(count / CATALOG_PAGE_SIZE))
@@ -296,4 +299,3 @@ async function Results({ filters, categoryIds, cityName, page, chips, activeCoun
     </>
   )
 }
-

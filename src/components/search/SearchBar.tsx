@@ -1,251 +1,86 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback, useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search } from 'lucide-react'
-import { formatPrice } from '@/lib/utils'
+import type { SearchHit } from '@/lib/public-search'
 import { trackCatalogSelection } from '@/lib/analytics'
-
-interface Listing { id: string; title: string; price: number; currency: string; images: string[]; shop: { name: string } | null }
-interface Category { id: string; name: string; slug: string }
-interface Results { listings: Listing[]; categories: Category[] }
 
 interface Props {
   defaultValue?: string
   autoFocus?: boolean
-  /** Called after the search navigates (used to close the header search dialog). */
   onNavigate?: () => void
   size?: 'md' | 'lg'
-  /** Render suggestions in the flow instead of as a floating panel (inside dialogs). */
   inlineSuggestions?: boolean
 }
+const labels = { listing: 'Обява или услуга', store: 'Магазин', category: 'Категория' }
 
 export function SearchBar({ defaultValue = '', autoFocus, onNavigate, size = 'md', inlineSuggestions }: Props) {
   const router = useRouter()
   const [query, setQuery] = useState(defaultValue)
-  const [results, setResults] = useState<Results | null>(null)
+  const [hits, setHits] = useState<SearchHit[]>([])
   const [open, setOpen] = useState(false)
-  const [highlighted, setHighlighted] = useState(-1)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const wrapperRef = useRef<HTMLDivElement>(null)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const inputId = useId()
-  const listId = `${inputId}-suggestions`
-
-  const fetchSuggestions = useCallback(async (q: string) => {
-    if (q.length < 3) { setResults(null); setOpen(false); return }
-    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`)
-    const data = await res.json()
-    const hasResults = data.listings?.length > 0 || data.categories?.length > 0
-    setResults(data)
-    // Only open for the field the user is typing in, not for a prefilled query on page load.
-    setOpen(hasResults && document.activeElement === inputRef.current)
-    setHighlighted(-1)
-  }, [])
-
+  const [selected, setSelected] = useState(-1)
+  const input = useRef<HTMLInputElement>(null)
+  const wrapper = useRef<HTMLDivElement>(null)
+  const id = useId()
   useEffect(() => {
-    if (timerRef.current) clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => fetchSuggestions(query), 250)
-    return () => { if (timerRef.current) clearTimeout(timerRef.current) }
-  }, [query, fetchSuggestions])
-
-  // Close on outside click
+    const q = query.trim()
+    if (q.length < 3 || q.length > 120) return
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch('/api/search?q=' + encodeURIComponent(q), { signal: controller.signal })
+        if (!response.ok) return
+        const data = await response.json() as { hits: SearchHit[] }
+        if (controller.signal.aborted) return
+        setHits(data.hits ?? [])
+        setSelected(-1)
+        setOpen(document.activeElement === input.current)
+      } catch { /* An interrupted suggestion request leaves full search available. */ }
+    }, 250)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [query])
   useEffect(() => {
-    function handler(e: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
+    const close = (e: MouseEvent) => { if (!wrapper.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
   }, [])
-
-  const allItems = [
-    ...(results?.categories ?? []).map(c => ({ type: 'category' as const, ...c })),
-    ...(results?.listings ?? []).map(l => ({ type: 'listing' as const, ...l })),
-  ]
-
-  function handleKeyDown(e: React.KeyboardEvent) {
-    // Enter is handled here (not by the form) and its default is cancelled, so the keypress cannot
-    // reach the element that receives focus next (e.g. the header search button after the dialog closes).
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      if (open && highlighted >= 0 && allItems[highlighted]) navigate(allItems[highlighted])
-      else submit()
-      return
-    }
-    if (!open) return
-    if (e.key === 'ArrowDown') { e.preventDefault(); setHighlighted(h => Math.min(h + 1, allItems.length - 1)) }
-    if (e.key === 'ArrowUp') { e.preventDefault(); setHighlighted(h => Math.max(h - 1, -1)) }
-    if (e.key === 'Escape') { e.preventDefault(); setOpen(false); setHighlighted(-1) } // first Escape closes suggestions only
+  function navigate(hit: SearchHit) {
+    if (hit.kind === 'listing') trackCatalogSelection('search_suggestions', hit.id, selected >= 0 ? selected : undefined)
+    setOpen(false); onNavigate?.(); router.push(hit.href)
   }
-
-  function navigate(item: typeof allItems[0]) {
-    setOpen(false)
-    onNavigate?.()
-    if (item.type === 'category') router.push(`/listings?category=${item.slug}`)
-    else {
-      trackCatalogSelection('search_suggestions', item.id, results?.listings.findIndex(listing => listing.id === item.id))
-      router.push(`/listings/${item.id}`)
-    }
-  }
-
   function submit() {
-    setOpen(false)
     if (!query.trim()) return
-    onNavigate?.()
-    router.push(`/listings?q=${encodeURIComponent(query.trim())}`)
+    setOpen(false); onNavigate?.(); router.push('/search?q=' + encodeURIComponent(query.trim().slice(0,120)))
   }
-
-  const tall = size === 'lg'
-
-  return (
-    <div ref={wrapperRef} className="relative w-full">
-      <form
-        role="search"
-        onSubmit={e => { e.preventDefault(); submit() }}
-        className={`flex items-center gap-2 rounded-xl border bg-white pl-4 shadow-xs transition-[border-color,box-shadow] duration-150 focus-within:border-ink focus-within:ring-4 focus-within:ring-gold/15 ${open ? 'border-ink' : 'border-line-strong'} ${tall ? 'h-14 pr-1.5' : 'h-12 pr-1'}`}
-      >
-        <Search size={18} className="shrink-0 text-muted" aria-hidden="true" />
-        <label htmlFor={inputId} className="sr-only">Търси в каталога</label>
-        <input
-          id={inputId}
-          ref={inputRef}
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          onKeyDown={handleKeyDown}
-          onFocus={() => { if (results && query.length >= 3) setOpen(true) }}
-          placeholder="Търси изделия, материали, категории…"
-          className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none focus-visible:outline-none placeholder:text-muted"
-          autoComplete="off"
-          data-autofocus={autoFocus || undefined}
-          role="combobox"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-autocomplete="list"
-        />
-        <button
-          type="submit"
-          className={`inline-flex shrink-0 items-center justify-center rounded-lg bg-ink px-4 text-sm font-semibold text-white transition-colors hover:bg-ink-soft ${tall ? 'h-11' : 'h-10'}`}
-        >
-          Търси
-        </button>
-      </form>
-
-      {/* Dropdown */}
-      {open && results && (
-        <div
-          id={listId}
-          className={inlineSuggestions
-            ? 'mt-2 max-h-[50vh] overflow-y-auto rounded-xl border border-line bg-white text-left'
-            : 'absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-line bg-white text-left shadow-overlay'}
-        >
-          {/* Categories */}
-          {results.categories.length > 0 && (
-            <div>
-              <p className="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-muted">
-                Категории
-              </p>
-              {results.categories.map((cat, i) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onMouseDown={() => navigate({ type: 'category', ...cat })}
-                  onMouseEnter={() => setHighlighted(i)}
-                  className="w-full text-left px-4 py-2.5 flex items-center gap-3 text-sm transition-colors"
-                  style={{
-                    background: highlighted === i ? 'var(--bg3)' : 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: 'var(--text)',
-                  }}
-                >
-                  <span className="font-semibold">{cat.name}</span>
-                  <span className="text-xs ml-auto text-muted">Категория</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Listings */}
-          {results.listings.length > 0 && (
-            <div>
-              {results.categories.length > 0 && <div className="mx-4 my-1 border-t border-line" />}
-              <p className="px-4 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-muted">
-                Обяви
-              </p>
-              {results.listings.map((listing, i) => {
-                const idx = results.categories.length + i
-                return (
-                  <button
-                    key={listing.id}
-                    type="button"
-                    onMouseDown={() => navigate({ type: 'listing', ...listing })}
-                    onMouseEnter={() => setHighlighted(idx)}
-                    className="w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors"
-                    style={{
-                      background: highlighted === idx ? 'var(--bg3)' : 'transparent',
-                      border: 'none',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {/* Thumbnail */}
-                    <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center bg-subtle">
-                      {listing.images?.[0]
-                        // eslint-disable-next-line @next/next/no-img-element -- 36px thumbnail from an already-optimized listing image
-                        ? <img src={listing.images[0]} alt="" className="w-full h-full object-cover" />
-                        : null
-                      }
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold truncate text-ink">
-                        {highlight(listing.title, query)}
-                      </p>
-                      <p className="text-xs text-muted">
-                        {listing.shop?.name}
-                      </p>
-                    </div>
-                    <span className="text-sm font-black flex-shrink-0 text-gold">
-                      {formatPrice(listing.price, listing.currency)}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-
-          {/* All results link */}
-          <button
-            type="button"
-            onMouseDown={submit}
-            className="w-full text-left px-4 py-3 text-sm font-semibold flex items-center gap-2 border-t"
-            style={{
-              borderColor: 'var(--border)',
-              color: 'var(--accent)',
-              background: 'transparent',
-              border: 'none',
-              borderTop: '1px solid var(--border)',
-              cursor: 'pointer',
-            }}
-          >
-            <Search size={14} />
-            Виж всички резултати за „{query}“
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// Bold-ва съвпадащите букви
-function highlight(text: string, query: string) {
-  const idx = text.toLowerCase().indexOf(query.toLowerCase())
-  if (idx === -1) return <span>{text}</span>
-  return (
-    <span>
-      {text.slice(0, idx)}
-      <span className="font-semibold text-gold">{text.slice(idx, idx + query.length)}</span>
-      {text.slice(idx + query.length)}
-    </span>
-  )
+  return <div ref={wrapper} className="relative w-full">
+    <form role="search" onSubmit={e => { e.preventDefault(); submit() }}
+      className={'flex items-center gap-2 rounded-xl border border-line-strong bg-white pl-4 shadow-xs focus-within:ring-4 focus-within:ring-gold/15 ' + (size === 'lg' ? 'h-14' : 'h-12')}>
+      <Search size={18} className="shrink-0 text-muted" aria-hidden="true" />
+      <input ref={input} value={query} maxLength={120} onChange={e => { setQuery(e.target.value); setHits([]); setOpen(false); setSelected(-1) }}
+        onFocus={() => setOpen(hits.length > 0)} data-autofocus={autoFocus || undefined}
+        placeholder="Търси изделия, магазини, услуги…" autoComplete="off" role="combobox"
+        aria-label="Търсене" aria-expanded={open && hits.length > 0} aria-controls={id}
+        aria-activedescendant={selected >= 0 ? id + '-' + selected : undefined}
+        onKeyDown={e => {
+          if (e.key === 'Escape') { setOpen(false); setSelected(-1) }
+          if (open && hits.length && e.key === 'ArrowDown') { e.preventDefault(); setSelected(s => Math.min(s+1,hits.length-1)) }
+          if (open && hits.length && e.key === 'ArrowUp') { e.preventDefault(); setSelected(s => Math.max(s-1,-1)) }
+          if (open && selected >= 0 && e.key === 'Enter' && hits[selected]) { e.preventDefault(); navigate(hits[selected]) }
+        }}
+        className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none" />
+      <button type="submit" className="mr-1 rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white">Търси</button>
+    </form>
+    {open && hits.length > 0 && <div id={id} role="listbox" className={inlineSuggestions
+      ? 'mt-2 max-h-[50vh] overflow-y-auto rounded-xl border border-line bg-white'
+      : 'absolute left-0 right-0 top-full z-50 mt-2 max-h-[60vh] overflow-y-auto rounded-xl border border-line bg-white shadow-overlay'}>
+      {hits.map((hit,i) => <button key={hit.kind + hit.id} id={id+'-'+i} role="option" aria-selected={selected === i} type="button"
+        onMouseDown={e => e.preventDefault()} onClick={() => navigate(hit)} onMouseEnter={() => setSelected(i)}
+        className={'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm ' + (selected === i ? 'bg-subtle' : '')}>
+        <span className="flex-1 font-medium">{hit.label}</span><span className="text-xs text-muted">{labels[hit.kind]}</span>
+      </button>)}
+      <button type="button" onClick={submit} className="w-full border-t border-line px-4 py-3 text-left text-sm font-semibold">Всички резултати</button>
+    </div>}
+  </div>
 }

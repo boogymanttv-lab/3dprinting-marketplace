@@ -8,7 +8,7 @@ import { formatPrice, formatDate, formatRelativeTime } from '@/lib/utils'
 import { Field, Input, Select, Textarea } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
-import { ModelViewer } from '@/components/manufacturing/ModelViewer'
+import { ModelViewer } from '@/components/manufacturing/LazyModelViewer'
 import { PREVIEWABLE, offerTotal, type OfferService } from '@/lib/manufacturing/spec'
 
 const post = async (url: string, body: unknown) => {

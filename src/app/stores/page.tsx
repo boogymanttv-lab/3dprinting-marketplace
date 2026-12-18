@@ -13,6 +13,8 @@ import { SearchImpression } from '@/components/analytics/CatalogAnalytics'
 import { unstable_cache } from 'next/cache'
 import { LISTINGS_TAG, SHOPS_TAG } from '@/lib/cache-sync'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { DIRECTORY_PAGE_SIZE, directoryPage, directoryUrl } from '@/lib/pagination'
+import { DirectoryPagination } from '@/components/ui/DirectoryPagination'
 import { cn } from '@/lib/utils'
 
 // "Производители": shops that take custom work — they list a service in the "Услуги" category
@@ -33,6 +35,12 @@ const getMakerShopIds = unstable_cache(async () => {
   return [...new Set([...(services.data ?? []), ...(offers.data ?? [])].map(row => row.shop_id))]
 }, ['maker-shop-ids'], { revalidate: 300, tags: [LISTINGS_TAG, SHOPS_TAG] })
 
+const getStoreCities = unstable_cache(async () => {
+  const { data, error } = await createAdminClient().from('shops').select('city').eq('is_active', true).not('city', 'is', null).limit(5000)
+  if (error) throw new Error('Unable to load public cities')
+  return [...new Set((data ?? []).map(s => s.city).filter(Boolean))].sort() as string[]
+}, ['store-cities'], { revalidate: 300, tags: [SHOPS_TAG] })
+
 export const revalidate = 60
 
 const metadata: Metadata = {
@@ -41,16 +49,19 @@ const metadata: Metadata = {
   alternates: { canonical: '/stores' },
 }
 
-interface SearchParams { q?: string; city?: string; sort?: string; invoice?: string; type?: string }
+interface SearchParams { q?: string; city?: string; sort?: string; invoice?: string; type?: string; page?: string }
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
   const params = await searchParams
   const filtered = params.q || params.city || params.sort || params.invoice || params.type
-  return filtered ? { ...metadata, robots: { index: false, follow: true } } : metadata
+  const page = directoryPage(params.page) ?? 1
+  return { ...metadata, alternates: { canonical: directoryUrl('/stores', {}, page) }, ...(filtered ? { robots: { index: false, follow: true } } : {}) }
 }
 
 export default async function StoresPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams
+  const page = directoryPage(params.page)
+  if (!page) notFound()
   if ([params.q, params.city, params.sort, params.invoice, params.type].some(value => value !== undefined && typeof value !== 'string')) notFound()
   if (params.type !== undefined && params.type !== 'makers') notFound()
   const makers = params.type === 'makers'
@@ -59,7 +70,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
 
   let query = supabase
     .from('shops_public')
-    .select('id, slug, name, description, logo_url, banner_url, city, phone, website, company_name, eik, rating, review_count, total_sales, is_active, created_at, verified_at, top_at, stripe_connect_charges_enabled, seller_type, declared_trader')
+    .select('id, slug, name, description, logo_url, banner_url, city, phone, website, company_name, eik, rating, review_count, total_sales, is_active, created_at, verified_at, top_at, stripe_connect_charges_enabled, seller_type, declared_trader', { count: 'exact' })
     .eq('is_active', true)
 
   if (typeof params.city === 'string' && params.city) {
@@ -81,12 +92,12 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
   // everything else can be ordered directly by Supabase.
   if (params.sort === 'sales') {
     query = query.order('total_sales', { ascending: false })
-  } else if (params.sort !== 'listings') {
+  } else {
     query = query.order('rating', { ascending: false })
   }
 
-  const { data: shopsRaw, error: searchError } = await query.limit(48)
-
+  const { data: shopsRaw, count, error: searchError } = await query.order('id').range((page-1)*DIRECTORY_PAGE_SIZE, page*DIRECTORY_PAGE_SIZE-1)
+  if (searchError?.code === 'PGRST103' || (page > 1 && (count ?? 0) <= (page-1)*DIRECTORY_PAGE_SIZE)) notFound()
   if (searchError) throw searchError
 
   // Count active listings per shop (shown alongside sales)
@@ -109,13 +120,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
     : shopsRaw
 
   // Get unique cities for filter
-  const { data: allShops } = await supabase
-    .from('shops_public')
-    .select('city')
-    .eq('is_active', true)
-    .not('city', 'is', null)
-
-  const cities = [...new Set(allShops?.map(s => s.city).filter(Boolean))].sort()
+  const cities = await getStoreCities()
   const promotedShops = await getPromotedShops('stores_shops', 4)
 
   const hasFilter = !!(params.q || params.city || params.sort || params.invoice)
@@ -155,7 +160,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
         </select>
         <select name="sort" defaultValue={params.sort ?? ''} aria-label="Подредба" className={control}>
           <option value="">Най-високо оценени</option>
-          <option value="listings">Най-много обяви</option>
+          <option value="listings">Обяви на страницата</option>
           <option value="sales">Най-много продажби</option>
         </select>
         <label className="flex h-11 items-center gap-2 px-1 text-sm text-ink">
@@ -167,7 +172,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
       <PromotedShops items={promotedShops} wrap={false} />
 
       <p className="mb-4 text-sm text-muted" aria-live="polite">
-        {shops?.length ?? 0} {shops?.length === 1 ? 'магазин' : 'магазина'}
+        {count ?? 0} {shops?.length === 1 ? 'магазин' : 'магазина'}
         {hasFilter && <> · <Link href={makers ? '/stores?type=makers' : '/stores'} className="font-medium text-ink underline underline-offset-2">изчисти филтрите</Link></>}
       </p>
 
@@ -202,6 +207,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
       ) : (
         <EmptyState title="Няма намерени магазини" description="Опитай с друго търсене или махни част от филтрите." action={<ButtonLink href={makers ? '/stores?type=makers' : '/stores'} variant="secondary">Покажи всички</ButtonLink>} />
       )}
+      <DirectoryPagination path="/stores" params={{ q: params.q, city: params.city, sort: params.sort, invoice: params.invoice, type: params.type }} page={page} count={count ?? 0} />
     </div>
   )
 }

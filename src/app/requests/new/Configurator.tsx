@@ -9,7 +9,7 @@ import { trackAnalytics } from '@/lib/analytics'
 import { Field, Input, Select, Textarea } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { FormSection } from '@/components/listings/FormSection'
-import { ModelViewer, type ModelSize } from '@/components/manufacturing/ModelViewer'
+import { ModelViewer, type ModelSize } from '@/components/manufacturing/LazyModelViewer'
 import {
   DELIVERY_LABELS, FINISHING_LABELS, FINISHINGS, IMAGE_EXTS, IMAGE_MAX_BYTES, MATERIALS, MATERIAL_LABELS_MFG, MAX_FILES, MODEL_EXTS, MODEL_MAX_BYTES, QUALITY_LABELS, QUALITIES,
   TECHNOLOGIES, TECHNOLOGY_LABELS, PREVIEWABLE,

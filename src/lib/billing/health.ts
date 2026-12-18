@@ -24,13 +24,15 @@ export type HealthSummary = {
   verification?: { notice_conflicts?: Num; notice_failed?: Num; open?: Num; overdue?: Num; review_waiting_over_7d?: Num; unnotified_events?: Num }
 }
 
+import { serviceMailReady } from '@/lib/service-mail-ready'
+
 // Which scheduled tasks are expected to run, and how often (seconds), from the same flags the routes use.
 export function expectedTasks(env: NodeJS.ProcessEnv) {
   const tasks: Record<string, number> = {}
   if (env.STRIPE_MODE === 'live' && env.PRINTINGBG_ENABLE_PAID_EMAIL === 'true') tasks['paid-email'] = 300
   if (env.PRINTINGBG_BILLING_LIFECYCLE === 'true') { tasks.reconcile = 900; tasks.limits = 900; if (env.PRINTINGBG_PLAN_NOTIFICATIONS === 'true') tasks.notify = 900 }
   if (env.PRINTINGBG_LEGAL_MAIL === 'true') tasks['legal-mail'] = 900
-  if (env.PRINTINGBG_EMAIL_BUDGET === 'on') tasks['email-queue'] = 900
+  if (env.PRINTINGBG_EMAIL_BUDGET === 'on' || serviceMailReady(env)) tasks['email-queue'] = 900
   if (env.PRINTINGBG_ADS === 'on') tasks['ads'] = 3600
   if (env.PRINTINGBG_MANUFACTURING === 'on') tasks['manufacturing'] = 3600
   if (env.PRINTINGBG_ORDER_COMPLAINTS === 'true') tasks['order-complaints'] = 1800

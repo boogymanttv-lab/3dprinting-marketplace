@@ -49,13 +49,14 @@ export function ModelViewer({ source, ext, onSize }: { source: ViewerSource; ext
         scene.add(new THREE.AmbientLight(0xffffff, 1.1)); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(1, 2, 3); scene.add(sun)
         const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 100000); const radius = size.length() * 0.9
         camera.position.set(radius, radius * 0.8, radius)
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
         host.current.replaceChildren(renderer.domElement)
-        const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true
-        const resize = () => { const w = host.current?.clientWidth ?? 300; const h = host.current?.clientHeight ?? 300; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix() }
+        const controls = new OrbitControls(camera, renderer.domElement)
+        const render = () => renderer.render(scene, camera)
+        controls.addEventListener('change', render)
+        const resize = () => { const w = host.current?.clientWidth || 300; const h = host.current?.clientHeight || 300; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); render() }
         const ro = new ResizeObserver(resize); ro.observe(host.current); resize()
-        let raf = 0; const loop = () => { controls.update(); renderer.render(scene, camera); raf = requestAnimationFrame(loop) }; loop()
-        cleanup = () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); renderer.dispose(); scene.traverse(o => { const m = o as import('three').Mesh; m.geometry?.dispose?.() }) }
+        cleanup = () => { ro.disconnect(); controls.removeEventListener('change', render); controls.dispose(); renderer.dispose(); scene.traverse(o => { const m = o as import('three').Mesh; m.geometry?.dispose?.(); const materials = Array.isArray(m.material) ? m.material : [m.material]; for (const material of materials) material?.dispose?.() }) }
         setState('ready')
       } catch { if (!disposed) setState('error') }
     })()

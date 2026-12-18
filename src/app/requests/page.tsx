@@ -8,6 +8,8 @@ import { Badge } from '@/components/ui/Badge'
 import { ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/States'
 import type { Metadata } from 'next'
+import { DIRECTORY_PAGE_SIZE, directoryPage, directoryUrl } from '@/lib/pagination'
+import { DirectoryPagination } from '@/components/ui/DirectoryPagination'
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
 
@@ -19,16 +21,19 @@ const metadata: Metadata = {
 
 export const revalidate = 60
 
-interface SearchParams { category?: string; tab?: string }
+interface SearchParams { category?: string; tab?: string; page?: string }
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
   const params = await searchParams
   const filtered = params.category || params.tab === 'mine'
-  return filtered ? { ...metadata, robots: { index: false, follow: true } } : metadata
+  const page = directoryPage(params.page) ?? 1
+  return { ...metadata, alternates: { canonical: directoryUrl('/requests', {}, page) }, ...(filtered ? { robots: { index: false, follow: true } } : {}) }
 }
 
 export default async function RequestsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams
+  const page = directoryPage(params.page)
+  if (!page) notFound()
   if (params.tab !== undefined && params.tab !== 'mine' && params.tab !== 'open') notFound()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -48,9 +53,9 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
 
   let query = supabase
     .from('requests')
-    .select(tab === 'mine' ? '*, category:categories(id, name, slug), offers:request_offers!request_offers_request_id_fkey(id)' : '*, category:categories(id, name, slug)')
-    .order('created_at', { ascending: false })
-    .limit(60)
+    .select(tab === 'mine' ? '*, category:categories(id, name, slug), offers:request_offers!request_offers_request_id_fkey(id)' : '*, category:categories(id, name, slug)', { count: 'exact' })
+    .order('created_at', { ascending: false }).order('id')
+    .range((page-1)*DIRECTORY_PAGE_SIZE, page*DIRECTORY_PAGE_SIZE-1)
 
   if (tab === 'mine') {
     query = query.eq('buyer_id', user!.id)
@@ -59,7 +64,8 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
     if (category) query = query.eq('category_id', category.id)
   }
 
-  const { data: requests, error } = await query
+  const { data: requests, count, error } = await query
+  if (error?.code === 'PGRST103' || (page > 1 && (count ?? 0) <= (page-1)*DIRECTORY_PAGE_SIZE)) notFound()
   if (error) throw error
 
   type Row = PrintRequest & { category?: { name: string } | null; offers?: { id: string }[] }
@@ -130,6 +136,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
           action={<ButtonLink href={newHref}>Публикувай заявка</ButtonLink>}
         />
       )}
+      <DirectoryPagination path="/requests" params={{ category: params.category, tab: params.tab }} page={page} count={count ?? 0} />
     </div>
   )
 }

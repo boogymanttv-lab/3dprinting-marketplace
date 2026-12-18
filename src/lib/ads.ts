@@ -79,7 +79,10 @@ export function validateAdInput(raw: Record<string, unknown>, partial = false): 
 export function createRateLimiter(limit: number, windowMs: number) {
   const hits = new Map<string, { n: number; reset: number }>()
   return (key: string, now = Date.now()) => {
-    if (hits.size > 5000) for (const [k, v] of hits) if (v.reset < now) hits.delete(k)
+    if (hits.size >= 5000) {
+      for (const [k, v] of hits) if (v.reset < now) hits.delete(k)
+      if (hits.size >= 5000 && !hits.has(key)) return false
+    }
     const h = hits.get(key)
     if (!h || h.reset < now) { hits.set(key, { n: 1, reset: now + windowMs }); return true }
     h.n += 1

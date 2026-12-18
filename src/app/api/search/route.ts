@@ -1,32 +1,17 @@
-import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
+import { searchPublic } from '@/lib/public-search-server'
+import { createRateLimiter } from '@/lib/ads'
 
+const allow = createRateLimiter(60, 60_000)
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url)
-  const q = searchParams.get('q')?.trim()
-
-  if (!q || q.length < 3) return NextResponse.json([])
-
-  const supabase = await createClient()
-
-  const { data: listings } = await supabase
-    .from('listings')
-    .select('id, title, price, currency, images, shop:shops!inner(name, is_active)')
-    .eq('is_active', true)
-    .eq('shop.is_active', true)
-    .ilike('title', `%${q}%`)
-    .order('created_at', { ascending: false })
-    .limit(6)
-
-  const { data: categories } = await supabase
-    .from('categories')
-    .select('id, name, slug')
-    .ilike('name', `%${q}%`)
-    .is('parent_id', null)
-    .limit(3)
-
-  return NextResponse.json({
-    listings: listings ?? [],
-    categories: categories ?? [],
-  })
+  // Best-effort per-instance protection; Vercel supplies the proxy header.
+  const ip = request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim() ?? 'local'
+  if (!allow(ip)) return NextResponse.json({ hits: [] }, { status: 429, headers: { 'Retry-After': '60' } })
+  const q = new URL(request.url).searchParams.get('q')?.trim() ?? ''
+  if (q.length < 3 || q.length > 120) return NextResponse.json({ hits: [] })
+  try {
+    return NextResponse.json({ hits: (await searchPublic(q, 6)).slice(0, 9) }, { headers: { 'Cache-Control': 'no-store' } })
+  } catch {
+    return NextResponse.json({ hits: [] }, { status: 503 })
+  }
 }
