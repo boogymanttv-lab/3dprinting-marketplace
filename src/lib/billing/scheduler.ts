@@ -5,6 +5,7 @@ import { check, objectId } from './policy'
 import { BINDING_COLUMNS, syncSubscription, type SubscriptionBinding } from './subscription-state'
 import { drainPlanNotifications, type PlanTransport } from '../plans/notifications'
 import { syncPublicListings } from '../cache-sync'
+import { applyAvailablePlanNotices } from '../plans/notice-release'
 
 // Mission 005H/005I-C scheduler. Independent tasks, each idempotent, bounded and cheap when there is nothing to do:
 //   reconcile : state-aware re-reads from Stripe (risky subscriptions every 15 min, healthy ones every 6 h), then recovery of a Checkout whose
@@ -155,7 +156,7 @@ export async function lifecycleCycle() {
     if ((r.hidden ?? 0) > 0) syncPublicListings()
     if (process.env.PRINTINGBG_PLAN_TRANSITION === 'true') {
       const reminders = (await admin.rpc('plan_notifications_schedule').throwOnError()).data as number
-      const applied = (await admin.rpc('plan_transition_apply_all').throwOnError()).data as { hidden?: number } | null
+      const applied = await applyAvailablePlanNotices(admin)
       if ((applied?.hidden ?? 0) > 0) syncPublicListings()
       return { ...r, transitionReminders: reminders, transitionHidden: applied?.hidden ?? 0 }
     }

@@ -1,3 +1,4 @@
+import { applyAvailablePlanNotices } from './notice-release'
 import { budgetEnabled, sendWithBudget } from '@/lib/email-budget'
 import { classifySendError, guardHoldUntil, MailDeferred, MailPermanent, recipientAllowed } from '../email-delivery'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -168,8 +169,8 @@ export async function drainPlanNotifications(db: SupabaseClient, options: { tran
 export async function runPlanTransitionCycle(db: SupabaseClient, options: { transport?: PlanTransport; limit?: number } = {}) {
   const phase = (await db.rpc('plan_transition_phase').throwOnError()).data as string
   const reminders = (phase === 'grace' || phase === 'enforced') ? (await db.rpc('plan_notifications_schedule').throwOnError()).data as number : 0
-  const applied = phase === 'enforced' ? (await db.rpc('plan_transition_apply_all').throwOnError()).data : null
-  if (phase === 'enforced') syncPublicListings() // the limit may have just hidden listings
+  const applied = (phase === 'grace' || phase === 'enforced') ? await applyAvailablePlanNotices(db) : null
+  if (applied && applied.hidden > 0) syncPublicListings() // the limit may have just hidden listings
   // Delivery only where it is allowed: Sandbox with a test transport, or Live with the notification flag on. Otherwise rows simply wait.
   const canSend = process.env.STRIPE_MODE === 'sandbox' ? Boolean(options.transport) : process.env.STRIPE_MODE === 'live' && process.env.PRINTINGBG_PLAN_NOTIFICATIONS === 'true'
   const delivery = canSend ? await drainPlanNotifications(db, options) : null

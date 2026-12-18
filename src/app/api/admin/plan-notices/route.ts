@@ -39,6 +39,8 @@ export async function POST(request: Request) {
   const input = await request.json().catch(() => null)
   const admin = createAdminClient()
   try {
+    // Refuse the new workflow until the 31-day database contract is installed.
+    await admin.rpc('plan_notice_status_v2', { p_version: null }).limit(1).throwOnError()
     if (input?.action === 'draft') {
       if (typeof input.intro !== 'string' || !input.intro.trim() || input.intro.length > 500 ||
           typeof input.start !== 'string' || !noticeDates(input.start)) return reply({ error: 'Невалиден текст или дата.' }, 400)

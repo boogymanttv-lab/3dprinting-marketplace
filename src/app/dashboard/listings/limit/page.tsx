@@ -16,7 +16,7 @@ export default async function LimitChoicePage() {
   if (!shop) redirect('/open-shop')
   const admin = createAdminClient()
   const transition = await shopTransition(admin, shop.id)
-  if (!transition || transition.phase !== 'grace') {
+  if (!transition || !['grace', 'awaiting_availability'].includes(transition.phase)) {
     return (
       <div className="max-w-3xl">
         <DashboardHeader title="Избор на активни обяви" description="Изборът е достъпен само през преходния период." />

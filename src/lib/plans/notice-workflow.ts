@@ -8,7 +8,7 @@ export type NoticeAudienceRow = {
 export type NoticeStatus = {
   recipient_id: string; version_id: string; shop_id: string; start_on: string; end_on: string
   version_state: 'draft' | 'approved' | 'queued'; email_state: string | null; delivery_state: string | null
-  valid: boolean; superseded: boolean; name: string
+  valid: boolean; superseded: boolean; name: string; effective_start_at: string | null; effective_end_at: string | null
 }
 export type NoticeVersion = { id: string; intro: string; start_on: string; end_on: string; state: 'draft' | 'approved' | 'queued'; recipients: NoticeStatus[] }
 export type NoticeWorkflow = { audience: (NoticeAudienceRow & { name: string })[]; versions: NoticeVersion[] }
@@ -35,15 +35,17 @@ export function renderNoticeRows(rows: NoticeAudienceRow[], intro: string, start
 
 export async function noticeWorkflow(admin: SupabaseClient): Promise<NoticeWorkflow | null> {
   try {
-    const [audience, versionsResult] = await Promise.all([
+    const [audience, , versionsResult] = await Promise.all([
       noticeAudienceRows(admin),
+      admin.rpc('plan_notice_status_v2', { p_version: null }).limit(1).throwOnError(),
       admin.from('plan_notice_versions').select('id,intro,start_on,end_on,state').order('created_at', { ascending: false }).limit(10).throwOnError(),
+
     ])
     const versions = (versionsResult.data ?? []) as Omit<NoticeVersion, 'recipients'>[]
     const statuses: Omit<NoticeStatus, 'name'>[] = []
     for (const version of versions) {
       for (let offset = 0; ; offset += 500) {
-        const { data } = await admin.rpc('plan_notice_status', { p_version: version.id }).range(offset, offset + 499).throwOnError()
+        const { data } = await admin.rpc('plan_notice_status_v2', { p_version: version.id }).range(offset, offset + 499).throwOnError()
         const batch = (data ?? []) as Omit<NoticeStatus, 'name'>[]
         statuses.push(...batch)
         if (batch.length < 500) break
@@ -63,13 +65,8 @@ export async function noticeWorkflow(admin: SupabaseClient): Promise<NoticeWorkf
   } catch { return null } // Migration not yet installed or read failed. Never offer an executable send.
 }
 
-export function proposedNoticeDate() {
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Sofia' }).format(new Date())
-  const d = new Date(today + 'T12:00:00Z')
-  d.setUTCDate(d.getUTCDate() + 14)
-  d.setUTCDate(d.getUTCDate() + (8 - d.getUTCDay()) % 7)
-  return d.toISOString().slice(0, 10)
-}
+// Owner-proposed date. The server rejects stale dates before saving or queueing.
+export function proposedNoticeDate() { return '2026-12-18' }
 
 export function noticeSendingReady() {
   return process.env.STRIPE_MODE === 'live' && process.env.PRINTINGBG_EMAIL_BUDGET === 'on' &&

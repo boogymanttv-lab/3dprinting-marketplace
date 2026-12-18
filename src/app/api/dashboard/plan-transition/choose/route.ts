@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   }
   const admin = createAdminClient()
   const transition = await shopTransition(admin, shop.id)
-  if (transition?.phase !== 'grace') return NextResponse.json({ error: 'В момента няма преходен период.' }, { status: 409 })
+  if (!transition || !['grace', 'awaiting_availability'].includes(transition.phase)) return NextResponse.json({ error: 'В момента няма преходен период.' }, { status: 409 })
   const { error } = await admin.rpc('plan_transition_choose', { p_shop: shop.id, p_listings: ids })
   if (error) {
     const known = /повече обяви|Невалидна|Duplicate/.test(error.message)

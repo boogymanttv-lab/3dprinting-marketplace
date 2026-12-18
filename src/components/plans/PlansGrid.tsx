@@ -36,7 +36,7 @@ export function PlansGrid({ shop = null, purchasable }: { shop?: PlansShop | nul
           {t && t.phase !== 'enforced' && t.futureCap !== null && t.currentCap !== t.futureCap && (
             <p className="mt-1.5">
               След официалния преход лимитът ще бъде <strong className="text-ink">{t.futureCap}</strong>.{' '}
-              {t.phase === 'not_started' ? 'Преходният период още не е започнал и датата ще бъде обявена предварително.' : t.endsAt ? `Преходният период е до ${new Date(t.endsAt).toLocaleDateString('bg-BG')}.` : ''}
+              {t.phase === 'awaiting_availability' ? 'Текущите права се запазват до достъпност на платените планове.' : t.phase === 'not_started' ? 'Преходният период още не е започнал и датата ще бъде обявена предварително.' : t.endsAt ? `Преходният период е до ${new Date(t.endsAt).toLocaleDateString('bg-BG')}.` : ''}
               {t.affected > 0 && ` Засегнати обяви: ${t.affected}.`}
             </p>
           )}

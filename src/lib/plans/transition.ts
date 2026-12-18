@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 // What the database says about a shop's listing limit and the grace period. Nothing here is computed from the clock of the browser or
 // invented for display: it comes from plan_transition_preview() (005g-02), which is the same logic the limit triggers use.
 export type ShopTransition = {
-  phase: 'not_started' | 'grace' | 'enforced'
+  phase: 'not_started' | 'grace' | 'awaiting_availability' | 'enforced'
   graceDays: number
   startedAt: string | null
   endsAt: string | null

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { renderTransitionNotice, noticeDates } from '../src/lib/plans/transition-notice.mjs'
 
-test('official dates are real calendar dates 30 days apart', () => {
-  assert.deepEqual(noticeDates('2027-01-04'), { start:'2027-01-04', end:'2027-02-03', startLabel:'04.01.2027', endLabel:'03.02.2027' })
+test('official dates are real calendar dates 31 days apart', () => {
+  assert.deepEqual(noticeDates('2027-01-04'), { start:'2027-01-04', end:'2027-02-04', startLabel:'04.01.2027', endLabel:'04.02.2027' })
   assert.equal(noticeDates('2027-02-30'), null)
 })
 

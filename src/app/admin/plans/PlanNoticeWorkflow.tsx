@@ -50,7 +50,7 @@ export function PlanNoticeWorkflow({ workflow, proposed, sendingReady }: { workf
       <label className="block">Предложено начало
         <input type="date" className="ml-3 rounded border border-line p-2" value={start} onChange={e => setStart(e.target.value)} />
       </label>
-      <p className="text-sm text-muted">Край — {dates?.endLabel ?? 'невалидна дата'}. Датите се одобряват с отделна запазена версия.</p>
+      <p className="text-sm text-muted">Планиран край — {dates?.endLabel ?? 'невалидна дата'}. При по-късна доставка се осигуряват поне 30 пълни дни.</p>
       <label className="block">Въведение
         <textarea className="mt-2 block w-full rounded border border-line p-3" maxLength={500} value={intro} onChange={e => setIntro(e.target.value)} />
       </label>
@@ -82,7 +82,8 @@ export function PlanNoticeWorkflow({ workflow, proposed, sendingReady }: { workf
         {selected.state === 'approved' && !sendingReady && <p className="text-sm text-muted">Изпращането изисква активни защитен worker, бюджет и Resend webhook.</p>}
         <ul className="max-h-80 space-y-2 overflow-auto text-sm">
           {selected.recipients.map(r => <li key={r.recipient_id} className="flex flex-wrap items-center gap-2 border-b border-line pb-2">
-            <span>{r.name} · {r.start_on} – {r.end_on} · {r.delivery_state ?? r.email_state ?? 'чернова'} {r.valid ? '· потвърдено' : ''}</span>
+            <span>{r.name} · {r.start_on} – {r.end_on} · {r.delivery_state ?? r.email_state ?? 'чернова'} {r.valid ? '· потвърдено' : ''}
+              {r.effective_start_at && r.effective_end_at && ` · индивидуално ${new Date(r.effective_start_at).toLocaleString('bg-BG', { timeZone: 'Europe/Sofia' })} – ${new Date(r.effective_end_at).toLocaleString('bg-BG', { timeZone: 'Europe/Sofia' })}`}</span>
             <button className="btn-ghost" disabled={busy} onClick={() => showFrozen(r.recipient_id)}>Запазен текст</button>
             {sendingReady && !r.superseded && (['bounced','failed'].includes(r.delivery_state ?? '') || (!r.delivery_state && ['failed','skipped'].includes(r.email_state ?? ''))) &&
               <button className="btn-ghost" disabled={busy} onClick={() => {

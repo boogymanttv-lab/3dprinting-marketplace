@@ -11,7 +11,7 @@ export function renderTransitionNotice(options = {}) {
     startDate && endDate ? 'Преходен период: ' + startDate + ' – ' + endDate + '.' : 'Датите ще бъдат посочени след официалното определяне на периода.'
   const limits = 'Текущ лимит: ' + limit(currentLimit) + '. Бъдещ лимит: ' + limit(futureLimit) + '.' +
     (affected == null ? '' : ' Обяви над бъдещия лимит: ' + affected + '.')
-  const guidance = 'Разполагаш с 30-дневен гратисен период, през който запазваш текущите си права. Можеш да избереш кои обяви да останат активни или да надградиш плана. Обявите над лимита ще бъдат скрити след периода и няма да бъдат изтрити.'
+  const guidance = 'Разполагаш с 31-дневен гратисен период, през който запазваш текущите си права. При по-късна потвърдена доставка срокът се удължава до поне 30 пълни дни след доставката. Можеш да избереш кои обяви да останат активни или да надградиш плана. Обявите над лимита ще бъдат скрити след периода, когато платените планове са достъпни за покупка, и няма да бъдат изтрити.'
   const url = 'https://www.3dprintingbg.com/dashboard/subscription'
   const rows = plans.map(([name,price,cap]) => '<tr><td style="padding:10px;border-bottom:1px solid #e1dfd9">'+escapeHtml(name)+'</td><td style="padding:10px;border-bottom:1px solid #e1dfd9">'+escapeHtml(price)+'</td><td style="padding:10px;border-bottom:1px solid #e1dfd9">'+escapeHtml(cap)+'</td></tr>').join('')
   const html = `<!doctype html><html lang="bg"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>@media(max-width:480px){.pad{padding:18px!important}td,th{font-size:13px!important}}</style></head>
@@ -30,13 +30,13 @@ ${test ? '<p style="color:#7a5a1e;font-size:13px;font-weight:bold">ТЕСТОВ�
     text: [test ? 'ТЕСТОВО ПРЕДИЗВЕСТИЕ' : '',intro,limits,...plans.map(p=>p.join(' · ')),dates,guidance,url].filter(Boolean).join('\n\n') }
 }
 
-/** Validate a calendar date and calculate the 30-day end without browser timezone shifts.
+/** Validate a calendar date and calculate the 31-day end without browser timezone shifts.
  * @param {string} start */
 export function noticeDates(start) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return null
   const d = new Date(start + 'T12:00:00Z')
   if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0,10) !== start) return null
-  const end = new Date(d.getTime() + 30 * 86400000).toISOString().slice(0,10)
+  const end = new Date(d.getTime() + 31 * 86400000).toISOString().slice(0,10)
   const display = s => s.split('-').reverse().join('.')
   return { start, end, startLabel: display(start), endLabel: display(end) }
 }
