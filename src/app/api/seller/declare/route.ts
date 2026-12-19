@@ -2,12 +2,14 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { parseDeclareInput } from '@/lib/foundation/seller'
 import { recordAudit } from '@/lib/foundation/audit'
+import { ruleEnabled } from '@/lib/foundation/rules'
 
 /** The owner declares seller type and trader status against an ACTIVE versioned text. It never confirms the seller. */
 export async function POST(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await ruleEnabled('seller_type_form'))) return NextResponse.json({ error: 'Unavailable' }, { status: 409 })
   const input = parseDeclareInput(await request.json().catch(() => null))
   if (!input) return NextResponse.json({ error: 'Invalid' }, { status: 400 })
   const { error } = await supabase.rpc('seller_declare', {

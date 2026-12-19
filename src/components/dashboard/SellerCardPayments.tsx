@@ -8,7 +8,7 @@ import { buttonClass } from '@/components/ui/Button'
 type Status = { state: ConnectState; message: string; hasAccount: boolean; canStart: boolean; canOpenDashboard: boolean }
 
 /** All seller surfaces use the same authenticated Connect endpoint and actions. */
-export function SellerCardPayments({ id }: { id?: string }) {
+export function SellerCardPayments({ id, setup = false }: { id?: string; setup?: boolean }) {
   const [status, setStatus] = useState<Status | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -39,7 +39,7 @@ export function SellerCardPayments({ id }: { id?: string }) {
     setBusy(true)
     setError('')
     try {
-      const response = await fetch('/api/stripe/connect/' + action, { method: 'POST' })
+      const response = await fetch('/api/stripe/connect/' + action + (setup && action === 'onboard' ? '?setup=1' : ''), { method: 'POST' })
       const data = await response.json()
       if (!response.ok || !data.url) throw new Error(data.error || 'Действието не е изпълнено.')
       window.location.assign(data.url)

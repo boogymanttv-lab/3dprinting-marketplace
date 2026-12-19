@@ -10,7 +10,7 @@ interface StatusData {
   enabled: boolean; shopId?: string
   profile?: { seller_type: SellerTypeState; verification_status: VerificationStatus; declared_trader: boolean | null } | null
   private?: { legal_name: string | null; legal_address: string | null; tin: string | null; contact_email: string | null } | null
-  declaration?: { id: string; version: number; body: string } | null
+  declaration?: { id: string; version: number; body: string; effective_from?: string | null } | null
   verification?: { status: string; deadline_at: string | null; overdue: boolean; note: string | null } | null
 }
 
@@ -20,7 +20,7 @@ function verificationText(v: { deadline_at: string | null; overdue: boolean }) {
   return text.endsWith('.') ? text : text + '.'
 }
 
-/** U2: seller type + declaration + private details. Invisible unless the `seller_type_form` rule is on and a declaration text is ACTIVE. */
+/** The owner can always see the current status. Submission requires an active, approved declaration. */
 export function SellerStatusPanel() {
   const [data, setData] = useState<StatusData | null>(null)
   const [type, setType] = useState<SellerType | ''>('')
@@ -31,31 +31,46 @@ export function SellerStatusPanel() {
 
   useEffect(() => {
     fetch('/api/seller/status').then(r => r.ok ? r.json() : null).then((d: StatusData | null) => {
-      if (!d?.enabled) return
+      if (!d?.shopId) return
       setData(d)
       if (d.profile && d.profile.seller_type !== 'unset') setType(d.profile.seller_type)
       if (d.private) setPriv({ legal_name: d.private.legal_name ?? '', legal_address: d.private.legal_address ?? '', tin: d.private.tin ?? '', contact_email: d.private.contact_email ?? '' })
     }).catch(() => {})
   }, [])
 
-  if (!data?.enabled || !data.declaration || !data.shopId) return null
+  if (!data?.shopId) return null
   const trader = type === 'trader_individual' || type === 'trader_company'
+  const complete = !trader || Object.values(priv).every(v => v.trim().length > 0)
 
   async function save() {
     if (!type || !agree || !data?.declaration || !data.shopId) return
     setBusy(true); setMsg(null)
-    const p = await fetch('/api/seller/private', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(priv) })
-    const d = await fetch('/api/seller/declare', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ shopId: data.shopId, sellerType: type, declaredTrader: trader, declarationId: data.declaration.id }) })
-    setBusy(false)
-    setMsg(p.ok && d.ok ? { ok: true, text: 'Декларацията е записана. Статусът ти остава „Непотвърден“, докато не бъде прегледан.' } : { ok: false, text: 'Не успяхме да запишем данните. Опитай отново.' })
+    try {
+      const p = await fetch('/api/seller/private', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(priv) })
+      if (!p.ok) throw new Error('private')
+      const d = await fetch('/api/seller/declare', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ shopId: data.shopId, sellerType: type, declaredTrader: trader, declarationId: data.declaration.id }) })
+      if (!d.ok) throw new Error('declare')
+      const refreshed = await fetch('/api/seller/status', { cache: 'no-store' })
+      if (refreshed.ok) setData(await refreshed.json())
+      setAgree(false)
+      setMsg({ ok: true, text: 'Декларацията е записана. Следи статуса на проверката тук.' })
+    } catch { setMsg({ ok: false, text: 'Не успяхме да запишем декларацията. Провери данните и опитай отново.' }) }
+    finally { setBusy(false) }
   }
 
   const status = data.profile?.verification_status ?? 'unconfirmed'
+  if (!data.enabled || !data.declaration) return (
+    <section aria-label="Потвърждение на производителя" className="mb-6 rounded-xl border border-line bg-white p-5">
+      <h2 className="font-semibold text-ink">Потвърждение на производителя</h2>
+      <p className="mt-1 text-sm text-muted">Статус: {verificationLabels[status]} · {data.profile?.seller_type && data.profile.seller_type !== 'unset' ? 'Има деклариран тип' : 'Типът не е избран'}</p>
+      <p className="mt-2 text-sm text-muted">Формата ще е достъпна след публикуване на одобрената декларация.</p>
+    </section>
+  )
   return (
-    <section aria-label="Статут на производителя" className="mt-6 space-y-4 rounded-xl border border-line bg-white p-5">
+    <section aria-label="Потвърждение на производителя" className="mb-6 mt-6 space-y-4 rounded-xl border border-line bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-semibold text-ink">Статут на производителя</h3>
+        <h2 className="text-base font-semibold text-ink">Потвърждение на производителя</h2>
         <span className="text-xs text-muted">Проверка: {verificationLabels[status]}</span>
       </div>
       {data.verification && <p role="status" className="rounded-lg border border-line bg-subtle p-3 text-sm text-ink">
@@ -77,12 +92,15 @@ export function SellerStatusPanel() {
           <Field label="Имейл за контакт">{f => <Input {...f} type="email" value={priv.contact_email} onChange={e => setPriv(v => ({ ...v, contact_email: e.target.value }))} />}</Field>
         </div>
       )}
-      <div className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-subtle p-3 text-xs leading-relaxed text-muted">{data.declaration.body}</div>
+      <div className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-subtle p-3 text-sm leading-relaxed text-ink">
+        <p className="mb-2 font-semibold">Декларация · версия {data.declaration.version}{data.declaration.effective_from ? ` · ${new Date(data.declaration.effective_from).toLocaleDateString('bg-BG')}` : ''}</p>
+        {data.declaration.body}
+      </div>
       <label className="flex cursor-pointer items-start gap-2 text-sm text-ink">
         <input type="checkbox" className="mt-0.5" checked={agree} onChange={e => setAgree(e.target.checked)} /> Декларирам, че данните са верни.
       </label>
       {msg && <p role="status" className={msg.ok ? 'text-sm text-success' : 'text-sm text-danger'}>{msg.text}</p>}
-      <button onClick={save} disabled={busy || !type || !agree} className={buttonClass('primary', 'md')}><Save size={15} /> {busy ? 'Запазване...' : 'Запази декларацията'}</button>
+      <button onClick={save} disabled={busy || !type || !agree || !complete} className={buttonClass('primary', 'md')}><Save size={15} /> {busy ? 'Запазване...' : 'Потвърди и запази декларацията'}</button>
     </section>
   )
 }

@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { recordAudit } from '@/lib/foundation/audit'
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
 import { SellerVerificationTable, type SellerRow } from '@/components/admin/SellerVerificationTable'
+import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,6 +21,7 @@ export default async function AdminSellersPage() {
   return (
     <div>
       <DashboardHeader title="Статут на производителите" description={<>{rows.length} магазина · потвърждението не променя видимостта на магазини и обяви</>} />
+      <p className="mb-4 text-sm"><Link href="/admin/seller-verification" className="font-medium text-ink underline">Случаи, срокове, история и настройки на декларациите</Link></p>
       <SellerVerificationTable rows={rows} />
     </div>
   )

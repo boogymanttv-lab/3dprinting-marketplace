@@ -13,6 +13,7 @@ import { OrderRefresh } from '@/components/orders/OrderRefresh'
 import { OrderNotifications } from '@/components/orders/OrderNotifications'
 import { DashboardHeader, StatCard } from '@/components/dashboard/PageHeader'
 import { SellerCardPayments } from '@/components/dashboard/SellerCardPayments'
+import { SellerStatusPanel } from '@/components/seller/SellerStatusPanel'
 import { PlanTransitionCard } from '@/components/dashboard/PlanTransitionCard'
 import { PlanNotifications, type PlanNotificationRow } from '@/components/dashboard/PlanNotifications'
 import { ButtonLink } from '@/components/ui/Button'
@@ -58,6 +59,8 @@ export default async function DashboardPage() {
     <OrderRefresh />
     <DashboardHeader title="Общ преглед" description={shop.name}
       actions={<ButtonLink href="/dashboard/listings/new" variant="primary" leading={<Plus size={16} />}>Нова обява</ButtonLink>} />
+    <SellerStatusPanel />
+    <p className="mb-4 text-sm"><Link href="/dashboard/setup" className="font-medium text-ink underline underline-offset-2">Продължи настройката на магазина</Link></p>
     <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
       <StatCard label="Картов оборот този месец" value={monthly == null ? '—' : formatPrice(monthly)}
         hint="Потвърдени Live плащания преди такси и възстановявания" href="/dashboard/payments" />

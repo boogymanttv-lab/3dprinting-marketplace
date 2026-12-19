@@ -5,7 +5,8 @@ import { shopStripeField, check } from '@/lib/billing/policy'
 import { assertConnectOpen } from '@/lib/billing/connect-status'
 import { ruleEnabled } from '@/lib/foundation/rules'
 
-export async function POST() {
+export async function POST(request: Request) {
+  const setup = new URL(request.url).searchParams.get('setup') === '1'
   return billingResponse(async () => {
     const context = await authenticated()
     const { user, admin, stripe, base } = context
@@ -29,12 +30,12 @@ export async function POST() {
         .eq('id', shop.id).is(shopStripeField(context.live, 'connect_account_id'), null).select('id').single().throwOnError()
     }
     await refreshAccount(context, shop.id, id, { requireFullDashboard: true })
-    return { url: await createOnboardingLink(stripe, id, base, context.live) }
+    return { url: await createOnboardingLink(stripe, id, base, context.live, setup) }
   })
 }
 
 export async function GET(request: Request) {
-  const response = await POST()
+  const response = await POST(request)
   const data = await response.json()
   return NextResponse.redirect(data.url || new URL('/dashboard/settings?connect_error=1', request.url))
 }

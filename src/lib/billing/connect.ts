@@ -85,15 +85,15 @@ export async function createSeller(stripe: Stripe, shopId: string, email: string
   return account.id
 }
 
-export async function createOnboardingLink(stripe: Stripe, accountId: string, base: string, live = false) {
+export async function createOnboardingLink(stripe: Stripe, accountId: string, base: string, live = false, setup = false) {
   // The installed SDK types require configurations. Endive derives them from the account.
   const link: Stripe.V2.Core.AccountLink = await stripe.rawRequest('POST', '/v2/core/account_links', {
     account: accountId,
     use_case: {
       type: 'account_onboarding',
       account_onboarding: {
-        refresh_url: base + '/api/stripe/connect/onboard',
-        return_url: base + '/dashboard/settings?connect_return=1',
+        refresh_url: base + '/api/stripe/connect/onboard' + (setup ? '?setup=1' : ''),
+        return_url: base + (setup ? '/dashboard/setup?connect_return=1' : '/dashboard/settings?connect_return=1'),
       },
     },
   }, connectApi)

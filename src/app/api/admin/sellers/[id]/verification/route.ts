@@ -16,7 +16,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const body = await request.json().catch(() => null) as { status?: string; reason?: string } | null
   if (!/^[0-9a-f-]{36}$/i.test(id) || !body || !(VERIFICATION_STATUSES as readonly string[]).includes(body.status ?? '')
     || (body.reason != null && (typeof body.reason !== 'string' || body.reason.length > 500))) return NextResponse.json({ error: 'Invalid' }, { status: 400 })
-  const { error } = await createAdminClient().rpc('seller_set_verification', { p_shop: id, p_status: body.status, p_reason: body.reason ?? '', p_actor: user.id, p_role: role })
+  const admin = createAdminClient()
+  if (body.status === 'confirmed') {
+    const { data: seller } = await admin.from('seller_profiles').select('seller_type,declared_at').eq('shop_id', id).maybeSingle()
+    if (!seller?.declared_at || seller.seller_type === 'unset') return NextResponse.json({ error: 'Declaration required' }, { status: 409 })
+  }
+  const { error } = await admin.rpc('seller_set_verification', { p_shop: id, p_status: body.status, p_reason: body.reason ?? '', p_actor: user.id, p_role: role })
   if (error) return NextResponse.json({ error: /unknown_shop/.test(error.message) ? 'Not found' : 'Unavailable' }, { status: /unknown_shop/.test(error.message) ? 404 : 503 })
   return NextResponse.json({ ok: true })
 }

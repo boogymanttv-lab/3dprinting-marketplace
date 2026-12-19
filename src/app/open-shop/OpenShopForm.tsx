@@ -3,15 +3,12 @@
 import { trackAnalytics } from '@/lib/analytics'
 
 import { useState, useEffect, useRef } from 'react'
-import { safeInternalPath, NEW_LISTING_PATH } from '@/lib/safe-redirect'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Field, Input, Textarea } from '@/components/ui/Input'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { createClient } from '@/lib/supabase/client'
 import { slugify } from '@/lib/utils'
 import { Suspense } from 'react'
-import { LogoMark } from '@/components/LogoMark'
 import { catalogPlan, isPaidPlanId, planPriceLabel } from '@/lib/plans/catalog'
 
 function OpenShopForm({ purchasable }: { purchasable: string[] }) {
@@ -21,8 +18,6 @@ function OpenShopForm({ purchasable }: { purchasable: string[] }) {
   const paidChoice = isPaidPlanId(planId) ? planId : null
   const selectedPlan = catalogPlan(planId)
   const cancelled = searchParams.get('cancelled') === '1'
-  // Where to go after the shop exists: the first listing when the visitor came from "Нова обява".
-  const nextPath = safeInternalPath(searchParams.get('next'), NEW_LISTING_PATH)
 
   const [step, setStep] = useState(1)
   const [form, setForm] = useState({
@@ -31,10 +26,6 @@ function OpenShopForm({ purchasable }: { purchasable: string[] }) {
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  // 'idle' | 'done' | 'redirecting' — 'done' is set only after the backend confirmed the shop exists.
-  const [successState, setSuccessState] = useState<'idle' | 'done' | 'redirecting'>('idle')
-  const [shopSlug, setShopSlug] = useState('')
-  const [createdShopId, setCreatedShopId] = useState<string | null>(null)
   const submitting = useRef(false)
 
   // Промо (линк за регистрация с безплатен период) — отваря магазин без Stripe
@@ -73,25 +64,6 @@ function OpenShopForm({ purchasable }: { purchasable: string[] }) {
 
   const update = (field: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm(prev => ({ ...prev, [field]: e.target.value }))
-
-  async function beginCheckout(shopId: string) {
-    if (!paidChoice) return
-    setLoading(true)
-    setError('')
-    try {
-      const res = await fetch('/api/stripe/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ planId: paidChoice, interval: 'monthly', shopId }) })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.url) throw new Error(data.error || 'Плащането не може да започне. Опитай отново.')
-      setSuccessState('redirecting')
-      window.location.assign(data.url)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Плащането не може да започне. Опитай отново.')
-      setLoading(false)
-      submitting.current = false
-    }
-  }
-
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -142,9 +114,7 @@ function OpenShopForm({ purchasable }: { purchasable: string[] }) {
           return
         }
         if (data.slug) trackAnalytics('shop_created', { method: 'promo' })
-        setShopSlug(data.slug)
-        setLoading(false)
-        setSuccessState('done')
+        router.replace('/dashboard/setup')
       } catch {
         setError('Грешка при създаването.')
         submitting.current = false
@@ -184,65 +154,15 @@ function OpenShopForm({ purchasable }: { purchasable: string[] }) {
     }
 
     trackAnalytics('shop_created', { method: 'free' })
-    setShopSlug(slug)
-    if (paidChoice) {
-      // Resolve the owned shop after creation. A payment retry never inserts another shop.
-      const { data: shop, error: lookupError } = await supabase.from('my_shop').select('id').eq('owner_id', user.id).maybeSingle()
-      setSuccessState('done')
-      if (lookupError || !shop) {
-        setError('Магазинът е създаден. Продължи от управлението на абонамента.')
-        setLoading(false)
-        return
-      }
-      setCreatedShopId(shop.id)
-      await beginCheckout(shop.id)
-      return
-    }
-    setLoading(false)
-    setSuccessState('done')
+    router.replace('/dashboard/setup' + (paidChoice ? '?plan=' + paidChoice : ''))
   }
 
   const planLabel: Record<string, string> = {
     free: 'Free', build: 'Build', pro: 'Build Pro', business: 'Business'
   }
 
-  const card = 'mx-auto max-w-lg px-4 py-16 text-center'
-
   if (paidChoice && !purchasable.includes(paidChoice)) {
-    return <div className={card}><p role="alert" className="text-muted">Този план в момента не е достъпен за покупка.</p>
-      <ButtonLink href="/plans" variant="secondary" size="lg">Към плановете</ButtonLink></div>
-  }
-
-  // ── Redirecting to Stripe ─────────────────────────────────────────
-  if (successState === 'redirecting') {
-    return (
-      <div className={card} role="status">
-        <div className="mx-auto mb-6 size-14 animate-pulse"><LogoMark size={56} /></div>
-        <h1 className="text-2xl font-semibold text-ink">Пренасочваме те към Stripe…</h1>
-        <p className="mt-2 text-sm text-muted">Платеният план се активира след потвърдено плащане.</p>
-      </div>
-    )
-  }
-
-  // ── Success: shown only after the shop was really created ───────────
-  if (successState === 'done') {
-    return (
-      <div className={card} role="status">
-        <div className="mx-auto mb-6 inline-flex size-20 items-center justify-center rounded-full border border-success/30 bg-success-soft text-4xl text-success" aria-hidden="true">✓</div>
-        <h1 className="text-2xl font-semibold text-ink">Твоят магазин е готов!</h1>
-        <p className="mt-2 mb-8 text-sm text-muted"><strong className="font-medium text-ink">{form.name}</strong> е създаден{paidChoice ? ' на план Free' : ''}. {paidChoice ? `Остава да активираш план ${planLabel[paidChoice] ?? ''}.` : 'Добави първата обява и започни да приемаш поръчки.'}</p>
-        {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
-        <div className="flex flex-col justify-center gap-3 sm:flex-row">
-          {paidChoice
-            ? createdShopId
-              ? <Button type="button" size="lg" loading={loading} onClick={() => void beginCheckout(createdShopId)}>Продължи към плащане</Button>
-              : <ButtonLink href={`/dashboard/subscription?plan=${paidChoice}`} size="lg">Към управлението на плана</ButtonLink>
-            : <ButtonLink href={nextPath} size="lg">Добави първата си обява</ButtonLink>}
-          <ButtonLink href="/dashboard" variant="secondary" size="lg">Към бизнес панела</ButtonLink>
-        </div>
-        {shopSlug && <p className="mt-6 text-xs text-muted">Публичен адрес: <Link href={`/stores/${shopSlug}`} className="underline underline-offset-2">/stores/{shopSlug}</Link></p>}
-      </div>
-    )
+    return <div className='mx-auto max-w-lg px-4 py-16 text-center'><p role='alert'>Този план в момента не е достъпен за покупка.</p><ButtonLink href='/plans' variant='secondary'>Към плановете</ButtonLink></div>
   }
 
   // ── Form ───────────────────────────────────────────────────────────
@@ -318,7 +238,7 @@ function OpenShopForm({ purchasable }: { purchasable: string[] }) {
             {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>}
             <div className="flex gap-3 pt-2">
               <Button type="button" variant="secondary" size="lg" className="flex-1" onClick={() => setStep(1)}>Назад</Button>
-              <Button type="submit" size="lg" className="flex-[2]" loading={loading}>{loading ? 'Изчакай…' : paidChoice ? 'Създай магазин и продължи към плащане' : 'Създай магазин'}</Button>
+              <Button type="submit" size="lg" className="flex-[2]" loading={loading}>{loading ? 'Изчакай…' : 'Създай магазин и продължи'}</Button>
             </div>
           </div>
         )}

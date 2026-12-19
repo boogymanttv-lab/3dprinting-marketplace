@@ -6,6 +6,9 @@ import { recordAudit } from '@/lib/foundation/audit'
 import { DashboardHeader, StatCard } from '@/components/dashboard/PageHeader'
 import { ActionForm } from '@/components/legal/ActionForm'
 import { CASE_STATUS, NOTICE_STATE, REASON_LABELS } from '@/lib/foundation/seller-verification'
+import Link from 'next/link'
+import { SellerVerificationConfig } from '@/components/admin/SellerVerificationConfig'
+import { SELLER_DECLARATION_DRAFT } from '@/lib/foundation/seller-declaration-draft'
 
 export const dynamic = 'force-dynamic'
 const when = (v: string | null) => (v ? new Date(v).toLocaleString('bg-BG', { dateStyle: 'short', timeStyle: 'short' }) : '—')
@@ -16,6 +19,9 @@ export default async function AdminSellerVerificationPage() {
   if (!user || !hasMinRole(role, 'operator')) redirect('/admin')
   const enabled = await ruleEnabled('seller_confirmation'), formOn = await ruleEnabled('seller_type_form')
   const admin = createAdminClient()
+  const { data: versions } = hasMinRole(role, 'super_admin')
+    ? await admin.from('legal_declarations').select('id, version, body, active, created_at').eq('kind', 'seller_type').eq('locale', 'bg').order('version', { ascending: false })
+    : { data: [] }
   const { data: cases } = enabled ? await admin.from('seller_verification_cases').select('id, shop_id, status, reasons, notified_at, deadline_at, overdue_at, decision_note, notice_state, window_days').in('status', ['awaiting_seller', 'needs_review', 'ready_for_review']).order('overdue_at', { nullsFirst: false }).order('deadline_at', { nullsFirst: false }).limit(100) : { data: [] }
   const ids = (cases ?? []).map(c => c.id)
   const [{ data: events }, { data: shops }] = ids.length ? await Promise.all([
@@ -26,6 +32,8 @@ export default async function AdminSellerVerificationPage() {
   return (
     <div className="max-w-4xl">
       <DashboardHeader title="Потвърждение на производители" description="Срокът се брои от официалното уведомяване. Изтеклият срок е само сигнал: нищо не се ограничава автоматично. Статутът не се определя само по типа в Stripe." />
+      <p className="mb-4 text-sm"><Link href="/admin/sellers" className="font-medium text-ink underline">Производители, типове и декларации</Link></p>
+      {hasMinRole(role, 'super_admin') && <SellerVerificationConfig versions={versions ?? []} formOn={formOn} confirmationOn={enabled} draft={SELLER_DECLARATION_DRAFT} />}
       <div className="mb-5 grid gap-3 sm:grid-cols-2"><StatCard label="Заредени отворени случаи" value={enabled?(cases??[]).length:"—"} hint="До 100 случая"/><StatCard label="Просрочени" value={enabled?(cases??[]).filter(c=>c.overdue_at).length:"—"} hint="Сред заредените случаи"/></div>
       {!enabled && <p className="rounded-xl border border-line bg-white p-5 text-sm text-muted">Правилото „seller_confirmation“ е изключено — процедурата не е активна.</p>}
       {enabled && !formOn && <p className="mb-4 rounded-xl border border-line bg-white p-4 text-sm text-muted">Формата за тип производител (правило „seller_type_form“) е изключена: уведомяване не може да се стартира, защото производителят няма къде да отговори.</p>}

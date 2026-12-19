@@ -24,7 +24,7 @@ export type VerificationNotice = { event_id: string; case_id: string; action: st
 const date = (v: string | null) => v ? new Date(v).toLocaleDateString('bg-BG', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'датата в настройките'
 /** Neutral texts: they ask for information and give dates; they promise no legal outcome and announce no automatic sanction. */
 export function verificationMail(n: VerificationNotice): { subject: string; body: string } | null {
-  const link = `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.3dprintingbg.com').replace(/\/$/, '')}/dashboard/settings`, until = date(n.deadline_at)
+  const link = `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.3dprintingbg.com').replace(/\/$/, '')}/dashboard`, until = date(n.deadline_at)
   switch (n.action) {
     case 'notified': return { subject: 'Потвърди статута на магазина си', body: `Моля, потвърди статута на магазина си: декларирай типа си и завърши проверката в Stripe от настройките.\nСрокът от ${n.note?.match(/\d+/)?.[0] ?? 30} дни започва да тече от получаването на това известие.\n${link}` }
     case 'reminded': return { subject: 'Напомняне: потвърждение на статута', body: `Остава ти време до ${until}, за да потвърдиш статута на магазина си (${n.note ?? ''}).\n${link}` }
@@ -50,6 +50,7 @@ export async function flushVerificationNotices(admin: SupabaseClient, limit = 20
 /** The scheduled task: re-evaluate open cases, remind, flag overdue (SQL), then queue the notices. */
 export async function runVerificationSweep(admin: SupabaseClient) {
   const cfg = await verificationConfig()
+  if (cfg.noticeBasis !== 'delivered' || cfg.windowDays !== 30) return { skipped: 1 }
   const { data } = await admin.rpc('seller_verification_sweep', { p_reminder_days: cfg.reminderDays, p_basis: cfg.noticeBasis }).throwOnError()
   return { sweep: data as { changed: number; reminded: number; overdue: number; started: number }, ...(await flushVerificationNotices(admin, 50)) }
 }

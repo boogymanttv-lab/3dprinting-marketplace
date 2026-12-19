@@ -15,7 +15,7 @@ const load = (file, modules = {}) => {
 }
 const delivery = load('email-delivery'), legalMail = load('foundation/legal-mail', { '@/lib/email': {}, '@/lib/email-delivery': delivery })
 const sv = load('foundation/seller-verification', { '@/lib/foundation/legal-mail': legalMail, '@/lib/foundation/rules': { ruleConfig: async () => ({}) } })
-const health = load('billing/health')
+const health = load('billing/health', { '@/lib/service-mail-ready': load('service-mail-ready') })
 const SHOP = '00000000-0000-0000-0000-0000000000a1', SHOP2 = '00000000-0000-0000-0000-0000000000a2', OWNER = '00000000-0000-0000-0000-0000000000b1', OWNER2 = '00000000-0000-0000-0000-0000000000b2', STAFF = '00000000-0000-0000-0000-0000000000f1'
 const q = async (db, s, p) => (await db.query(s, p)).rows
 const DAY = 86400_000
@@ -238,7 +238,9 @@ test('every Resend send is budgeted; the cron and the webhook are gated; logs ca
   assert.equal([...email.matchAll(/resend\.(emails|batch)\.send\(/g)].length, 3, 'raw provider calls only in sendOne, sendQueuedMail and the budgeted broadcast batch')
   assert.ok(/sendWithBudget\(\{ source: 'broadcast'/.test(email) && /async function sendOne/.test(email) && /sendQueuedMail/.test(email))
   assert.ok(/sendWithBudget\(\{ source: 'plan_notification'/.test(plans))
-  assert.ok(/cronGate\(request, \{ enabled: process\.env\.PRINTINGBG_EMAIL_BUDGET === 'on' \}\)/.test(F('src/app/api/cron/email-queue/route.ts')))
+  const queue = F('src/app/api/cron/email-queue/route.ts'), ready = F('src/lib/service-mail-ready.ts')
+  assert.ok(/cronGate\(request, \{ enabled: general \|\| serviceMailReady\(\) \}\)/.test(queue) && /serviceOnly: true/.test(queue))
+  assert.ok(/VERCEL_ENV === 'production'/.test(ready) && /STRIPE_MODE === 'live'/.test(ready) && /RESEND_API_KEY/.test(ready) && /CRON_SECRET/.test(ready))
   const route = F('src/app/api/webhooks/resend/route.ts'); assert.ok(route.indexOf('request.text()') < route.indexOf('verifySvixSignature(raw') && route.indexOf('verifySvixSignature(raw') < route.indexOf('parseResendEvent(raw'), 'raw body -> signature -> parse')
   assert.ok(/RESEND_WEBHOOK_SECRET/.test(route) && !/console\.(log|warn|error)\([^)]*(raw|body|email|\bto\b)/.test(route))
   assert.ok(/email-queue/.test(F('vercel.json')) && /legal_mail_set_provider_id/.test(F('src/lib/foundation/legal-mail.ts')))

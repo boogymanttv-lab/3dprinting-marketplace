@@ -11,6 +11,10 @@ export async function POST(request: Request) {
   // The producer answers the notice in the seller-type form; without it the notice would ask for something the producer cannot do.
   if (!(await ruleEnabled('seller_type_form'))) return reply({ error: 'seller_type_form_off' }, 409)
   const cfg = await verificationConfig()
+  if (cfg.noticeBasis !== 'delivered' || cfg.windowDays !== 30 || !process.env.RESEND_WEBHOOK_SECRET ||
+    process.env.PRINTINGBG_LEGAL_MAIL !== 'true' || process.env.PRINTINGBG_ENABLE_LEGAL_EMAIL !== 'true' ||
+    process.env.STRIPE_MODE !== 'live' || !(await ruleEnabled('legal_mail')))
+    return reply({ error: 'delivery_configuration_required' }, 409)
   const { data, error } = await g.admin.rpc('seller_verification_start_batch', { p_actor: g.user.id, p_role: g.role, p_window_days: cfg.windowDays, p_limit: 50 })
   if (error) return verificationError(error.message)
   const flushed = await flushVerificationNotices(g.admin).catch(() => null)
