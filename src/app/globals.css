@@ -34,7 +34,7 @@
   --color-danger-soft: #FDECEA;
 
   /* Typography (families are injected by next/font in layout.tsx) */
-  --font-sans: var(--font-onest), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, 'SFMono-Regular', Consolas, monospace;
 
   /* Radius: Tailwind defaults are kept (rounded-lg = 8px for controls, rounded-xl = 12px for cards).
@@ -52,7 +52,7 @@
 
 :root {
   /* Legacy names → Premium Minimal palette */
-  --bg: #FFFFFF;
+  --bg: #F8F8F6;
   --bg2: #F4F3F7;
   --bg3: #F0ECFA;
   --border: #E5E3E9;
@@ -63,7 +63,7 @@
   --text: #14121D;
   --muted: #666570;
   --card: #FFFFFF;
-  --background: #FFFFFF;
+  --background: var(--bg);
   --foreground: #14121D;
 
   /* State colours usable from inline styles */
@@ -196,7 +196,7 @@
   .storefront-hero-content { padding: 24px 20px 210px; }
 }
 
-.storefront-categories { margin: 24px 0 0; }
+@media (min-width: 1560px) { .home-with-side-ads > .storefront { max-width: 1240px; } }
 .storefront-featured { padding: 38px 4px 32px; }
 
 .storefront-featured .storefront-card-image { aspect-ratio: 2 / 1; }
@@ -205,10 +205,10 @@
 }
 
 /* Working areas use a restrained, compact palette and clear section boundaries. */
-.workspace { background: #f7f6fa; min-height: calc(100dvh - var(--header-h)); }
+.workspace { background: var(--bg); min-height: calc(100dvh - var(--header-h)); }
 .workspace-sidebar { align-self: stretch; }
 .workspace-identity { padding: 0 10px 16px; border-bottom: 1px solid var(--color-line); }
-.workspace-content { background: #f7f6fa; }
+.workspace-content { background: var(--bg); }
 .workspace-inner { min-width: 0; }
 .workspace-stat { border-top: 2px solid #d5c7f5; }
 a.workspace-stat:hover { border-top-color: var(--color-gold); background: #fcfaff; }
@@ -276,4 +276,13 @@ a.workspace-stat:hover { border-top-color: var(--color-gold); background: #fcfaf
 .studio-workspace { grid-template-columns: minmax(0, 1fr); }
 @container studio (min-width: 760px) {
   .studio-workspace { grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.7fr); }
+}
+@media (width < 1280px) {
+  .site-header-inner { padding-inline: 16px; }
+  .site-header-inner > a:first-child > span > span > span:nth-child(2) { display: none; }
+}
+@media (width <= 400px) {
+  .site-header-inner { padding-inline: 10px; }
+  .site-header-inner > a:first-child > span > span > span:first-child { font-size: 16px; }
+  .site-header .group\/tooltip > button { width: 40px; }
 }

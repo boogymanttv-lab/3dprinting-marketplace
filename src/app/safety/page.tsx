@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from '@/lib/support'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
@@ -127,7 +128,7 @@ export default function SafetyPage() {
           Видя ли нещо подозрително? Пиши ни веднага:
         </p>
         <a
-          href="mailto:wellecfx@gmail.com?subject=Сигнал за подозрителна активност"
+          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Сигнал за подозрителна активност")}`}
           className="inline-flex h-11 items-center rounded-lg bg-ink px-6 text-sm font-semibold text-white hover:bg-ink/90"
         >
           Докладвай проблем

@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from '@/lib/support'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 
@@ -139,7 +140,7 @@ export default function TermsPage() {
           <h2 className="text-lg font-bold mb-2">12. Контакт</h2>
           <p>
             За въпроси относно настоящите Общи условия можете да се свържете с нас на:{' '}
-            <a href="mailto:wellecfx@gmail.com" className="font-medium text-ink underline underline-offset-2">wellecfx@gmail.com</a>
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium text-ink underline underline-offset-2">{SUPPORT_EMAIL}</a>
           </p>
         </section>
 

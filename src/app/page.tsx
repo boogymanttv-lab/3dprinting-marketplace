@@ -13,7 +13,6 @@ import type { Listing, Category } from '@/types'
 import { Container } from '@/components/ui/Layout'
 import { HomeHero } from '@/components/home/HomeHero'
 import { HowItWorks } from '@/components/home/HowItWorks'
-import { CategoryGrid } from '@/components/home/CategoryGrid'
 import { MakersSection, type FeaturedMaker } from '@/components/home/MakersSection'
 import { OpenRequests, type OpenRequest } from '@/components/home/OpenRequests'
 import { MakerCta } from '@/components/home/TrustAndMakerCta'
@@ -114,7 +113,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     getCategories(), getFeatured(), getHeroStats(), getShowcase(), getPromotedListings('home_listings', 4), getPromotedShops('home_shops', 3),
   ])
   const parents = categories.filter(c => !c.parent_id) as Category[]
-  const subcategories = categories.filter(c => c.parent_id) as Category[]
 
   return (
     <HomeAdFrame>
@@ -131,7 +129,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       )}
 
       <HomeHero categories={parents.slice(0, 6)} shopCount={stats.shopCount} cityCount={stats.cityCount} />
-      <CategoryGrid parents={parents} subcategories={subcategories} limit={6} />
+
+      {promotedListings.length > 0 && <div className="mt-6"><PromotedListings items={promotedListings} /></div>}
 
       {featured.length > 0 && (
         <section aria-labelledby="featured-title" className="storefront-featured">
@@ -139,7 +138,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <h2 id="featured-title" className="storefront-section-title text-ink">Подбрани предложения</h2>
             <Link href="/listings" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-gold hover:text-gold-hover">Виж всички <ArrowRight size={17} aria-hidden="true" /></Link>
           </div>
-          <PromotedListings items={promotedListings} />
           <CatalogListImpression list="marketplace" ids={featured.map(listing => listing.id)} />
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {featured.map((listing, index) => (

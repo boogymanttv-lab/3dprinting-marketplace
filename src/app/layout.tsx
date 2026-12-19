@@ -1,6 +1,7 @@
+import { SUPPORT_EMAIL } from '@/lib/support'
 import type { Metadata, Viewport } from 'next'
 import { Suspense } from 'react'
-import { Onest, IBM_Plex_Mono } from 'next/font/google'
+import { Montserrat, IBM_Plex_Mono } from 'next/font/google'
 import './globals.css'
 import { ToastProvider } from '@/components/ui/Toast'
 import { Navbar } from '@/components/nav/Navbar'
@@ -12,10 +13,10 @@ import { AnalyticsNavigation } from '@/components/analytics/AnalyticsNavigation'
 import { analyticsEnabled } from '@/lib/analytics'
 
 // Free Google fonts, self-hosted by next/font (no request to Google at runtime).
-// Onest is drawn for Cyrillic first; IBM Plex Mono carries technical labels.
-const onest = Onest({
+// IBM Plex Mono remains available for technical labels.
+const montserrat = Montserrat({
   subsets: ['cyrillic', 'latin'],
-  variable: '--font-onest',
+  variable: '--font-montserrat',
   display: 'swap',
 })
 
@@ -54,7 +55,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#FFFFFF',
+  themeColor: '#F8F8F6',
   width: 'device-width',
   initialScale: 1,
 }
@@ -71,7 +72,7 @@ const organizationJsonLd = {
   // sameAs: ['https://www.facebook.com/3dprintingbg', 'https://www.instagram.com/3dprintingbg'],
   contactPoint: {
     '@type': 'ContactPoint',
-    email: 'wellecfx@gmail.com',
+    email: SUPPORT_EMAIL,
     contactType: 'customer service',
     areaServed: 'BG',
     availableLanguage: 'Bulgarian',
@@ -87,7 +88,7 @@ const websiteJsonLd = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="bg" data-scroll-behavior="smooth" className={`${onest.variable} ${plexMono.variable}`}>
+    <html lang="bg" data-scroll-behavior="smooth" className={`${montserrat.variable} ${plexMono.variable}`}>
       <body className="pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0" suppressHydrationWarning>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />

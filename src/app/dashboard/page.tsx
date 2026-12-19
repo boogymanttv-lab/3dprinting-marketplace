@@ -1,3 +1,4 @@
+import { readNotificationReceipts } from '@/lib/notifications'
 import { OrderNotifications } from '@/components/orders/OrderNotifications'
 import { OrderState } from '@/components/orders/OrderState'
 import { OrderRefresh } from '@/components/orders/OrderRefresh'
@@ -58,7 +59,9 @@ export default async function DashboardPage() {
   const planAdmin = createAdminClient()
   const transition = await shopTransition(planAdmin, shop.id)
   // Latest plan notifications of this shop (empty before 005g-02 exists: the query error is ignored on purpose).
-  const { data: planNotes } = await planAdmin.from('plan_notifications').select('id, kind, payload, created_at').eq('shop_id', shop.id).order('created_at', { ascending: false }).limit(4)
+  const { data: planNotes } = await planAdmin.from('plan_notifications').select('id, kind, payload, created_at').eq('shop_id', shop.id).eq('user_id', user.id).order('created_at', { ascending: false }).limit(12)
+  const planReceipts = await readNotificationReceipts(supabase, user.id, (planNotes ?? []).map(note => `plan-${note.id}`))
+  const visiblePlanNotes = (planNotes ?? []).filter(note => !planReceipts.states.get(`plan-${note.id}`)?.hidden).slice(0, 4)
   const maxListings = transition ? transition.currentCap : (shop.plan?.max_listings as number | null | undefined)
   // Completeness is computed only from fields that really hold a value.
   const items = [
@@ -87,7 +90,7 @@ export default async function DashboardPage() {
         <Link href="/dashboard/subscription" className="text-sm font-medium text-ink underline underline-offset-4">Управление на плана</Link>
       </section>
       <PlanTransitionCard planLabel={shop.plan?.name ?? 'Free'} transition={transition} />
-      <PlanNotifications rows={(planNotes ?? []) as PlanNotificationRow[]} />
+      <PlanNotifications rows={visiblePlanNotes as PlanNotificationRow[]} />
 
       <nav aria-label="Бързи действия" className="mb-6 flex flex-wrap gap-2">
         {[

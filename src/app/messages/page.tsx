@@ -1,4 +1,6 @@
 'use client'
+import { NOTIFICATION_REFRESH } from '@/components/nav/NotificationActions'
+import { SUPPORT_EMAIL } from '@/lib/support'
 
 import { useEffect, useState, useRef } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
@@ -35,17 +37,27 @@ interface Conversation {
 function MessagesContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
-  const supabase = createClient()
+  const requestedConversation = searchParams.get('conversation')
+  const [supabase] = useState(createClient)
 
   const [user, setUser] = useState<User | null>(null)
   const [shopId, setShopId] = useState<string | null>(null)
   const [conversations, setConversations] = useState<Conversation[]>([])
-  const [activeConv, setActiveConv] = useState<Conversation | null>(null)
+  const [selectedConversation, setActiveConv] = useState<Conversation | null | undefined>(undefined)
+  const [lastRequested, setLastRequested] = useState(requestedConversation)
+  if (lastRequested !== requestedConversation) {
+    setLastRequested(requestedConversation)
+    setActiveConv(undefined)
+  }
+  const activeConv = selectedConversation === undefined
+    ? conversations.find(item => item.id === requestedConversation) ?? null
+    : selectedConversation
   const [messages, setMessages] = useState<Message[]>([])
   const [newMsg, setNewMsg] = useState('')
   const [sending, setSending] = useState(false)
   const [query, setQuery] = useState('')
   const [onlyUnread, setOnlyUnread] = useState(false)
+  const [readError, setReadError] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   async function loadConversations(uid: string, sid?: string) {
@@ -62,6 +74,8 @@ function MessagesContent() {
 
     const { data } = await q
     setConversations(data ?? [])
+
+    if (requestedConversation) return
 
     // Auto-open from URL params
     const paramShopId = searchParams.get('shop')
@@ -104,49 +118,62 @@ function MessagesContent() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, [])
 
-  function loadMessages(convId: string) {
-    supabase
-      .from('messages')
-      .select('*, sender:profiles(full_name)')
-      .eq('conversation_id', convId)
-      .order('created_at')
-      .then(({ data }) => {
-        setMessages(data ?? [])
-        setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
-      })
+  async function markRead(conversation: Conversation, retry = false) {
+    const field = conversation.buyer_id === user?.id ? 'buyer_unread' : conversation.shop_id === shopId ? 'seller_unread' : null
+    if (!field || conversation[field] === 0) return
+    const { data, error } = await supabase.from('conversations').update({ [field]: 0 })
+      .eq('id', conversation.id).eq(field, conversation[field]).select('id').maybeSingle()
+    if (error || (!data && !retry)) { setReadError(true); return }
+    if (!data) return
+    setReadError(false)
+    setConversations(current => current.map(item => item.id === conversation.id ? { ...item, [field]: 0 } : item))
+    window.dispatchEvent(new Event(NOTIFICATION_REFRESH))
   }
 
-
   useEffect(() => {
-    if (!activeConv) return
-    loadMessages(activeConv.id)
-
-    // Opening a conversation marks it as read for the person who opened it.
-    const seller = activeConv.shop_id === shopId
-    if ((seller ? activeConv.seller_unread : activeConv.buyer_unread) > 0) {
-      const reset = seller ? { seller_unread: 0 } : { buyer_unread: 0 }
-      supabase.from('conversations').update(reset).eq('id', activeConv.id).then(({ error }) => {
-        if (!error) setConversations(current => current.map(c => c.id === activeConv.id ? { ...c, ...reset } : c))
-      })
+    if (!activeConv || !user) return
+    const id = activeConv.id
+    let cancelled = false
+    let running = false
+    let queued = false
+    async function readVisible() {
+      if (running) { queued = true; return }
+      running = true
+      try {
+        const { data: snapshot } = await supabase.from('conversations').select('buyer_unread,seller_unread').eq('id', id).maybeSingle()
+        const { data, error } = await supabase.from('messages').select('*, sender:profiles(full_name)')
+          .eq('conversation_id', id).order('created_at')
+        if (cancelled || error || !data) return
+        setMessages(data)
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+        if (snapshot && activeConv && document.visibilityState === 'visible') await markRead({ ...activeConv, ...snapshot }, true)
+      } finally {
+        running = false
+        if (!cancelled && queued) { queued = false; void readVisible() }
+      }
     }
-
-    // Subscribe to realtime
-    const channel = supabase
-      .channel(`messages:${activeConv.id}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'messages',
-        filter: `conversation_id=eq.${activeConv.id}`,
-      }, payload => {
-        setMessages(prev => [...prev, payload.new as Message])
-        setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
-      })
-      .subscribe()
-
-    return () => { supabase.removeChannel(channel) }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the active conversation changes
-  }, [activeConv?.id])
+    void readVisible()
+    const channel = supabase.channel(`messages:${id}`).on('postgres_changes', {
+      event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${id}`,
+    }, payload => {
+      if (document.visibilityState === 'visible') void readVisible()
+      else {
+        const item = payload.new as Message
+        const field = activeConv.buyer_id === user.id ? 'buyer_unread' : 'seller_unread'
+        if (item.sender_id !== user.id) setConversations(current => current.map(c => c.id === id ? { ...c, [field]: c[field] + 1 } : c))
+        window.dispatchEvent(new Event(NOTIFICATION_REFRESH))
+      }
+    }).subscribe()
+    const onVisible = () => { if (document.visibilityState === 'visible') void readVisible() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisible)
+      void supabase.removeChannel(channel)
+    }
+  // The participant is resolved when the conversation opens. The server verifies ownership on each update.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeConv?.id, user?.id, shopId])
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault()
@@ -186,7 +213,7 @@ function MessagesContent() {
     setSending(false)
   }
 
-  const isSeller = (conv: Conversation) => shopId === conv.shop_id
+  const isSeller = (conv: Conversation) => conv.buyer_id !== user?.id && shopId === conv.shop_id
   const unreadOf = (conv: Conversation) => isSeller(conv) ? conv.seller_unread : conv.buyer_unread
   const nameOf = (conv: Conversation) => (isSeller(conv) ? conv.buyer?.full_name : conv.shop?.name) ?? 'Неизвестен'
   const totalUnread = conversations.reduce((n, c) => n + unreadOf(c), 0)
@@ -201,6 +228,7 @@ function MessagesContent() {
     <div className="mx-auto flex h-[min(70dvh,720px)] min-h-[380px] max-w-6xl flex-col">
       <div className="mb-4 flex items-end justify-between gap-4">
         <div>
+          {readError && <p role="alert" className="text-sm text-danger">Прочитането не е запазено. Опитай отново.</p>}
           <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-ink">Съобщения</h1>
           <p className="mt-1 text-sm text-muted">{conversations.length === 0 ? 'Все още няма разговори.' : `${conversations.length} разговора${totalUnread ? ` · ${totalUnread} непрочетени` : ''}`}</p>
         </div>
@@ -248,6 +276,8 @@ function MessagesContent() {
                       </span>
                     </span>
                   </button>
+                  {unread > 0 && <button type="button" className="min-h-11 px-4 text-left text-xs font-medium text-gold hover:underline"
+                    onClick={() => void markRead(conv)}>Маркирай като прочетено</button>}
                 </li>
               )
             })}
@@ -270,7 +300,7 @@ function MessagesContent() {
                 </p>
               </div>
               <a
-                href={`mailto:wellecfx@gmail.com?subject=${encodeURIComponent(
+                href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
                   isSeller(activeConv)
                     ? `Сигнал за купувач: ${activeConv.buyer?.full_name ?? activeConv.buyer_id}`
                     : `Сигнал за магазин: ${activeConv.shop?.name ?? ''}`

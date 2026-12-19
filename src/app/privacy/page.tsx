@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from '@/lib/support'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 
@@ -141,7 +142,7 @@ export default function PrivacyPage() {
           <h2 className="text-lg font-bold mb-2">9. Контакт</h2>
           <p>
             За въпроси относно тази политика или за упражняване на права по GDPR, пишете ни на:{' '}
-            <a href="mailto:wellecfx@gmail.com" className="font-medium text-ink underline underline-offset-2">wellecfx@gmail.com</a>
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium text-ink underline underline-offset-2">{SUPPORT_EMAIL}</a>
           </p>
           <p className="mt-2 text-xs text-muted">
             Имате право да подадете жалба и до Комисията за защита на личните данни (КЗЛД), ако считате,

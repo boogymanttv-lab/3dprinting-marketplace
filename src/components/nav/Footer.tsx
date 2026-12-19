@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from '@/lib/support'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -94,6 +95,7 @@ export async function Footer() {
 
           <div className="lg:col-span-2">
             <Column title="Помощ">
+              <li><a href={`mailto:${SUPPORT_EMAIL}`} className={linkClass}>Пиши на поддръжката</a></li>
               <li><Link href="/help" className={linkClass}>Помощен център</Link></li>
               <li><Link href="/plans" className={linkClass}>За производители</Link></li>
               <li><Link href="/faq" className={linkClass}>Въпроси</Link></li>

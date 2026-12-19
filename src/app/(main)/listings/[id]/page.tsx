@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from '@/lib/support'
 import { cache } from 'react'
 import { GuideLinks } from '@/components/growth/GuideLinks'
 import { liveShopAllows } from '@/lib/billing/policy'
@@ -280,7 +281,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
             </div>
             <Link href={`/stores/${l.shop.slug}`} className="mt-3 block text-center text-[13px] font-medium text-muted hover:text-ink">Виж целия магазин →</Link>
             <a
-              href={`mailto:wellecfx@gmail.com?subject=${encodeURIComponent(`Сигнал за обява: ${l.title}`)}&body=${encodeURIComponent(`Обява: ${l.title}\nМагазин: ${l.shop.name}\nЛинк: ${shareUrl}\n\nОпиши проблема тук:\n`)}`}
+              href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Сигнал за обява: ${l.title}`)}&body=${encodeURIComponent(`Обява: ${l.title}\nМагазин: ${l.shop.name}\nЛинк: ${shareUrl}\n\nОпиши проблема тук:\n`)}`}
               className="mt-3 block text-center text-xs text-muted hover:text-ink"
             >
               Докладвай обявата

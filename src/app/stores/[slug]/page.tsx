@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from '@/lib/support'
 import { findCityByName } from '@/lib/cities'
 import { metaDescription } from '@/lib/seo'
 import { createClient } from '@/lib/supabase/server'
@@ -332,7 +333,7 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
           </section>
 
           <a
-            href={`mailto:wellecfx@gmail.com?subject=${encodeURIComponent(`Сигнал за магазин: ${shop.name}`)}&body=${encodeURIComponent(`Магазин: ${shop.name}\nЛинк: ${shareUrl}\n\nОпиши проблема тук:\n`)}`}
+            href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Сигнал за магазин: ${shop.name}`)}&body=${encodeURIComponent(`Магазин: ${shop.name}\nЛинк: ${shareUrl}\n\nОпиши проблема тук:\n`)}`}
             className="flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs text-muted transition-colors hover:bg-subtle hover:text-ink"
           >
             <Flag size={13} aria-hidden="true" /> Докладвай магазина

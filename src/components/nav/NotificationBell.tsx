@@ -3,12 +3,14 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, MessageCircle, ShoppingBag, ShieldAlert, ClipboardList, CreditCard } from 'lucide-react'
+import { Tooltip } from '@/components/ui/Tooltip'
+import { NotificationActions } from './NotificationActions'
 import { cn } from '@/lib/utils'
 import { formatRelativeTime } from '@/lib/utils'
 import type { NotificationFeed, NotificationKind } from '@/lib/notifications'
 
 const ICONS: Record<NotificationKind, typeof Bell> = {
-  message: MessageCircle, payment: CreditCard, order: ShoppingBag, moderation: ShieldAlert, offer: ClipboardList,
+  message: MessageCircle, payment: CreditCard, order: ShoppingBag, moderation: ShieldAlert, offer: ClipboardList, plan: CreditCard, announcement: Bell,
 }
 
 export function CountBadge({ count, label }: { count: number; label: string }) {
@@ -21,7 +23,7 @@ export function CountBadge({ count, label }: { count: number; label: string }) {
   )
 }
 
-export function NotificationBell({ feed, pathname }: { feed: NotificationFeed | null; pathname: string }) {
+export function NotificationBell({ feed, pathname, onChange }: { feed: NotificationFeed | null; pathname: string; onChange: (feed: NotificationFeed) => void }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const [lastPath, setLastPath] = useState(pathname)
@@ -45,19 +47,20 @@ export function NotificationBell({ feed, pathname }: { feed: NotificationFeed | 
 
   return (
     <div className="relative" ref={ref}>
-      <button type="button" onClick={() => setOpen(o => !o)} aria-haspopup="true" aria-expanded={open}
+      <Tooltip label="Известия"><button type="button" onClick={() => setOpen(o => !o)} aria-haspopup="true" aria-expanded={open}
         aria-label={count > 0 ? `Известия, ${count} непрочетени` : 'Известия'}
         className={cn('relative inline-flex size-10 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle', open && 'bg-subtle')}>
         <Bell size={19} strokeWidth={1.75} aria-hidden="true" />
         <CountBadge count={count} label="Непрочетени известия" />
-      </button>
+      </button></Tooltip>
       {open && (
         <div role="region" aria-label="Последни известия"
-          className="absolute right-[-3.5rem] z-50 mt-2 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-line bg-white shadow-overlay sm:right-0">
+          className="fixed inset-x-3 top-16 z-50 mt-2 sm:absolute sm:inset-x-auto sm:top-auto sm:w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-line bg-white shadow-overlay sm:right-0">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <p className="text-sm font-semibold text-ink">Известия</p>
             {count > 0 && <p className="text-xs text-muted">{count} нови</p>}
           </div>
+          {feed?.manageable && count > 0 && <div className="border-b border-line px-2"><NotificationActions all onChange={onChange} /></div>}
           {recent.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-muted">Нямаш нови известия.</p>
           ) : (
@@ -65,15 +68,16 @@ export function NotificationBell({ feed, pathname }: { feed: NotificationFeed | 
               {recent.map(item => {
                 const Icon = ICONS[item.kind]
                 return (
-                  <li key={item.id}>
+                  <li key={item.id} className={item.read ? undefined : "bg-gold-soft/40"}>
                     <Link href={item.href} onClick={() => setOpen(false)} className="flex gap-3 px-4 py-3 transition-colors hover:bg-subtle">
                       <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-sand text-ink"><Icon size={15} aria-hidden="true" /></span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium text-ink">{item.title}</span>
+                        <span className="block text-sm font-medium text-ink">{!item.read && <span className="sr-only">Непрочетено. </span>}{item.title}</span>
                         {item.detail && <span className="block truncate text-[13px] text-muted">{item.detail}</span>}
                         {item.at && <span className="mt-0.5 block text-xs text-muted">{formatRelativeTime(item.at)}</span>}
                       </span>
                     </Link>
+                    {feed?.manageable && <div className="px-2"><NotificationActions id={item.id} unread={!item.read} onChange={onChange} /></div>}
                   </li>
                 )
               })}

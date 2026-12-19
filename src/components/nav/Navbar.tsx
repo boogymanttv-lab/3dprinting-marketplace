@@ -8,6 +8,8 @@ import { CartButton } from '@/components/cart/CartButton'
 import { Logo } from '@/components/LogoMark'
 import { SearchBar } from '@/components/search/SearchBar'
 import { Dialog } from '@/components/ui/Dialog'
+import { ServicesMenu } from './ServicesMenu'
+import { Tooltip } from '@/components/ui/Tooltip'
 import { ButtonLink } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import { newListingHref } from '@/lib/safe-redirect'
@@ -21,9 +23,10 @@ import {
 
 const PRIMARY_LINKS = [
   { href: '/', label: 'Начало', match: (p: string) => p === '/' },
-  { href: '/listings', label: 'Маркетплейс', match: (p: string) => p.startsWith('/listings') || p.startsWith('/category') || p.startsWith('/grad') },
+  { href: '/listings', label: 'Обяви', match: (p: string) => p.startsWith('/listings') || p.startsWith('/category') || p.startsWith('/grad') },
   { href: '/stores', label: 'Производители', match: (p: string) => p.startsWith('/stores') },
   { href: '/custom', label: 'Индивидуална изработка', match: (p: string) => p === '/custom' || p === '/requests/new' },
+  { href: '/requests', label: 'Отворени заявки', match: (p: string) => p === '/requests' },
   { href: '/studio', label: '3D Studio', match: (p: string) => p.startsWith('/studio') },
   { href: '/guides', label: 'Ръководства', match: (p: string) => p.startsWith('/guides') },
 ]
@@ -37,11 +40,14 @@ export function Navbar() {
   const router = useRouter()
   const [user, setUser] = useState<User | null>(null)
   const [hasShop, setHasShop] = useState(false)
+  const [activeShop, setActiveShop] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [shopChecked, setShopChecked] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const accountClose = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(accountClose.current), [])
   const dropdownRef = useRef<HTMLDivElement>(null)
   const activeUserId = useRef<string | null>(null)
   const lastShopPath = useRef(pathname)
@@ -55,6 +61,7 @@ export function Navbar() {
       if (id !== activeUserId.current) {
         activeUserId.current = id
         setHasShop(false)
+        setActiveShop(false)
         setIsAdmin(false)
         setShopChecked(false)
       }
@@ -68,11 +75,12 @@ export function Navbar() {
   useEffect(() => {
     if (!user) return
     Promise.all([
-      supabase.from('my_shop').select('id').maybeSingle(),
+      supabase.from('my_shop').select('id, is_active').maybeSingle(),
       supabase.rpc('read_own_profile_settings').maybeSingle<{ role: string }>(),
     ]).then(([shop, profile]) => {
       if (activeUserId.current !== user.id) return
       setHasShop(!!shop.data)
+      setActiveShop(shop.data?.is_active === true)
       setShopChecked(true)
       setIsAdmin(!!profile.data?.role && profile.data.role !== 'user')
     })
@@ -81,12 +89,12 @@ export function Navbar() {
   useEffect(() => {
     if (lastShopPath.current === pathname) return
     lastShopPath.current = pathname
-    if (!user || !shopChecked || hasShop) return
-    supabase.from('my_shop').select('id').maybeSingle()
-      .then(({ data }) => { if (data && activeUserId.current === user.id) setHasShop(true) })
-  }, [hasShop, pathname, shopChecked, supabase, user])
+    if (!user || !shopChecked) return
+    supabase.from('my_shop').select('id, is_active').maybeSingle()
+      .then(({ data }) => { if (activeUserId.current === user.id) { setHasShop(!!data); setActiveShop(data?.is_active === true) } })
+  }, [pathname, shopChecked, supabase, user])
 
-  const { feed } = useNotificationFeed(supabase, user?.id ?? null, pathname)
+  const { feed, replace } = useNotificationFeed(user?.id ?? null, pathname)
 
   // Close every overlay when the route changes.
   const [lastPath, setLastPath] = useState(pathname)
@@ -134,7 +142,7 @@ export function Navbar() {
     { href: '/dashboard/my-orders', label: 'Моите поръчки', icon: Package },
     { href: '/account/requests', label: 'Моите заявки', icon: ClipboardList },
     { href: '/favorites', label: 'Любими', icon: Heart },
-    ...(hasShop ? [{ href: '/dashboard', label: 'Табло на магазина', icon: LayoutDashboard }, { href: addListingHref, label: 'Нова обява', icon: Plus }] : []),
+    ...(hasShop ? [{ href: '/dashboard', label: 'Табло на магазина', icon: LayoutDashboard }] : []),
     ...(shopChecked && !hasShop ? [{ href: '/plans', label: 'Отвори магазин', icon: Store }] : []),
     { href: '/account/notifications', label: 'Известия', icon: Bell },
     ...(isAdmin ? [{ href: '/admin', label: 'Админ панел', icon: Shield }] : []),
@@ -151,28 +159,21 @@ export function Navbar() {
 
           <nav aria-label="Основна навигация" className="hidden min-w-0 flex-1 items-center lg:flex">
             <ul className="flex items-center gap-1">
+              <li><ServicesMenu /></li>
               {[
-                { label: 'Услуги', links: [{ href: '/custom', label: 'Индивидуална изработка' }, { href: '/requests/new', label: 'Заяви изработка' }, { href: '/requests', label: 'Отворени заявки' }] },
-                { label: 'Продукти', links: [{ href: '/listings', label: 'Целият каталог' }, { href: '/listings?sort=newest', label: 'Нови обяви' }] },
-              ].map(group => <li key={group.label}>
-                <details className="relative">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-lg px-3 text-[15px] font-medium text-ink hover:bg-subtle">
-                    {group.label}<ChevronDown size={15} aria-hidden="true" />
-                  </summary>
-                  <div className="absolute left-0 z-50 mt-1 min-w-56 rounded-xl border border-line bg-white p-1.5 shadow-overlay">
-                    {group.links.map(link => <Link key={link.href} href={link.href} onClick={e => { const details = e.currentTarget.closest('details'); if (details) details.open = false }} className="dropdown-item">{link.label}</Link>)}
-                  </div>
-                </details>
-              </li>)}
-              {[
+                { href: '/listings', label: 'Обяви' },
                 { href: '/studio', label: '3D Studio' },
-                { href: '/category/filament', label: 'Материали' },
                 PRIMARY_LINKS.find(link => link.href === '/stores')!,
-              ].map(link => <li key={link.href}><Link href={link.href} className="inline-flex min-h-11 items-center rounded-lg px-3 text-[15px] font-medium text-ink hover:bg-subtle">{link.label}</Link></li>)}
+              ].map(link => <li key={link.href}><Link href={link.href} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-medium text-ink hover:bg-subtle">{link.label}</Link></li>)}
             </ul>
           </nav>
 
-          <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
+          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-1.5">
+            {user && activeShop && <Link href={addListingHref} aria-label="Нова обява"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-lg bg-gold px-2 text-sm font-semibold text-white hover:bg-gold-hover sm:px-3">
+              <Plus size={17} aria-hidden="true" /><span className="hidden whitespace-nowrap sm:inline">Нова обява</span>
+            </Link>}
+            <Tooltip label="Търсене">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -182,8 +183,11 @@ export function Navbar() {
               <Search size={19} strokeWidth={1.75} aria-hidden="true" />
             </button>
 
+            </Tooltip>
+
             {user && (
               <>
+                <Tooltip label="Съобщения" className="hidden md:inline-flex">
                 <Link
                   href="/messages"
                   aria-label={unreadMessages > 0 ? `Съобщения, ${unreadMessages} непрочетени` : 'Съобщения'}
@@ -193,24 +197,38 @@ export function Navbar() {
                   <MessageCircle size={19} strokeWidth={1.75} aria-hidden="true" />
                   <CountBadge count={unreadMessages} label="Непрочетени съобщения" />
                 </Link>
-                <NotificationBell feed={feed} pathname={pathname} />
+                </Tooltip>
+                <NotificationBell feed={feed} pathname={pathname} onChange={replace} />
               </>
             )}
 
+            <Tooltip label="Любими" className="hidden sm:inline-flex">
             <Link href="/favorites" aria-label="Любими" className="hidden size-10 items-center justify-center rounded-lg text-ink hover:bg-subtle sm:inline-flex">
               <Heart size={21} strokeWidth={1.75} aria-hidden="true" />
             </Link>
-            <CartButton />
+            </Tooltip>
+            <Tooltip label="Количка"><CartButton /></Tooltip>
 
             {user ? (
               <>
-                <div className="relative hidden md:block" ref={dropdownRef}>
+                <div className="relative hidden md:block" ref={dropdownRef}
+                  onPointerEnter={event => {
+                    if (event.pointerType === 'mouse') {
+                      clearTimeout(accountClose.current)
+                      setDropdownOpen(true)
+                    }
+                  }}
+                  onPointerLeave={event => {
+                    if (event.pointerType === 'mouse') accountClose.current = setTimeout(() => setDropdownOpen(false), 160)
+                  }}
+                  onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDropdownOpen(false) }}>
+                  <Tooltip label="Моят профил">
                   <button
                     type="button"
                     onClick={() => setDropdownOpen(o => !o)}
                     aria-controls="account-menu"
                     aria-expanded={dropdownOpen}
-                    aria-label="Профил и настройки"
+                    aria-label="Моят профил"
                     className={cn(
                       'ml-1 inline-flex h-10 items-center gap-1.5 rounded-lg border border-line pl-1 pr-2 transition-colors hover:border-line-strong',
                       dropdownOpen && 'border-line-strong bg-subtle',
@@ -223,6 +241,7 @@ export function Navbar() {
                       className={cn('text-muted transition-transform duration-200', dropdownOpen && 'rotate-180')} />
                   </button>
 
+                  </Tooltip>
                   {dropdownOpen && (
                     <div id="account-menu"
                       className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-line bg-white shadow-overlay">
@@ -315,9 +334,9 @@ export function Navbar() {
               <p className="eyebrow mb-2 text-muted!">Профил</p>
               <p className="mb-2 truncate text-sm text-muted">{user.email}</p>
               <div className="-mx-2.5 flex flex-col">
-                <Link href={addListingHref} onClick={() => setMenuOpen(false)} className="dropdown-item">
+                {activeShop && <Link href={addListingHref} onClick={() => setMenuOpen(false)} className="dropdown-item sm:hidden">
                   <Plus size={16} aria-hidden="true" /> Нова обява
-                </Link>
+                </Link>}
                 <Link href="/messages" onClick={() => setMenuOpen(false)} className="dropdown-item">
                   <MessageCircle size={16} aria-hidden="true" />
                   <span className="flex-1">Съобщения</span>
@@ -336,8 +355,6 @@ export function Navbar() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              <ButtonLink href={addListingHref} variant="secondary" className="col-span-2" onClick={() => setMenuOpen(false)}
-                leading={<Plus size={15} aria-hidden="true" />}>Нова обява</ButtonLink>
               <ButtonLink href="/login" variant="secondary" onClick={() => setMenuOpen(false)}>Вход</ButtonLink>
               <ButtonLink href="/register" variant="primary" onClick={() => setMenuOpen(false)}>Регистрация</ButtonLink>
             </div>
@@ -360,6 +377,7 @@ export function Navbar() {
               <Link
                 href={item.href}
                 aria-current={item.active ? 'page' : undefined}
+                aria-label={item.label === 'Съобщения' && unreadMessages > 0 ? `Съобщения, ${unreadMessages} непрочетени` : undefined}
                 className={cn(
                   'relative flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium',
                   item.active ? 'text-ink' : 'text-muted',
