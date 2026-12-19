@@ -22,40 +22,74 @@ export default async function FinancialCenter({ searchParams }: { searchParams: 
   const p = await searchParams, get = (k: string) => typeof p[k] === 'string' ? p[k] as string : ''
   const section = sections.find(s => s === get('section')) ?? 'overview'
   const period = periods.find(s => s === get('period')) ?? 'month'
+  const now = new Date()
+  let range: ReturnType<typeof periodRange>
+  try { range = periodRange(period as Period, now, get('from'), get('to')) }
+  catch { return <div className="rounded-xl border p-5">Невалиден период. <Link href="/admin/billing" className="underline">Изчисти филтрите</Link></div> }
   if(section==='privileges'){
     const db=createAdminClient()
-    const [{data:grants,error},{data:ops,error:opError}]=await Promise.all([
-      db.from('admin_privileges').select('id,kind,config,starts_at,ends_at,revoked_at').order('created_at',{ascending:false}).limit(1000),
-      db.from('studio_operations').select('admin_privilege_id,admin_nominal_cents,actual_cost_micros,consumed_credits').not('admin_privilege_id','is',null).limit(1000)
-    ])
+    const end = new Date(range.to).toISOString()
+    const start = Number.isFinite(range.from) ? new Date(range.from).toISOString() : null
+    const loadGrants = async () => {
+      const rows = []
+      for (let offset=0;;offset+=500) {
+        let q = db.from('admin_privileges').select('id,kind,config,starts_at,ends_at,revoked_at')
+          .lt('starts_at',end).order('id').range(offset,offset+499)
+        if(start) q=q.or('ends_at.is.null,ends_at.gt.'+start).or('revoked_at.is.null,revoked_at.gt.'+start)
+        const {data} = await q.throwOnError()
+        rows.push(...(data??[]))
+        if((data??[]).length<500) return rows
+      }
+    }
+    const loadOperations = async () => {
+      const rows = []
+      for (let offset=0;;offset+=500) {
+        let q = db.from('studio_operations').select('id,admin_nominal_cents,actual_cost_micros')
+          .not('admin_privilege_id','is',null).lt('created_at',end).order('id').range(offset,offset+499)
+        if(start) q=q.gte('created_at',start)
+        const {data} = await q.throwOnError()
+        rows.push(...(data??[]))
+        if((data??[]).length<500) return rows
+      }
+    }
+    const [grantsResult,opsResult] = await Promise.allSettled([loadGrants(),loadOperations()])
+    const grants = grantsResult.status==='fulfilled' ? grantsResult.value : []
+    const ops = opsResult.status==='fulfilled' ? opsResult.value : []
+    const unavailable = grantsResult.status==='rejected' || opsResult.status==='rejected'
+    const asOf = Math.min(now.getTime(),range.to-1)
     const knownCosts=(ops??[]).filter(o=>o.actual_cost_micros!=null)
     const costs=ops==null||((ops.length>0)&&knownCosts.length===0)?null:knownCosts.reduce((sum,o)=>sum+Number(o.actual_cost_micros),0)
     const incompleteCosts=knownCosts.length<(ops??[]).length
     const aiNominal=(ops??[]).filter(o=>typeof o.admin_nominal_cents==='number').reduce((n,o)=>n+Number(o.admin_nominal_cents),0)
-    const monthlyPlans=(grants??[]).filter(g=>g.kind==='plan'&&!g.revoked_at&&Date.parse(g.starts_at)<=new Date().getTime()&&(!g.ends_at||Date.parse(g.ends_at)>new Date().getTime()))
+    const monthlyPlans=(grants??[]).filter(g=>g.kind==='plan'&&(!g.revoked_at||Date.parse(g.revoked_at)>asOf)&&Date.parse(g.starts_at)<=asOf&&(!g.ends_at||Date.parse(g.ends_at)>asOf))
       .reduce((n,g)=>n+(typeof g.config?.monthly_nominal_cents==='number'?g.config.monthly_nominal_cents:0),0)
     const adNominal=(grants??[]).filter(g=>g.kind==='ad'&&typeof g.config?.nominal_cents==='number')
       .reduce((sum,g)=>sum+Number(g.config.nominal_cents),0)
     const unknownAds=(grants??[]).filter(g=>g.kind==='ad'&&typeof g.config?.nominal_cents!=='number').length
     return <div className="space-y-4"><DashboardHeader title="Предоставени услуги" description="Административни права и действителна AI себестойност"/>
       <Link href="/admin/billing" className="underline">Финансов център</Link>
-      {error||opError?<p role="alert">Регистърът е недостъпен.</p>:<>
-        <p>Показани привилегии до 1000 · {(grants??[]).length}</p>
+      <form method="get" className="flex flex-wrap items-end gap-3">
+        <input type="hidden" name="section" value="privileges"/>
+        <label>Период <select name="period" defaultValue={period} className="rounded border p-2">
+          {periods.map(value=><option key={value} value={value}>{periodLabels[value]}</option>)}
+        </select></label>
+        <label>От <input name="from" type="date" defaultValue={get('from')} className="rounded border p-2"/></label>
+        <label>До <input name="to" type="date" defaultValue={get('to')} className="rounded border p-2"/></label>
+        <button className="rounded border px-3 py-2">Приложи</button>
+      </form>
+      {unavailable?<p role="alert">Регистърът е недостъпен.</p>:<>
+        <p>Права с валидност в периода · {grants.length}</p>
         {['plan','ad','ai','commission','listing_limit'].map(kind=><p key={kind}>{({plan:'Планове',ad:'Реклами',ai:'AI права',commission:'Комисиони',listing_limit:'Лимити'} as Record<string,string>)[kind]} · {(grants??[]).filter(g=>g.kind===kind).length}</p>)}
-        <p>Номинална рекламна стойност · {unknownAds===(grants??[]).filter(g=>g.kind==='ad').length&&unknownAds>0?'Очаква тарифа':money(adNominal)}{unknownAds?' · частично':''} · Административна отстъпка · {money(adNominal)}</p>
+        <p>Номинална стойност на целите рекламни кампании · {unknownAds===(grants??[]).filter(g=>g.kind==='ad').length&&unknownAds>0?'Очаква тарифа':money(adNominal)}{unknownAds?' · частично':''} · Административна отстъпка · {money(adNominal)}</p>
         <p>Месечна номинална тарифа на активните предоставени планове · {money(monthlyPlans)}</p>
         <p>Номинална стойност на AI операциите с тарифа · {money(aiNominal)}</p>
         <p>Получен приход от предоставените услуги · 0 €</p>
-        <p>Потвърдена AI себестойност за показаните операции · {money(costs==null?null:costs/10000)}{incompleteCosts?' · частично':''}</p>
-        <p className="text-sm text-muted">Номиналните стойности на предоставените услуги не участват в платените приходи и MRR. При 1000 записа е необходима допълнителна проверка на регистъра.</p>
+        <p>Потвърдена AI себестойност за периода · {money(costs==null?null:costs/10000)}{incompleteCosts?' · частично':''}</p>
+        <p className="text-sm text-muted">Номиналните стойности на предоставените услуги не участват в платените приходи и MRR.</p>
         <Link href="/admin/privileges" className="underline">Регистър на привилегиите</Link>
       </>}
     </div>
   }
-  const now = new Date()
-  let range: ReturnType<typeof periodRange>
-  try { range = periodRange(period as Period, now, get('from'), get('to')) }
-  catch { return <div className="rounded-xl border p-5">Невалиден период. <Link href="/admin/billing" className="underline">Изчисти филтрите</Link></div> }
   let data: Awaited<ReturnType<typeof financialCenterData>>
   try { data = await financialCenterData(createAdminClient()) }
   catch { return <div className="space-y-4"><DashboardHeader title="Финансов център" /><p role="alert">Финансовите данни са недостъпни. Общите суми не могат да бъдат потвърдени.</p><RefreshFinancialData /></div> }

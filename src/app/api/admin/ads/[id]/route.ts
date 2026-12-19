@@ -18,6 +18,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (Object.keys(parsed.value).length === 0) return NextResponse.json({ error: 'Няма промени.' }, { status: 400 })
 
   const admin = createAdminClient()
+  const managed = await admin.from('admin_privileges').select('id').eq('kind','ad')
+    .contains('config',{campaign:id}).limit(1).maybeSingle()
+  if (managed.error) return NextResponse.json({error:'Не може да се провери типът на кампанията.'},{status:503})
+  if (managed.data) return NextResponse.json({error:'Кампанията се управлява от „Привилегии и преференции“.'},{status:409})
   const { data, error } = await admin.from('ad_campaigns').update({ ...parsed.value, updated_at: new Date().toISOString() }).eq('id', id).is('owner_id', null).select('id').maybeSingle()
   if (error) return NextResponse.json({ error: 'Промяната не беше записана.' }, { status: 400 })
   if (!data) return NextResponse.json({ error: 'Кампанията не е намерена.' }, { status: 404 })

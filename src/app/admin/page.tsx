@@ -10,11 +10,14 @@ export default async function AdminDashboardPage({searchParams}:{searchParams:Pr
  const params=await searchParams
  const {role}=await getCurrentUserAndRole()
  const db=createAdminClient()
+ const observedAt=new Date().toISOString()
  const count=async(table:string,column?:string,value?:string|boolean)=>{
    let q=db.from(table).select('*',{count:'exact',head:true})
    if(column==='created_at'&&value==='recent')q=q.gte('created_at',new Date(new Date().getTime()-7*86400000).toISOString())
    else if(column&&value!==undefined)q=q.eq(column,value)
-   if(table==='admin_privileges')q=q.is('revoked_at',null).lte('starts_at',new Date().toISOString()).or('ends_at.is.null,ends_at.gt.'+new Date().toISOString())
+   if(table==='admin_privileges')q=q.is('revoked_at',null).lte('starts_at',observedAt).or('ends_at.is.null,ends_at.gt.'+observedAt)
+   if(table==='ad_campaigns')q=q.in('status',['active','scheduled']).lte('starts_at',observedAt).gt('ends_at',observedAt)
+   if(table==='billing_subscriptions')q=q.gt('paid_until',observedAt)
    const {count,error}=await q
    return error?null:count
  }
@@ -22,7 +25,7 @@ export default async function AdminDashboardPage({searchParams}:{searchParams:Pr
    {label:'Потребители',table:'profiles',href:'/admin/users'},
    {label:'Нови регистрации за 7 дни',table:'profiles',column:'created_at',value:'recent',href:'/admin/users'},
    {label:'Чакащи проверки',table:'seller_profiles',column:'verification_status',value:'pending',href:'/admin/seller-verification'},
-   {label:'Чакащи рекламации',table:'order_complaints',column:'status',value:'open',href:'/admin/order-complaints'},
+   {label:'Чакащи рекламации',table:'order_complaints',column:'status',value:'escalated',href:'/admin/order-complaints'},
    {label:'Активни магазини',table:'shops',column:'is_active',value:true,href:'/admin/shops'},
    {label:'Активни обяви',table:'listings',column:'is_active',value:true,href:'/admin/listings'},
    {label:'Поръчки',table:'orders',href:'/admin/orders'},
@@ -30,7 +33,7 @@ export default async function AdminDashboardPage({searchParams}:{searchParams:Pr
    {label:'Обяви за преглед',table:'listings',column:'moderation_status',value:'flagged',href:'/admin/listings?status=flagged'},
    ...(role==='super_admin'?[
     {label:'Активни абонаменти',table:'billing_subscriptions',column:'status',value:'active',href:'/admin/billing'},
-    {label:'Активни реклами',table:'ad_campaigns',column:'status',value:'active',href:'/admin/ads'},
+    {label:'Активни реклами',table:'ad_campaigns',href:'/admin/ads'},
     {label:'AI операции',table:'studio_operations',href:'/admin/studio'},
     {label:'Привилегии',table:'admin_privileges',href:'/admin/privileges'}
    ]:[])

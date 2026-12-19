@@ -81,8 +81,9 @@ begin
        or jsonb_typeof(p_config->'tiers') is distinct from 'array' then raise exception 'ai'; end if;
      if jsonb_array_length(p_config->'tiers')=0 or not (p_config->'tiers' <@ '["standard","premium","ultra"]'::jsonb) then raise exception 'tiers'; end if;
    elsif p_kind='ad' then
-     if p_shop is null or p_end is null or coalesce(p_config->>'campaign','') !~ '^[0-9a-fA-F-]{36}$'
-       or not exists(select 1 from public.ad_campaigns where id=(p_config->>'campaign')::uuid and shop_id=p_shop and owner_id is null
+     if p_shop is null or p_end is null or coalesce(p_config->>'campaign','') !~ '^[0-9a-fA-F-]{36}$' then raise exception 'campaign'; end if;
+     perform pg_advisory_xact_lock(hashtextextended('ad:'||(select slot from public.ad_campaigns where id=(p_config->>'campaign')::uuid),0));
+     if not exists(select 1 from public.ad_campaigns where id=(p_config->>'campaign')::uuid and shop_id=p_shop and owner_id is null
           and (status='draft' or (p_id is not null and id::text=old.config->>'campaign'))) then raise exception 'campaign'; end if;
      -- Snapshot the current published tariff. An unpublished price remains unknown.
      p_config:=p_config || jsonb_build_object('nominal_cents',(
@@ -102,7 +103,6 @@ begin
    if p_revoke then
      update public.ad_campaigns set status='paused',updated_at=now() where id=(newrow.config->>'campaign')::uuid and shop_id=p_shop;
    else
-     perform pg_advisory_xact_lock(hashtextextended('ad:'||(select slot from public.ad_campaigns where id=(p_config->>'campaign')::uuid),0));
      if p_id is not null and old.config->>'campaign' is distinct from p_config->>'campaign' then raise exception 'campaign'; end if;
      if p_end<=now() or not exists(select 1 from public.ad_placements a join public.ad_campaigns c on c.slot=a.key
        where c.id=(p_config->>'campaign')::uuid and a.enabled
@@ -147,7 +147,7 @@ begin
  if not found_shop then return query select null::integer,false; return; end if;
  select owner_id into owner from public.shops where id=p_shop;
  for r in select * from public.admin_privilege_active(owner,'plan',p_shop) loop
-   select max_listings into extra from public.plans where id=r.config->>'plan';
+   select max_listings into extra from public.billing_live_offers where id=r.config->>'plan';
    if found then
      if extra is null then unlimited:=true; else base:=greatest(base,extra); end if;
    end if;
@@ -202,7 +202,7 @@ begin
     or (p.mode=any(cfg.allowed_modes)) is not true or (t.model=any(cfg.allowed_models)) is not true
     or cfg.user_daily_limit<=0 or cfg.max_concurrent<=0 or cfg.budget_cents<=0 or cfg.daily_cents<=0 or cfg.monthly_cents<=0 then raise exception 'studio_disabled'; end if;
   if p_formats is null or cardinality(p_formats) not between 1 and 6 or not ('glb'=any(p_formats))
-    or not (p_formats <@ array['glb','fbx','stl','usdz','3mf']::text[])
+    or not (p_formats <@ array['glb','obj','fbx','stl','usdz','3mf']::text[])
     or cardinality(p_formats)<>(select count(distinct x) from unnest(p_formats) x) then raise exception 'studio_formats'; end if;
   with entries as (
     select reserved_cents as cost,created_at from public.studio_purchases where state<>'expired'
@@ -253,5 +253,34 @@ revoke all on function public.admin_privilege_usage(uuid[]) from public,anon,aut
 grant execute on function public.admin_privilege_usage(uuid[]) to service_role;
 revoke all on function public.studio_privilege_reserve(uuid,uuid,uuid,text,text[]),public.studio_privilege_claim(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.studio_privilege_reserve(uuid,uuid,uuid,text,text[]),public.studio_privilege_claim(uuid,uuid) to service_role;
+
+-- Page the filtered directory in PostgreSQL so shop and Auth filters share the same result set.
+create function public.admin_user_directory(p_actor uuid,p_query text,p_role text,p_status text,p_plan text,p_offset integer)
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public as $$
+begin
+  if not exists(select 1 from public.profiles where id=p_actor and role in ('operator','super_admin')
+    and not coalesce(is_deactivated,false)) then raise exception 'forbidden'; end if;
+  return (
+    with matches as (
+      select u.id,u.email,p.full_name,coalesce(p.role::text,'user') role,
+        coalesce(p.is_deactivated,false) is_deactivated,u.email_confirmed_at is not null email_confirmed,
+        coalesce(p.created_at,u.created_at) created_at,
+        exists(select 1 from public.shops s where s.owner_id=u.id) has_shop
+      from auth.users u left join public.profiles p on p.id=u.id
+      where (p_role='' or coalesce(p.role::text,'user')=p_role)
+        and (p_status='' or coalesce(p.is_deactivated,false)=(p_status='disabled'))
+        and (p_plan='' or exists(select 1 from public.shops s where s.owner_id=u.id
+          and (s.plan_id=p_plan or s.billing_live_plan_id=p_plan)))
+        and (p_query='' or strpos(lower(coalesce(u.email,'')),lower(p_query))>0
+          or strpos(lower(coalesce(p.full_name,'')),lower(p_query))>0 or u.id::text=lower(p_query)
+          or exists(select 1 from public.shops s where s.owner_id=u.id and strpos(lower(s.name),lower(p_query))>0))
+    ), page as (select * from matches order by created_at desc,id offset greatest(p_offset,0) limit 30)
+    select jsonb_build_object('total',(select count(*) from matches),
+      'rows',coalesce((select jsonb_agg(to_jsonb(page) order by created_at desc,id) from page),'[]'::jsonb))
+  );
+end $$;
+revoke all on function public.admin_user_directory(uuid,text,text,text,text,integer) from public,anon,authenticated;
+grant execute on function public.admin_user_directory(uuid,text,text,text,text,integer) to service_role;
+
 notify pgrst,'reload schema';
 commit;
