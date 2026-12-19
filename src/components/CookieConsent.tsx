@@ -27,15 +27,18 @@ export function CookieSettingsButton() {
 
 export function CookieConsent() {
   const [settings, setSettings] = useState<Choice | null>(null)
-  const [ready, setReady] = useState(false)
   const consent = useSyncExternalStore(subscribeToAnalyticsConsent, getAnalyticsConsent, () => null)
   useEffect(() => {
     const open = () => setSettings(initial())
     window.addEventListener(SETTINGS, open)
-    const frame = requestAnimationFrame(() => setReady(true))
-    return () => { window.removeEventListener(SETTINGS, open); cancelAnimationFrame(frame) }
+    return () => { window.removeEventListener(SETTINGS, open) }
   }, [])
-  if (!ready || (consent && !settings)) return null
+  useEffect(() => {
+    // Keep the pre-hydration marker in sync when a choice is changed or cleared
+    // in another tab. The marker never grants consent to any technology.
+    document.documentElement.toggleAttribute('data-consent-saved', getAnalyticsConsent() !== null)
+  }, [consent])
+  if (consent && !settings) return null
 
   function save(choice: Choice) {
     const previous = initial()
@@ -46,10 +49,10 @@ export function CookieConsent() {
     setSettings(null)
   }
 
-  return <section aria-label="Настройки на бисквитките" className="fixed inset-x-0 bottom-0 z-[200] p-4 pb-24 md:pb-4">
+  return <section aria-label="Настройки на бисквитките" data-consent-prompt={settings ? undefined : ''} className="fixed inset-x-0 bottom-0 z-[200] p-4 pb-24 md:pb-4">
     <div className="mx-auto max-h-[60dvh] max-w-3xl space-y-3 overflow-y-auto rounded-xl border border-line bg-white p-4 shadow-overlay md:p-5">
       <p className="text-sm text-ink">Избираш кои незадължителни технологии да използва сайтът. Можеш да промениш избора по всяко време.{' '}
-        <Link href="/privacy" className="underline">Политика за поверителност</Link></p>
+        <Link prefetch={false} href="/privacy" className="underline">Политика за поверителност</Link></p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={button} onClick={() => save({ functional: true, analytics: true, advertising: true })}>Приеми всички</button>
         <button type="button" className={button} onClick={() => save({ functional: false, analytics: false, advertising: false })}>Откажи незадължителните</button>

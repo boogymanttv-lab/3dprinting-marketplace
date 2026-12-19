@@ -37,7 +37,7 @@ export function OpenRequests({ requests, tone = 'white' }: { requests: OpenReque
           title="Клиенти, които чакат оферта"
           description="Последните публикувани заявки за изработка. Производителите отговарят с цена и срок."
           action={
-            <ButtonLink href="/requests" variant="secondary" trailing={<ArrowRight size={16} aria-hidden="true" />}>
+            <ButtonLink prefetch={false} href="/requests" variant="secondary" trailing={<ArrowRight size={16} aria-hidden="true" />}>
               Всички заявки
             </ButtonLink>
           }
@@ -46,7 +46,7 @@ export function OpenRequests({ requests, tone = 'white' }: { requests: OpenReque
         <ul className="grid gap-4 md:grid-cols-3">
           {requests.map(request => (
             <li key={request.id}>
-              <Link href={`/requests/${request.id}`}
+              <Link prefetch={false} href={`/requests/${request.id}`}
                 className="group flex h-full flex-col rounded-xl border border-line bg-white p-5 transition-[border-color,box-shadow] duration-200 hover:border-line-strong hover:shadow-raised sm:p-6">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <span className="rounded-md bg-gold-soft px-2 py-0.5 font-mono text-[11px] font-medium tracking-wide text-gold uppercase">

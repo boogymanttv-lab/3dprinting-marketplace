@@ -11,7 +11,7 @@ import { CookieConsent } from '@/components/CookieConsent'
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister'
 import { SafetyBanner } from '@/components/SafetyBanner'
 import { AnalyticsNavigation } from '@/components/analytics/AnalyticsNavigation'
-import { analyticsEnabled } from '@/lib/analytics'
+import { analyticsEnabled, CONSENT_KEY } from '@/lib/analytics'
 
 // Free Google fonts, self-hosted by next/font (no request to Google at runtime).
 // IBM Plex Mono remains available for technical labels.
@@ -26,6 +26,7 @@ const plexMono = IBM_Plex_Mono({
   weight: ['400', '500'],
   variable: '--font-plex-mono',
   display: 'swap',
+  preload: false,
 })
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
@@ -89,7 +90,11 @@ const websiteJsonLd = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="bg" data-scroll-behavior="smooth" className={`${montserrat.variable} ${plexMono.variable}`}>
+    <html lang="bg" data-scroll-behavior="smooth" suppressHydrationWarning className={`${montserrat.variable} ${plexMono.variable}`}>
+      <head>
+        {/* Hide the server-rendered prompt only when a real choice already exists. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{var c=localStorage.getItem(${JSON.stringify(CONSENT_KEY)});if(c==='granted'||c==='denied')document.documentElement.setAttribute('data-consent-saved','')}catch(e){}` }} />
+      </head>
       <body className="pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0" suppressHydrationWarning>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />

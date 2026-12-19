@@ -46,7 +46,7 @@ export function MakersSection({ makers, shopCount, cityCount, cities, tone = 'su
           title="Работилници и магазини с 3D принтери"
           description={`Разгледай профилите, изделията и отзивите им. ${reach}`}
           action={
-            <ButtonLink href="/stores?type=makers" variant="secondary" trailing={<ArrowRight size={16} aria-hidden="true" />}>
+            <ButtonLink prefetch={false} href="/stores?type=makers" variant="secondary" trailing={<ArrowRight size={16} aria-hidden="true" />}>
               Всички производители
             </ButtonLink>
           }
@@ -55,7 +55,7 @@ export function MakersSection({ makers, shopCount, cityCount, cities, tone = 'su
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {makers.map(maker => (
             <li key={maker.id}>
-              <Link
+              <Link prefetch={false}
                 href={`/stores/${maker.slug}`}
                 className="group flex h-full flex-col rounded-xl border border-line bg-white p-5 transition-[border-color,box-shadow] duration-200 hover:border-line-strong hover:shadow-raised sm:p-6"
               >
@@ -112,7 +112,7 @@ export function MakersSection({ makers, shopCount, cityCount, cities, tone = 'su
             <ul className="flex flex-wrap gap-2">
               {cities.map(city => (
                 <li key={city.slug}>
-                  <Link href={`/grad/${city.slug}`}
+                  <Link prefetch={false} href={`/grad/${city.slug}`}
                     className="inline-flex h-9 items-center rounded-full border border-line-strong bg-white px-4 text-[13px] font-medium text-ink transition-colors hover:border-ink">
                     {city.name}
                   </Link>

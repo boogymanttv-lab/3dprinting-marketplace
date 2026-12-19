@@ -5,7 +5,7 @@ export const analyticsEnabled = /^G-[A-Z0-9]{6,20}$/.test(GA4_ID) && process.env
 
 export type AnalyticsConsent = 'granted' | 'denied'
 
-const CONSENT_KEY = '3dprintingbg:analytics-consent:v1'
+export const CONSENT_KEY = '3dprintingbg:analytics-consent:v1'
 const CONSENT_EVENT = '3dprintingbg:analytics-consent'
 export const PENDING_CHECKOUT = '3dprintingbg:ga4-pending-checkout'
 export const REPORTED_CHECKOUTS = '3dprintingbg:ga4-reported-checkouts'

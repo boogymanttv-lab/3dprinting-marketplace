@@ -69,7 +69,7 @@ export function NotificationBell({ feed, pathname, onChange }: { feed: Notificat
                 const Icon = ICONS[item.kind]
                 return (
                   <li key={item.id} className={item.read ? undefined : "bg-gold-soft/40"}>
-                    <Link href={item.href} onClick={() => setOpen(false)} className="flex gap-3 px-4 py-3 transition-colors hover:bg-subtle">
+                    <Link prefetch={false} href={item.href} onClick={() => setOpen(false)} className="flex gap-3 px-4 py-3 transition-colors hover:bg-subtle">
                       <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-sand text-ink"><Icon size={15} aria-hidden="true" /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-medium text-ink">{!item.read && <span className="sr-only">Непрочетено. </span>}{item.title}</span>
@@ -83,7 +83,7 @@ export function NotificationBell({ feed, pathname, onChange }: { feed: Notificat
               })}
             </ul>
           )}
-          <Link href="/account/notifications" onClick={() => setOpen(false)}
+          <Link prefetch={false} href="/account/notifications" onClick={() => setOpen(false)}
             className="block border-t border-line px-4 py-3 text-center text-sm font-medium text-ink transition-colors hover:bg-subtle">
             Всички известия
           </Link>

@@ -54,7 +54,7 @@ export function ListingCard({ listing, list, index, headingLevel: Heading = 'h3'
 
         <div className="flex flex-1 flex-col p-3.5 sm:p-4">
           <Heading className="mb-1 line-clamp-2 min-h-[2.5rem] text-[14px] leading-snug font-bold text-ink sm:text-[16px]">
-            <Link href={`/listings/${listing.id}`}
+            <Link prefetch={false} href={`/listings/${listing.id}`}
               onNavigate={() => trackCatalogSelection(list, listing.id, index)}
               className="after:absolute after:inset-0 after:z-10 focus-visible:after:outline-2 focus-visible:after:outline-gold">
               {listing.title}

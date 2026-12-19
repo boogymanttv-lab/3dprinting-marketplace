@@ -61,7 +61,7 @@ export function ServicesMenu() {
       </button>
       {open && <div id="services-menu" className="absolute left-0 z-50 min-w-56 pt-1">
         <div className="rounded-xl border border-line bg-white p-1.5 shadow-overlay">
-          {links.map(([href, label]) => <Link key={href} href={href} onClick={close} className="dropdown-item">{label}</Link>)}
+          {links.map(([href, label]) => <Link prefetch={false} key={href} href={href} onClick={close} className="dropdown-item">{label}</Link>)}
         </div>
       </div>}
     </div>

@@ -21,7 +21,7 @@ export function PromotedListings({ items, list = 'marketplace', title = 'Про�
 
 export function ShopPromoCard({ shop }: { shop: PromotedShop['shop'] }) {
   return (
-    <Link href={`/stores/${shop.slug}`} className="group flex h-full flex-col rounded-xl border border-line bg-white p-5 transition-[border-color,box-shadow] duration-200 hover:border-line-strong hover:shadow-raised">
+    <Link prefetch={false} href={`/stores/${shop.slug}`} className="group flex h-full flex-col rounded-xl border border-line bg-white p-5 transition-[border-color,box-shadow] duration-200 hover:border-line-strong hover:shadow-raised">
       <div className="flex items-center gap-3">
         <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-subtle text-sm font-semibold text-ink">
           {shop.logo_url ? <Image src={shop.logo_url} alt="" fill sizes="48px" className="object-cover" /> : shop.name.slice(0, 1).toUpperCase()}

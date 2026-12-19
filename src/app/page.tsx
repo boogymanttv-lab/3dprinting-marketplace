@@ -9,7 +9,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { hasMalformedLegacyCategory, legacyHomeCatalogTarget, type RawParams } from '@/lib/catalog'
 import { ListingCard } from '@/components/listings/ListingCard'
 import { CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
-import type { Listing, Category } from '@/types'
+import type { Listing } from '@/types'
 import { Container } from '@/components/ui/Layout'
 import { HomeHero } from '@/components/home/HomeHero'
 import { HowItWorks } from '@/components/home/HowItWorks'
@@ -17,7 +17,7 @@ import { MakersSection, type FeaturedMaker } from '@/components/home/MakersSecti
 import { OpenRequests, type OpenRequest } from '@/components/home/OpenRequests'
 import { MakerCta } from '@/components/home/TrustAndMakerCta'
 import { PromotedListings, PromotedShops } from '@/components/ads/Promoted'
-import { getPromotedListings, getPromotedShops } from '@/lib/ads-public'
+import { getBanner, getPromotedListings, getPromotedShops } from '@/lib/ads-public'
 
 const metadata: Metadata = {
   title: { absolute: '3DPrintingBG — Маркетплейс за 3D принтиране в България' },
@@ -36,21 +36,22 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 const FEATURED_COUNT = 8
 
 const getCategories = unstable_cache(async () => {
-  const { data, error } = await createAdminClient().from('categories').select('*').order('sort_order')
+  const { data, error } = await createAdminClient().from('categories').select('id, name, slug')
+    .is('parent_id', null).order('sort_order').limit(6)
   if (error) throw new Error('Unable to load public categories', { cause: error })
   return data ?? []
-}, ['home-categories'], { revalidate: 300 })
+}, ['home-categories-v2'], { revalidate: 300 })
 
 // A short, curated slice of the catalog (same order as /listings "Препоръчани").
 const getFeatured = unstable_cache(async () => {
   const { data, error } = await createAdminClient().from('listings')
-    .select('*, shop:shops!inner(id, name, city, rating, is_active, created_at, verified_at, top_at, stripe_connect_charges_enabled), category:categories(id, name, slug)')
+    .select('id, title, price, currency, images, city, material, is_featured, promo_rank, promo_until, shop:shops!inner(id, name, city, rating, is_active, created_at, verified_at, top_at, stripe_connect_charges_enabled)')
     .eq('is_active', true).eq('shop.is_active', true).eq('is_request_order', false)
     .order('promo_rank', { ascending: false }).order('created_at', { ascending: false }).order('id')
     .limit(FEATURED_COUNT)
   if (error) throw new Error('Unable to load featured listings', { cause: error })
   return (data ?? []) as unknown as Listing[]
-}, ['home-featured'], { revalidate: 60, tags: [LISTINGS_TAG, SHOPS_TAG] })
+}, ['home-featured-v2'], { revalidate: 60, tags: [LISTINGS_TAG, SHOPS_TAG] })
 
 const getHeroStats = unstable_cache(async () => {
   const admin = createAdminClient()
@@ -100,6 +101,24 @@ const getShowcase = unstable_cache(async () => {
   return { makers, requests: (requests.data ?? []) as unknown as OpenRequest[] }
 }, ['home-showcase-v2'], { revalidate: 60, tags: [LISTINGS_TAG, SHOPS_TAG] })
 
+function FeaturedSection({ featured }: { featured: Listing[] }) {
+  if (!featured.length) return null
+  return (
+    <section aria-labelledby="featured-title" className="storefront-featured">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="featured-title" className="storefront-section-title text-ink">Подбрани предложения</h2>
+        <Link prefetch={false} href="/listings" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-gold hover:text-gold-hover">Виж всички <ArrowRight size={17} aria-hidden="true" /></Link>
+      </div>
+      <CatalogListImpression list="marketplace" ids={featured.map(listing => listing.id)} />
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        {featured.map((listing, index) => (
+          <li key={listing.id}><ListingCard listing={listing} list="marketplace" index={index} /></li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export default async function HomePage({ searchParams }: { searchParams: Promise<RawParams> }) {
   const params = await searchParams
   // The catalog moved to /listings. Old catalog addresses (/?page=2, /?q=…, /?category=…, /?tab=stores)
@@ -109,13 +128,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const legacy = legacyHomeCatalogTarget(params)
   if (legacy) permanentRedirect(legacy)
 
-  const [categories, featured, stats, showcase, promotedListings, promotedShops] = await Promise.all([
-    getCategories(), getFeatured(), getHeroStats(), getShowcase(), getPromotedListings('home_listings', 4), getPromotedShops('home_shops', 3),
+  // Resolve public sections in parallel so their content is available without
+  // JavaScript and the page does not shift when a section arrives.
+  const [categories, featured, promotedListings, leftAd, rightAd, showcase, stats, promotedShops] = await Promise.all([
+    getCategories(), getFeatured(), getPromotedListings('home_listings', 4),
+    getBanner('home_left'), getBanner('home_right'),
+    getShowcase(), getHeroStats(), getPromotedShops('home_shops', 3),
   ])
-  const parents = categories.filter(c => !c.parent_id) as Category[]
 
   return (
-    <HomeAdFrame>
+    <HomeAdFrame left={leftAd} right={rightAd}>
     <div className="storefront px-3 sm:px-5 lg:px-7">
       {(params.deactivated === '1' || params.account_deleted === '1') && (
         <Container className="pt-6">
@@ -128,24 +150,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </Container>
       )}
 
-      <HomeHero categories={parents.slice(0, 6)} shopCount={stats.shopCount} cityCount={stats.cityCount} />
-
+      <HomeHero categories={categories} />
       {promotedListings.length > 0 && <div className="mt-6"><PromotedListings items={promotedListings} /></div>}
-
-      {featured.length > 0 && (
-        <section aria-labelledby="featured-title" className="storefront-featured">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <h2 id="featured-title" className="storefront-section-title text-ink">Подбрани предложения</h2>
-            <Link href="/listings" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-gold hover:text-gold-hover">Виж всички <ArrowRight size={17} aria-hidden="true" /></Link>
-          </div>
-          <CatalogListImpression list="marketplace" ids={featured.map(listing => listing.id)} />
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-            {featured.map((listing, index) => (
-              <li key={listing.id}><ListingCard listing={listing} list="marketplace" index={index} /></li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <FeaturedSection featured={featured} />
 
       <HowItWorks compact />
       <OpenRequests requests={showcase.requests} tone="subtle" />

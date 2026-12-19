@@ -32,7 +32,7 @@ export function HowItWorks({ compact = false }: { compact?: boolean }) {
           title="Изработка по поръчка в три стъпки"
           description="Без нужда от собствен принтер или 3D модел. Достатъчно е да опишеш какво искаш."
           action={
-            <ButtonLink href={compact ? '/how-it-works' : '/requests'} variant="secondary" trailing={<ArrowRight size={16} aria-hidden="true" />}>
+            <ButtonLink prefetch={false} href={compact ? '/how-it-works' : '/requests'} variant="secondary" trailing={<ArrowRight size={16} aria-hidden="true" />}>
               {compact ? 'Как работи платформата' : 'Виж заявките'}
             </ButtonLink>
           }
@@ -60,7 +60,7 @@ export function HowItWorks({ compact = false }: { compact?: boolean }) {
             <p className="text-base font-semibold text-ink">Имаш идея за изделие?</p>
             <p className="mt-1 text-sm text-muted">Публикуването на заявка е безплатно и не те задължава да приемеш оферта.</p>
           </div>
-          <ButtonLink href="/requests/new" variant="accent" trailing={<ArrowRight size={16} aria-hidden="true" />}>
+          <ButtonLink prefetch={false} href="/requests/new" variant="accent" trailing={<ArrowRight size={16} aria-hidden="true" />}>
             Заяви изработка
           </ButtonLink>
         </div>}

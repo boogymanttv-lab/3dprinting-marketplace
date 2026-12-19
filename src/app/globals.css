@@ -178,6 +178,9 @@
   }
 }
 
+/* A stored choice hides the initial prompt before hydration. Settings remain accessible. */
+html[data-consent-saved] [data-consent-prompt] { display: none; }
+
 /* Marketplace storefront */
 .storefront { max-width: 1640px; margin-inline: auto; }
 .storefront-hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 20px; background: #eae5f5; }
@@ -196,7 +199,7 @@
   .storefront-hero-content { padding: 24px 20px 210px; }
 }
 
-@media (min-width: 1560px) { .home-with-side-ads > .storefront { max-width: 1240px; } }
+@media (min-width: 1560px) { .home-with-side-ads:has(.home-side-ad) > .storefront { max-width: 1240px; } }
 .storefront-featured { padding: 38px 4px 32px; }
 
 .storefront-featured .storefront-card-image { aspect-ratio: 2 / 1; }

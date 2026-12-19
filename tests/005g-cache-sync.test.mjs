@@ -44,7 +44,7 @@ test('a malformed listing id is never turned into a path, and a failing invalida
 })
 
 test('every cached query that reads listings carries the invalidation tags', () => {
-  for (const [file, keys] of [['app/page.tsx', ['home-featured', 'home-showcase-v2']], ['app/(main)/listings/page.tsx', ['catalog-count', 'catalog-results', 'catalog-facets']], ['app/stores/page.tsx', ['maker-shop-ids']]]) {
+  for (const [file, keys] of [['app/page.tsx', ['home-featured-v2', 'home-showcase-v2']], ['app/(main)/listings/page.tsx', ['catalog-count', 'catalog-results', 'catalog-facets']], ['app/stores/page.tsx', ['maker-shop-ids']]]) {
     const text = src(file)
     for (const key of keys) assert.match(text, new RegExp(`\\['${key}'\\], \\{[^}]*tags: \\[[^\\]]*LISTINGS_TAG`), `${file} ${key}`)
   }

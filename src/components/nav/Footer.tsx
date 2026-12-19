@@ -6,29 +6,34 @@ import { cityLocation, BULGARIAN_CITIES } from '@/lib/cities'
 import { CookieSettingsButton } from '@/components/CookieConsent'
 import { Logo } from '@/components/LogoMark'
 import { ButtonLink } from '@/components/ui/Button'
+import { unstable_cache } from 'next/cache'
+import { SHOPS_TAG } from '@/lib/cache-sync'
 
 export const revalidate = 300
 
-async function getFooterData() {
+const getFooterData = unstable_cache(async () => {
   const admin = createAdminClient()
 
-  const [{ data: categories }, cityChecks] = await Promise.all([
+  const [categoryResult, cityChecks] = await Promise.all([
     admin.from('categories').select('name, slug').is('parent_id', null).order('sort_order').limit(8),
     Promise.all(
       BULGARIAN_CITIES.slice(0, 8).map(async city => {
-        const { count } = await admin
+        const { data, error } = await admin
           .from('shops')
-          .select('id', { count: 'exact', head: true })
+          .select('id')
           .eq('is_active', true)
           .ilike('city', `%${city.name}%`)
-        return { city, has: (count ?? 0) > 0 }
+          .limit(1)
+        if (error) throw new Error('Unable to load public city navigation', { cause: error })
+        return { city, has: (data?.length ?? 0) > 0 }
       })
     ),
   ])
 
+  if (categoryResult.error) throw new Error('Unable to load public category navigation', { cause: categoryResult.error })
   const cities = cityChecks.filter(c => c.has).map(c => c.city)
-  return { categories: categories ?? [], cities }
-}
+  return { categories: categoryResult.data ?? [], cities }
+}, ['public-footer-navigation-v1'], { revalidate: 300, tags: [SHOPS_TAG] })
 
 const linkClass = 'text-sm text-muted transition-colors hover:text-ink'
 
@@ -42,20 +47,20 @@ function Column({ title, children }: { title: string; children: React.ReactNode 
 }
 
 export async function Footer() {
-  const { categories, cities } = await getFooterData()
+  const { categories, cities } = await getFooterData().catch(() => ({ categories: [], cities: [] }))
 
   return (
     <footer className="border-t border-line bg-subtle">
       <div className="mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-10">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-4 lg:grid-cols-12 lg:gap-x-8 lg:py-16">
           <div className="col-span-2 md:col-span-4 lg:col-span-4 lg:pr-8">
-            <Link href="/" aria-label="3DPrintingBG, начало" className="inline-block rounded-md">
+            <Link prefetch={false} href="/" aria-label="3DPrintingBG, начало" className="inline-block rounded-md">
               <Logo />
             </Link>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted">
               Платформа за 3D печат в България: поръчай изработка по твоя идея или избери готово изделие от независими производители.
             </p>
-            <ButtonLink href="/requests/new" variant="primary" size="sm" className="mt-6"
+            <ButtonLink prefetch={false} href="/requests/new" variant="primary" size="sm" className="mt-6"
               trailing={<ArrowRight size={15} aria-hidden="true" />}>
               Заяви изработка
             </ButtonLink>
@@ -63,13 +68,13 @@ export async function Footer() {
 
           <div className="lg:col-span-2">
             <Column title="Платформа">
-              <li><Link href="/custom" className={linkClass}>Изработка по поръчка</Link></li>
-              <li><Link href="/requests" className={linkClass}>Отворени заявки</Link></li>
-              <li><Link href="/listings" className={linkClass}>Каталог</Link></li>
-              <li><Link href="/stores" className={linkClass}>Производители</Link></li>
-              <li><Link href="/stores" className={linkClass}>Магазини</Link></li>
-              <li><Link href="/how-it-works" className={linkClass}>Как работи</Link></li>
-              <li><Link href="/blog" className={linkClass}>Блог</Link></li>
+              <li><Link prefetch={false} href="/custom" className={linkClass}>Изработка по поръчка</Link></li>
+              <li><Link prefetch={false} href="/requests" className={linkClass}>Отворени заявки</Link></li>
+              <li><Link prefetch={false} href="/listings" className={linkClass}>Каталог</Link></li>
+              <li><Link prefetch={false} href="/stores" className={linkClass}>Производители</Link></li>
+              <li><Link prefetch={false} href="/stores" className={linkClass}>Магазини</Link></li>
+              <li><Link prefetch={false} href="/how-it-works" className={linkClass}>Как работи</Link></li>
+              <li><Link prefetch={false} href="/blog" className={linkClass}>Блог</Link></li>
             </Column>
           </div>
 
@@ -77,7 +82,7 @@ export async function Footer() {
             <div className="lg:col-span-2">
               <Column title="Категории">
                 {categories.map(c => (
-                  <li key={c.slug}><Link href={`/category/${c.slug}`} className={linkClass}>{c.name}</Link></li>
+                  <li key={c.slug}><Link prefetch={false} href={`/category/${c.slug}`} className={linkClass}>{c.name}</Link></li>
                 ))}
               </Column>
             </div>
@@ -87,7 +92,7 @@ export async function Footer() {
             <div className="lg:col-span-2">
               <Column title="Градове">
                 {cities.map(c => (
-                  <li key={c.slug}><Link href={`/grad/${c.slug}`} className={linkClass}>3D печат {cityLocation(c.name)}</Link></li>
+                  <li key={c.slug}><Link prefetch={false} href={`/grad/${c.slug}`} className={linkClass}>3D печат {cityLocation(c.name)}</Link></li>
                 ))}
               </Column>
             </div>
@@ -96,12 +101,12 @@ export async function Footer() {
           <div className="lg:col-span-2">
             <Column title="Помощ">
               <li><a href={`mailto:${SUPPORT_EMAIL}`} className={linkClass}>Пиши на поддръжката</a></li>
-              <li><Link href="/help" className={linkClass}>Помощен център</Link></li>
-              <li><Link href="/plans" className={linkClass}>За производители</Link></li>
-              <li><Link href="/faq" className={linkClass}>Въпроси</Link></li>
-              <li><Link href="/safety" className={linkClass}>Безопасност</Link></li>
-              <li><Link href="/terms" className={linkClass}>Общи условия</Link></li>
-              <li><Link href="/privacy" className={linkClass}>Поверителност</Link></li>
+              <li><Link prefetch={false} href="/help" className={linkClass}>Помощен център</Link></li>
+              <li><Link prefetch={false} href="/plans" className={linkClass}>За производители</Link></li>
+              <li><Link prefetch={false} href="/faq" className={linkClass}>Въпроси</Link></li>
+              <li><Link prefetch={false} href="/safety" className={linkClass}>Безопасност</Link></li>
+              <li><Link prefetch={false} href="/terms" className={linkClass}>Общи условия</Link></li>
+              <li><Link prefetch={false} href="/privacy" className={linkClass}>Поверителност</Link></li>
               <li><CookieSettingsButton /></li>
             </Column>
           </div>

@@ -153,7 +153,7 @@ export function Navbar() {
     <>
       <header className="site-header sticky top-0 z-50 border-b border-line bg-white/95 supports-[backdrop-filter]:bg-white/90 supports-[backdrop-filter]:backdrop-blur-sm">
         <div className="site-header-inner mx-auto flex h-16 w-full max-w-[1640px] items-center gap-3 px-4 sm:px-8 lg:px-10">
-          <Link href="/" aria-label="3DPrintingBG, начало" className="mr-2 shrink-0 rounded-md">
+          <Link prefetch={false} href="/" aria-label="3DPrintingBG, начало" className="mr-2 shrink-0 rounded-md">
             <Logo />
           </Link>
 
@@ -164,12 +164,12 @@ export function Navbar() {
                 { href: '/listings', label: 'Обяви' },
                 { href: '/studio', label: '3D Studio' },
                 PRIMARY_LINKS.find(link => link.href === '/stores')!,
-              ].map(link => <li key={link.href}><Link href={link.href} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-medium text-ink hover:bg-subtle">{link.label}</Link></li>)}
+              ].map(link => <li key={link.href}><Link prefetch={false} href={link.href} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-medium text-ink hover:bg-subtle">{link.label}</Link></li>)}
             </ul>
           </nav>
 
           <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-1.5">
-            {user && activeShop && <Link href={addListingHref} aria-label="Нова обява"
+            {user && activeShop && <Link prefetch={false} href={addListingHref} aria-label="Нова обява"
               className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-lg bg-gold px-2 text-sm font-semibold text-white hover:bg-gold-hover sm:px-3">
               <Plus size={17} aria-hidden="true" /><span className="hidden whitespace-nowrap sm:inline">Нова обява</span>
             </Link>}
@@ -188,7 +188,7 @@ export function Navbar() {
             {user && (
               <>
                 <Tooltip label="Съобщения" className="hidden md:inline-flex">
-                <Link
+                <Link prefetch={false}
                   href="/messages"
                   aria-label={unreadMessages > 0 ? `Съобщения, ${unreadMessages} непрочетени` : 'Съобщения'}
                   aria-current={pathname.startsWith('/messages') ? 'page' : undefined}
@@ -203,7 +203,7 @@ export function Navbar() {
             )}
 
             <Tooltip label="Любими" className="hidden sm:inline-flex">
-            <Link href="/favorites" aria-label="Любими" className="hidden size-10 items-center justify-center rounded-lg text-ink hover:bg-subtle sm:inline-flex">
+            <Link prefetch={false} href="/favorites" aria-label="Любими" className="hidden size-10 items-center justify-center rounded-lg text-ink hover:bg-subtle sm:inline-flex">
               <Heart size={21} strokeWidth={1.75} aria-hidden="true" />
             </Link>
             </Tooltip>
@@ -251,7 +251,7 @@ export function Navbar() {
                       </div>
                       <div className="p-1.5">
                         {accountLinks.map(item => (
-                          <Link key={item.href} href={item.href} onClick={() => setDropdownOpen(false)} className="dropdown-item">
+                          <Link prefetch={false} key={item.href} href={item.href} onClick={() => setDropdownOpen(false)} className="dropdown-item">
                             <item.icon size={16} aria-hidden="true" />
                             <span className="flex-1">{item.label}</span>
                           </Link>
@@ -269,8 +269,8 @@ export function Navbar() {
               </>
             ) : (
               <div className="hidden items-center gap-1 md:flex">
-                <Link href="/login" className="inline-flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-ink hover:bg-subtle">Вход</Link>
-                <Link href="/register" className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-sm font-semibold text-white hover:bg-gold-hover">Регистрация</Link>
+                <Link prefetch={false} href="/login" className="inline-flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-ink hover:bg-subtle">Вход</Link>
+                <Link prefetch={false} href="/register" className="inline-flex h-10 items-center rounded-lg bg-gold px-4 text-sm font-semibold text-white hover:bg-gold-hover">Регистрация</Link>
               </div>
             )}
 
@@ -301,7 +301,7 @@ export function Navbar() {
             <Search size={17} aria-hidden="true" /> Търсене в каталога
           </button>
 
-          <ButtonLink href={requestHref} variant="accent" size="lg" className="w-full" onClick={() => setMenuOpen(false)}
+          <ButtonLink prefetch={false} href={requestHref} variant="accent" size="lg" className="w-full" onClick={() => setMenuOpen(false)}
             trailing={<ArrowRight size={16} aria-hidden="true" />}>
             Заяви изработка
           </ButtonLink>
@@ -309,7 +309,7 @@ export function Navbar() {
           <ul className="flex flex-col">
             {PRIMARY_LINKS.map(link => (
               <li key={link.href}>
-                <Link href={link.href} onClick={() => setMenuOpen(false)}
+                <Link prefetch={false} href={link.href} onClick={() => setMenuOpen(false)}
                   aria-current={link.match(pathname) ? 'page' : undefined}
                   className="flex items-center justify-between border-b border-line py-3.5 text-base font-medium text-ink">
                   {link.label}
@@ -319,7 +319,7 @@ export function Navbar() {
             ))}
             {MORE_LINKS.map(link => (
               <li key={link.href}>
-                <Link href={link.href} onClick={() => setMenuOpen(false)}
+                <Link prefetch={false} href={link.href} onClick={() => setMenuOpen(false)}
                   aria-current={pathname === link.href ? 'page' : undefined}
                   className="flex items-center justify-between border-b border-line py-3.5 text-[15px] text-muted">
                   {link.label}
@@ -334,16 +334,16 @@ export function Navbar() {
               <p className="eyebrow mb-2 text-muted!">Профил</p>
               <p className="mb-2 truncate text-sm text-muted">{user.email}</p>
               <div className="-mx-2.5 flex flex-col">
-                {activeShop && <Link href={addListingHref} onClick={() => setMenuOpen(false)} className="dropdown-item sm:hidden">
+                {activeShop && <Link prefetch={false} href={addListingHref} onClick={() => setMenuOpen(false)} className="dropdown-item sm:hidden">
                   <Plus size={16} aria-hidden="true" /> Нова обява
                 </Link>}
-                <Link href="/messages" onClick={() => setMenuOpen(false)} className="dropdown-item">
+                <Link prefetch={false} href="/messages" onClick={() => setMenuOpen(false)} className="dropdown-item">
                   <MessageCircle size={16} aria-hidden="true" />
                   <span className="flex-1">Съобщения</span>
                   {unreadMessages > 0 && <span className="rounded-md bg-gold-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-gold">{unreadMessages}</span>}
                 </Link>
                 {accountLinks.map(item => (
-                  <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className="dropdown-item">
+                  <Link prefetch={false} key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className="dropdown-item">
                     <item.icon size={16} aria-hidden="true" />
                     <span className="flex-1">{item.label}</span>
                   </Link>
@@ -355,8 +355,8 @@ export function Navbar() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              <ButtonLink href="/login" variant="secondary" onClick={() => setMenuOpen(false)}>Вход</ButtonLink>
-              <ButtonLink href="/register" variant="primary" onClick={() => setMenuOpen(false)}>Регистрация</ButtonLink>
+              <ButtonLink prefetch={false} href="/login" variant="secondary" onClick={() => setMenuOpen(false)}>Вход</ButtonLink>
+              <ButtonLink prefetch={false} href="/register" variant="primary" onClick={() => setMenuOpen(false)}>Регистрация</ButtonLink>
             </div>
           )}
         </nav>
@@ -374,7 +374,7 @@ export function Navbar() {
             { href: user ? '/account' : '/login', icon: UserIcon, label: 'Профил', active: pathname.startsWith('/account') || pathname.startsWith('/dashboard') || pathname.startsWith('/admin') || pathname === '/login' },
           ].map(item => (
             <li key={item.label} className="flex">
-              <Link
+              <Link prefetch={false}
                 href={item.href}
                 aria-current={item.active ? 'page' : undefined}
                 aria-label={item.label === 'Съобщения' && unreadMessages > 0 ? `Съобщения, ${unreadMessages} непрочетени` : undefined}

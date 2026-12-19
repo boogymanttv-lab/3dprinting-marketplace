@@ -18,7 +18,7 @@ export function CartButton() {
   const count = useSyncExternalStore(subscribe, getCartCount, () => 0)
 
   return (
-    <Link
+    <Link prefetch={false}
       href="/cart"
       className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle"
       aria-label={count > 0 ? `Количка, ${count} ${count === 1 ? 'артикул' : 'артикула'}` : 'Количка'}

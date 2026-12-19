@@ -44,7 +44,7 @@ export function TrustSection() {
               <h3 className="mt-4 text-base font-semibold text-ink">{item.title}</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-muted">{item.text}</p>
               {item.href && (
-                <Link href={item.href} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-ink underline underline-offset-4 hover:text-gold">
+                <Link prefetch={false} href={item.href} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-ink underline underline-offset-4 hover:text-gold">
                   Съвети за безопасност <ArrowRight size={14} aria-hidden="true" />
                 </Link>
               )}
@@ -75,11 +75,11 @@ export function MakerCta() {
             Отвори магазин, публикувай изделията си и изпращай оферти по заявките на клиенти от цяла България.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <ButtonLink href="/plans" size="lg" className="border-white bg-white text-ink hover:border-sand hover:bg-sand"
+            <ButtonLink prefetch={false} href="/plans" size="lg" className="border-white bg-white text-ink hover:border-sand hover:bg-sand"
               trailing={<ArrowRight size={17} aria-hidden="true" />}>
               Отвори магазин
             </ButtonLink>
-            <ButtonLink href="/requests" size="lg" variant="ghost" className="border-white/25 text-white hover:bg-white/10">
+            <ButtonLink prefetch={false} href="/requests" size="lg" variant="ghost" className="border-white/25 text-white hover:bg-white/10">
               Виж отворените заявки
             </ButtonLink>
           </div>

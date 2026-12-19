@@ -21,7 +21,7 @@ export function SafetyBanner() {
           </span>
         </p>
         <div className="flex shrink-0 items-center gap-2">
-          <Link href="/safety" className="font-medium whitespace-nowrap text-ink underline underline-offset-2 hover:text-gold">
+          <Link prefetch={false} href="/safety" className="font-medium whitespace-nowrap text-ink underline underline-offset-2 hover:text-gold">
             Научи повече
           </Link>
           <button
