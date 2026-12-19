@@ -4,6 +4,8 @@ import { CONSENT_TEXT_VERSION } from '@/lib/foundation/consent'
 import { safeInternalPath } from '@/lib/safe-redirect'
 
 import { trackAnalytics } from '@/lib/analytics'
+import { ReferralVisit } from '@/components/referrals/ReferralActions'
+import { claimPendingReferral } from '@/lib/referral-claim'
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
@@ -62,7 +64,7 @@ export default function RegisterPage() {
       email: form.email,
       password: form.password,
       options: {
-        data: { full_name: form.full_name },
+        data: { full_name: form.full_name, ...(validReferral && useReferral ? { referral_code: referral, referral_opt_in: true } : {}) },
         captchaToken: captchaToken ?? undefined,
       },
     })
@@ -105,6 +107,7 @@ export default function RegisterPage() {
       description={step === 'form' ? 'Безплатно е. С един акаунт купуваш, публикуваш заявки и можеш да отвориш магазин.' : 'Последна стъпка преди да влезеш.'}
       footer={step === 'form' ? <>Вече имаш акаунт? <Link href="/login" className="font-medium text-ink underline-offset-4 hover:underline">Влез</Link></> : undefined}
     >
+      {validReferral && <ReferralVisit code={referral} />}
       {step === 'form' ? (
         <form onSubmit={handleSubmit} className="space-y-5">
           {hasPromo && <AuthAlert tone="info">Регистрираш се с промо линк — след потвърждението ще можеш да отвориш магазин с безплатен период.</AuthAlert>}
@@ -182,12 +185,7 @@ function VerifyStep({ email, marketing, onBack }: { email: string; marketing: bo
     if (data.user) trackAnalytics('sign_up', { method: 'email' })
     if (data.session) {
       try {
-        const code = sessionStorage.getItem('printingbg:pending-referral')
-        sessionStorage.removeItem('printingbg:pending-referral')
-        if (code && /^[a-f0-9]{32}$/.test(code)) {
-          const { data: claimed } = await supabase.rpc('growth_claim_referral', { p_code: code })
-          if (claimed) trackAnalytics('referral_registered', undefined)
-        }
+        if (await claimPendingReferral(supabase, data.user, true)) trackAnalytics('referral_registered', undefined)
       } catch { /* Referral attribution is optional. */ }
     }
 

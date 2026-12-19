@@ -11,6 +11,7 @@ import { AuthShell, AuthAlert } from '@/components/auth/AuthShell'
 import { Field, Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { trackAnalytics } from '@/lib/analytics'
+import { claimPendingReferral } from '@/lib/referral-claim'
 
 export default function LoginPage() {
   return (
@@ -71,6 +72,7 @@ function LoginForm() {
     }
 
     if (data.session) trackAnalytics('login', { method: 'email' })
+    if (data.session && await claimPendingReferral(supabase, data.user)) trackAnalytics('referral_registered', undefined)
     // Ако акаунтът е бил временно затворен, влизането го връща автоматично
     try { await fetch('/api/account/reactivate', { method: 'POST' }) } catch {}
 

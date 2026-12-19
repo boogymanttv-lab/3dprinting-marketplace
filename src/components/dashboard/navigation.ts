@@ -1,6 +1,7 @@
 import {
   BarChart3, Bell, ClipboardList, FileText, Gift, Megaphone, Heart, Inbox, Layers, LayoutDashboard, Mail, MessageCircle,
   Package, Settings, ShieldAlert, ShoppingBag, Star, Store, Users, Wallet, type LucideIcon, ShieldCheck, Factory, Wrench, CreditCard } from 'lucide-react'
+import { Network } from 'lucide-react'
 import type { UserRole } from '@/types'
 
 export type DashboardArea = 'buyer' | 'maker' | 'admin'
@@ -49,6 +50,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
     { label: 'Запазени', items: [
       { href: '/favorites', label: 'Любими', icon: Heart },
       { href: '/account/growth', label: 'Следвани и запазени търсения', icon: Star },
+      { href: '/account/referrals', label: 'Реферална програма', icon: Network },
       { href: '/account/reviews', label: 'Моите отзиви', icon: Star },
     ] },
     { label: 'Акаунт', items: [
@@ -81,6 +83,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
     ] },
     { label: 'Развитие', collapsible: true, items: [
       { href: '/dashboard/stats', label: 'Статистика', icon: BarChart3 },
+      { href: '/dashboard/referrals', label: 'Реферална програма', icon: Network },
       ...(context.ads ? [{ href: '/dashboard/ads', label: 'Рекламни кампании', icon: Megaphone }] : []),
       { href: '/dashboard/subscription', label: 'Абонаментен план', icon: Layers },
     ] },
@@ -113,6 +116,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
       { label: 'Финанси', items: [{ href: '/admin/billing', label: 'Финансов център', icon: Wallet }] },
       { label: 'Операции', items: [
         { href: '/admin/growth', label: 'Развитие', icon: BarChart3 },
+        { href: '/admin/referrals', label: 'Реферална програма', icon: Network },
         { href: '/admin/operations', label: 'Оперативно управление', icon: ClipboardList },
         { href: '/admin/safety', label: 'Сигнали за безопасност', icon: ShieldCheck },
         { href: '/admin/incidents', label: 'Инциденти', icon: ShieldAlert },

@@ -14,6 +14,8 @@ import { MapPin, Star, Package, ShoppingBag, ExternalLink, CalendarDays, FileTex
 import { ShareButton, PhoneReveal } from './StoreActions'
 import { FollowShop } from '@/components/growth/GrowthActions'
 import { ShopView } from '@/components/growth/ShopView'
+import { ReferralVisit } from '@/components/referrals/ReferralActions'
+import { REFERRAL_CODE } from '@/lib/referrals'
 import { ShopBadges } from '@/components/shops/ShopBadge'
 import { SellerBadge } from '@/components/seller/SellerBadge'
 import { Container } from '@/components/ui/Layout'
@@ -62,8 +64,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
 }
 
-export default async function StorePage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function StorePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ref?: string }> }) {
   const { slug } = await params
+  const ref = (await searchParams).ref
   const supabase = await createClient()
 
   const { data: shop, error } = await supabase
@@ -146,6 +149,10 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
 
   return (
     <div className="bg-white">
+      {ref && REFERRAL_CODE.test(ref) && <div className="mx-auto max-w-6xl px-4 py-2 text-sm text-muted">
+        <ReferralVisit code={ref} shop={slug} />
+        <Link className="underline" href={'/register?ref=' + ref}>Регистрирай се с поканата</Link>
+      </div>}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
 
