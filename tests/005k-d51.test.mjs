@@ -14,7 +14,7 @@ const load = (file, modules = {}) => {
   const exports = {}; new Function('exports', 'require', 'process', code)(exports, n => (n in modules ? modules[n] : require(n)), process); return exports
 }
 const delivery = load('email-delivery')
-const legalMail = load('foundation/legal-mail', { '@/lib/email': {}, '@/lib/email-delivery': delivery })
+const legalMail = load('foundation/legal-mail', { '@/lib/email': {}, '@/lib/email-delivery': delivery, '@/lib/email-budget': load('email-budget', { '@/lib/email-delivery': delivery }) })
 const oc = load('foundation/order-complaints', { '@/lib/foundation/legal-mail': legalMail })
 
 const SHOP = '00000000-0000-0000-0000-0000000000a1', OWNER = '00000000-0000-0000-0000-0000000000b1', BUYER = '00000000-0000-0000-0000-0000000000c1', OTHER = '00000000-0000-0000-0000-0000000000c2'

@@ -7,8 +7,8 @@ import { useRouter } from 'next/navigation'
 export type Field = { name: string; label: string; type?: 'text' | 'textarea' | 'select' | 'number' | 'checkbox' | 'email'; options?: [string, string][]; required?: boolean; max?: number; initial?: string | boolean }
 const input = 'w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-ink'
 
-export function ActionForm({ endpoint, method = 'POST', fields, fixed = {}, submit, success, compact }: {
-  endpoint: string; method?: 'POST' | 'PUT' | 'PATCH'; fields: Field[]; fixed?: Record<string, unknown>; submit: string; success: string; compact?: boolean
+export function ActionForm({ endpoint, method = 'POST', fields, fixed = {}, submit, success, compact, errors }: {
+  endpoint: string; method?: 'POST' | 'PUT' | 'PATCH'; fields: Field[]; fixed?: Record<string, unknown>; submit: string; success: string; compact?: boolean; errors?: Record<string, string>
 }) {
   const router = useRouter()
   const [values, setValues] = useState<Record<string, string | boolean>>(() => Object.fromEntries(fields.map(f => [f.name, f.initial ?? (f.type === 'checkbox' ? false : '')])))
@@ -22,8 +22,7 @@ export function ActionForm({ endpoint, method = 'POST', fields, fixed = {}, subm
       const res = await fetch(endpoint, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
       const data = await res.json().catch(() => ({}))
       if (res.ok) { setMsg({ ok: true, text: success }); router.refresh() }
-      else setMsg({ ok: false, text: res.status === 429 ? 'Твърде много опити. Опитай по-късно.' : res.status === 400 ? 'Провери въведените данни.' : 'Не успяхме да запазим. Опитай отново.' })
-      void data
+      else setMsg({ ok: false, text: (typeof data.error === 'string' && errors?.[data.error]) || (res.status === 429 ? 'Твърде много опити. Опитай по-късно.' : res.status === 400 ? 'Провери въведените данни.' : 'Не успяхме да запазим. Опитай отново.') })
     } catch { setMsg({ ok: false, text: 'Няма връзка. Опитай отново.' }) } finally { setBusy(false) }
   }
   return (

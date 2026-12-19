@@ -9,6 +9,7 @@ import { CASE_STATUS, NOTICE_STATE, REASON_LABELS } from '@/lib/foundation/selle
 import Link from 'next/link'
 import { SellerVerificationConfig } from '@/components/admin/SellerVerificationConfig'
 import { SELLER_DECLARATION_DRAFT } from '@/lib/foundation/seller-declaration-draft'
+import { budgetEnabled } from '@/lib/email-budget'
 
 export const dynamic = 'force-dynamic'
 const when = (v: string | null) => (v ? new Date(v).toLocaleString('bg-BG', { dateStyle: 'short', timeStyle: 'short' }) : '—')
@@ -19,6 +20,15 @@ export default async function AdminSellerVerificationPage() {
   if (!user || !hasMinRole(role, 'operator')) redirect('/admin')
   const enabled = await ruleEnabled('seller_confirmation'), formOn = await ruleEnabled('seller_type_form')
   const admin = createAdminClient()
+  const mailCounts = hasMinRole(role, 'super_admin') ? await Promise.all([
+    admin.from('legal_mail_outbox').select('id', { count: 'exact', head: true }).eq('kind', 'seller_verification').eq('state', 'pending'),
+    admin.from('legal_mail_outbox').select('id', { count: 'exact', head: true }).eq('kind', 'seller_verification').eq('state', 'sent'),
+    admin.from('legal_mail_outbox').select('id', { count: 'exact', head: true }).eq('kind', 'seller_verification').eq('delivery_state', 'delivered'),
+    admin.from('legal_mail_outbox').select('id', { count: 'exact', head: true }).eq('kind', 'seller_verification').or('state.eq.failed,delivery_state.in.(bounced,failed,complained)'),
+  ]) : []
+  const mailReady = process.env.STRIPE_MODE === 'live' && process.env.PRINTINGBG_SELLER_VERIFICATION === 'true'
+    && process.env.PRINTINGBG_LEGAL_MAIL === 'true' && process.env.PRINTINGBG_ENABLE_LEGAL_EMAIL === 'true'
+    && Boolean(process.env.RESEND_WEBHOOK_SECRET && process.env.RESEND_API_KEY) && budgetEnabled()
   const { data: versions } = hasMinRole(role, 'super_admin')
     ? await admin.from('legal_declarations').select('id, version, body, active, created_at').eq('kind', 'seller_type').eq('locale', 'bg').order('version', { ascending: false })
     : { data: [] }
@@ -38,8 +48,10 @@ export default async function AdminSellerVerificationPage() {
       {!enabled && <p className="rounded-xl border border-line bg-white p-5 text-sm text-muted">Правилото „seller_confirmation“ е изключено — процедурата не е активна.</p>}
       {enabled && !formOn && <p className="mb-4 rounded-xl border border-line bg-white p-4 text-sm text-muted">Формата за тип производител (правило „seller_type_form“) е изключена: уведомяване не може да се стартира, защото производителят няма къде да отговори.</p>}
       {enabled && formOn && hasMinRole(role, 'super_admin') && <section className="mb-6 rounded-xl border border-line bg-white p-5"><h2 className="mb-2 font-semibold text-ink">Официално уведомяване</h2>
+        <p className="mb-3 text-sm text-muted">{mailReady ? 'Пощенската конфигурация е готова.' : 'Пощенската конфигурация не е готова. Провери флаговете за проверка и правна поща, бюджета и подписания Resend webhook.'}</p>
+        <p className="mb-3 text-sm text-muted">{mailCounts.some(c => c.error) ? 'Статистиката за доставките е недостъпна.' : ['Чакащи', 'Изпратени', 'Доставени', 'Неуспешни'].map((label, i) => label + ': ' + (mailCounts[i]?.count ?? '—')).join(' · ')}</p>
         <p className="mb-3 text-sm text-muted">Стартира случай и изпраща известие на до 50 производители, които още нямат потвърден статут и отворен случай. Повторно натискане не дублира.</p>
-        <ActionForm endpoint="/api/admin/seller-verification/notify" submit="Уведоми производителите" success="Уведомяването е стартирано." fields={[{ name: 'confirm', label: 'Напиши NOTIFY за потвърждение', required: true }]} /></section>}
+        <ActionForm endpoint="/api/admin/seller-verification/notify" submit="Уведоми производителите" success="Уведомяването е поставено на опашка." errors={{ delivery_policy_required: 'Изискват се 30 дни от потвърдена доставка.', webhook_configuration_required: 'Липсва подписан Resend webhook.', mail_transport_required: 'Липсва Resend конфигурация за изпращане.', seller_verification_disabled: 'Автоматизацията за проверка е изключена.', legal_email_disabled: 'Изпращането на правна поща е изключено.', email_budget_disabled: 'Общият имейл бюджет е изключен.', live_mode_required: 'Production режимът не е активен.', seller_type_form_off: 'Формата за тип производител е изключена.', confirm_required: 'Въведи NOTIFY за потвърждение.' }} fields={[{ name: 'confirm', label: 'Напиши NOTIFY за потвърждение', required: true }]} /></section>}
       {enabled && (cases ?? []).length === 0 && <p className="rounded-xl border border-line bg-white p-5 text-sm text-muted">Няма отворени случаи.</p>}
       <ul className="space-y-5">{(cases ?? []).map(c => (
         <li key={c.id} className="rounded-2xl border border-line bg-white p-5 text-sm shadow-sm">

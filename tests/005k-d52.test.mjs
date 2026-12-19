@@ -13,7 +13,7 @@ const load = (file, modules = {}) => {
   const code = ts.transpileModule(F('src/lib/' + file + '.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText
   const exports = {}; new Function('exports', 'require', 'process', code)(exports, n => (n in modules ? modules[n] : require(n)), process); return exports
 }
-const delivery = load('email-delivery'), legalMail = load('foundation/legal-mail', { '@/lib/email': {}, '@/lib/email-delivery': delivery })
+const delivery = load('email-delivery'), budget = load('email-budget', { '@/lib/email-delivery': delivery }), legalMail = load('foundation/legal-mail', { '@/lib/email': {}, '@/lib/email-delivery': delivery, '@/lib/email-budget': budget })
 const sv = load('foundation/seller-verification', { '@/lib/foundation/legal-mail': legalMail, '@/lib/foundation/rules': { ruleConfig: async () => ({}) } })
 const health = load('billing/health', { '@/lib/service-mail-ready': load('service-mail-ready') })
 const SHOP = '00000000-0000-0000-0000-0000000000a1', SHOP2 = '00000000-0000-0000-0000-0000000000a2', OWNER = '00000000-0000-0000-0000-0000000000b1', OWNER2 = '00000000-0000-0000-0000-0000000000b2', STAFF = '00000000-0000-0000-0000-0000000000f1'

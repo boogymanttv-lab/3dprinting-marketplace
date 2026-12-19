@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { renderLegalMail, sendLegalMail } from '@/lib/email'
 import { guardHoldUntil, mailDailyCap, mailTotalCap, MailDeferred, MailPermanent, recipientAllowed } from '@/lib/email-delivery'
+import { budgetEnabled } from '@/lib/email-budget'
 
 // Mission 005J Phase 4: one outbox for legal e-mails (withdrawal confirmation, safety decisions, terms/restriction notices, complaint answers).
 // Queueing is idempotent by dedupe key. Sending follows the existing worker rules: Live needs PRINTINGBG_ENABLE_LEGAL_EMAIL=true, Sandbox uses a
@@ -20,11 +21,47 @@ export async function ownerEmail(admin: SupabaseClient, shopId: string) {
 }
 
 type Transport = (message: ReturnType<typeof renderLegalMail>, key: string) => Promise<string | void>
-export async function drainLegalMail(admin: SupabaseClient, options: { testTransport?: Transport; limit?: number } = {}) {
+type ClaimedMail = { id: string; to_email: string; subject: string; body: string; attempts: number }
+
+// Keep the existing outbox and shared budget. Lease only seller rows, with
+// a conditional update so concurrent workers cannot claim the same row.
+async function claimSellerMail(admin: SupabaseClient, limit: number): Promise<ClaimedMail[]> {
+  const now = new Date(), iso = now.toISOString()
+  const day = new Date(now); day.setUTCHours(0, 0, 0, 0)
+  const [sent, held, budget] = await Promise.all([
+    admin.from('legal_mail_outbox').select('id', { count: 'exact', head: true }).eq('state', 'sent').gte('sent_at', day.toISOString()),
+    admin.from('legal_mail_outbox').select('id', { count: 'exact', head: true }).eq('state', 'pending').gt('claimed_until', iso),
+    admin.rpc('email_budget_status'),
+  ])
+  if (sent.error || held.error || budget.error || !budget.data) throw new Error('Mail budget unavailable.')
+  const b = budget.data as { daily_used?: number; monthly_used?: number; daily_limit?: number; monthly_limit?: number; external_daily?: number; external_monthly?: number }
+  if (![b.daily_used, b.monthly_used, b.daily_limit, b.monthly_limit, b.external_daily, b.external_monthly].every(Number.isFinite)) throw new Error('Mail budget unavailable.')
+  const capacity = Math.max(0, Math.min(limit, mailDailyCap() - (sent.count ?? 0) - (held.count ?? 0),
+    mailTotalCap() - (b.daily_used ?? 0) - (b.external_daily ?? 0) - (held.count ?? 0),
+    (b.monthly_limit ?? 0) - (b.monthly_used ?? 0) - (b.external_monthly ?? 0)))
+  if (!capacity) return []
+  const candidates = await admin.from('legal_mail_outbox').select('id').eq('kind', 'seller_verification').eq('state', 'pending')
+    .or('hold_until.is.null,hold_until.lt.' + iso).or('claimed_until.is.null,claimed_until.lt.' + iso)
+    .order('created_at').limit(capacity).throwOnError()
+  const rows: ClaimedMail[] = []
+  for (const candidate of candidates.data ?? []) {
+    const lease = new Date(now.getTime() + 5 * 60_000).toISOString()
+    const { data } = await admin.from('legal_mail_outbox').update({ claimed_until: lease }).eq('id', candidate.id)
+      .eq('kind', 'seller_verification').eq('state', 'pending')
+      .or('hold_until.is.null,hold_until.lt.' + iso).or('claimed_until.is.null,claimed_until.lt.' + iso)
+      .select('id,to_email,subject,body,attempts').maybeSingle().throwOnError()
+    if (data) rows.push(data as ClaimedMail)
+  }
+  return rows
+}
+
+export async function drainLegalMail(admin: SupabaseClient, options: { testTransport?: Transport; limit?: number; sellerOnly?: boolean } = {}) {
   const sandbox = process.env.STRIPE_MODE === 'sandbox'
   if (sandbox !== Boolean(options.testTransport) || (!sandbox && (process.env.STRIPE_MODE !== 'live' || process.env.PRINTINGBG_ENABLE_LEGAL_EMAIL !== 'true'))) throw new Error('Legal mail worker mode mismatch.')
   // Atomic claim (005k-03): the database counts today's sent mail and the mail other workers hold, and leases the rows, so concurrent workers share ONE daily budget and never send the same row.
-  const { data } = await admin.rpc('legal_mail_claim', { p_limit: options.limit ?? 10, p_cap: mailDailyCap(), p_total_cap: mailTotalCap() }).throwOnError()
+  if (options.sellerOnly && !sandbox && !budgetEnabled()) throw new Error('Shared email budget must be enabled.')
+  const data = options.sellerOnly ? await claimSellerMail(admin, options.limit ?? 10)
+    : (await admin.rpc('legal_mail_claim', { p_limit: options.limit ?? 10, p_cap: mailDailyCap(), p_total_cap: mailTotalCap() }).throwOnError()).data
   if (!(data ?? []).length) return { sent: 0, testSent: 0, retry: 0, failed: 0, deferred: 0, claimed: 0 }
   const report = { sent: 0, testSent: 0, retry: 0, failed: 0, deferred: 0 }
   let holdUntil: Date | null = null
