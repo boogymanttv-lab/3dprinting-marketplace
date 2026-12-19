@@ -2840,8 +2840,17 @@ Read-only проверката на оригиналната задача пот
 
 [Text API](https://docs.meshy.ai/en/api/v2/text-to-3d), [Image API](https://docs.meshy.ai/en/api/v2/image-to-3d), [Convert API](https://docs.meshy.ai/en/api/v2/convert), [Pricing](https://docs.meshy.ai/en/api/pricing), [Web export](https://docs.meshy.ai/en/webapp/guides/platform/export-formats). BLEND чрез Convert струва 1 кредит. Подготвена е отделна транзакционна резервация с проверка на собственост, срок, бюджет и уникалност. Тя не е приложена и няма активен dispatch. Нужно е одобрение на бизнес правилото и миграцията преди активиране. DXF е описан за web приложението, без потвърден публичен Convert API; автоматично CAD преобразуване на произволна мрежа не е надеждно и не е включено.
 
-`supabase/production/009-05-studio-conversion-reservations.sql` SHA-256 LF `884a21024bb5d247bf8d503ea1405bc0e00a9885ff8c61e0389a0dfdca4cb0cd`. Не е изпълнявана в Production.
+`supabase/production/009-05-studio-conversion-reservations.sql` SHA-256 LF `156084415380d23380533347de0b1c27d8a82c26d051b22712ac0c23c8d8dd59`. Не е изпълнявана в Production.
 
 ### Технически резултати
 
 10 целеви теста PASS, включително PGlite резервации, собственост, лимити, 20 MiB изображение и отказ над лимита, OBJ комплект и ограничен streaming. TypeScript и ESLint на променените файлове PASS. Локалният build компилира и проверява типовете, но изолираната база няма категории; production secrets не са достъпни за локалния Vercel env run. Окончателният Production build се проверява във Vercel преди промотиране.
+
+### Финално публикуване и възстановяване
+
+- GitHub main е синхронизиран с кодов commit `662d59530dfd642df7f72b70b304277a88beaab5` чрез fast-forward push.
+- Vercel Production build PASS, Ready и промотиран към www: `dpl_3mTM9prHreYVXb6NpyjNPDCwcEmp`. Предишна rollback версия `dpl_GSoDvcqZLBs2DPv8pZkDv3WChkZF`.
+- www.3dprintingbg.com/studio връща HTTP 200. Неудостоверена заявка за файл връща HTTP 401.
+- В Production са добавени само метаданните за STL/FBX на съществуващата задача и е премахнат старият им статус unavailable. Останалите полета, включително 30 кредита и финансовият запис, са запазени. Потвърдени са четирите съхранени GLB части.
+- В Chromium оригиналният GLB се визуализира успешно чрез локален read-only proxy към доставчика. Оригиналният STL се изтегли през браузъра с размер 86 714 184 B. Използван е локален интерфейс със синтетична сесия и реални файлове. Удостоверен browser тест през Production акаунта не е изпълнен. Защитената Production доставка изисква вход на собственика.
+- Не са изпълнявани миграции, платени генерации или конвертирания. За BLEND остава отделно одобрение и реализация на контролирано изпълнение и сверяване преди активиране.
