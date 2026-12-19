@@ -7,13 +7,14 @@ do $$ begin
    raise exception 'Expected verified Production project';
  end if;
 end $$;
+-- Preserve audit identifiers across account or shop deletion; ownership is checked by the management RPC.
 create table public.admin_privileges (
- id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id),
- shop_id uuid references public.shops(id), kind text not null check(kind in ('plan','listing_limit','commission','ai','ad')),
+ id uuid primary key default gen_random_uuid(), owner_id uuid not null,
+ shop_id uuid, kind text not null check(kind in ('plan','listing_limit','commission','ai','ad')),
  config jsonb not null, starts_at timestamptz not null default now(), ends_at timestamptz,
  reason text not null check(length(trim(reason)) between 3 and 500),
- created_by uuid not null references auth.users(id), created_at timestamptz not null default now(),
- revoked_at timestamptz, revoked_by uuid references auth.users(id),
+ created_by uuid not null, created_at timestamptz not null default now(),
+ revoked_at timestamptz, revoked_by uuid,
  check(ends_at is null or ends_at>starts_at)
 );
 create index on public.admin_privileges(owner_id,kind,starts_at);
@@ -22,7 +23,7 @@ revoke all on public.admin_privileges from public,anon,authenticated;
 grant select,insert,update on public.admin_privileges to service_role;
 create table public.admin_privilege_history (
  id bigint generated always as identity primary key, privilege_id uuid not null references public.admin_privileges(id),
- actor uuid not null references auth.users(id), action text not null, reason text not null, old_value jsonb, new_value jsonb not null,
+ actor uuid not null, action text not null, reason text not null, old_value jsonb, new_value jsonb not null,
  created_at timestamptz not null default now()
 );
 alter table public.admin_privilege_history enable row level security;
