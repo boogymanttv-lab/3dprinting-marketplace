@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { cronGate, noStore } from '@/lib/cron/auth'
 import { tracked } from '@/lib/billing/scheduler'
 import { manufacturingEnabled } from '@/lib/manufacturing/spec'
+import { cleanStudioInputs } from '@/lib/studio/input-cleanup'
 import { generationEnabled, resumeStudioGenerations } from '@/lib/studio/generation'
 import { reconcileStudioPurchaseStates,resumePaidStudio } from '@/lib/studio/purchase'
 import { runMatching } from '@/lib/manufacturing/server'
@@ -13,7 +14,7 @@ export const maxDuration = 90
 export async function GET(request: Request) {
   // Reuse the existing authenticated hourly schedule; Studio is independently gated.
   if (generationEnabled() && !cronGate(request, { enabled: true })) {
-    try { await resumePaidStudio(); await resumeStudioGenerations(); await reconcileStudioPurchaseStates() } catch { console.error('[studio] resume unavailable') }
+    try { await resumePaidStudio(); await resumeStudioGenerations(); await reconcileStudioPurchaseStates(); await cleanStudioInputs() } catch { console.error('[studio] resume unavailable') }
     if (!manufacturingEnabled()) return NextResponse.json({ studio: 'checked' }, { headers: noStore })
   }
   const denied = cronGate(request, { enabled: manufacturingEnabled() })

@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { DEFAULT_MESHY_OPTIONS,parseMeshyOptions,type MeshyOptions } from './meshy-options'
 
 export type ProviderTask = {id:string;status:'PENDING'|'IN_PROGRESS'|'SUCCEEDED'|'FAILED'|'CANCELED';progress:number;consumed_credits?:number;expires_at?:number;finished_at?:number;
-  output?:{model_urls?:Record<string,string>;texture_urls?:Record<string,string|null>[]}}
+  output?:{model_urls?:Record<string,string>;texture_urls?:Record<string,string|null>[]};model_urls?:Record<string,string>;texture_urls?:Record<string,string|null>[]}
 export type GenerationInput = {kind:'text';prompt:string}|{kind:'image';imageDataUri:string}
 export interface ModelProvider {
   create(input:GenerationInput,authorization:{paidAndReserved:true}|{adminAndReserved:true},options?:MeshyOptions):Promise<ProviderTask>
@@ -16,7 +16,7 @@ const taskId=/^[a-zA-Z0-9_-]{1,128}$/
 function task(value:unknown):ProviderTask {
   const t=value as ProviderTask
   if(!t||typeof t.id!=='string'||!taskId.test(t.id)||!['PENDING','IN_PROGRESS','SUCCEEDED','FAILED','CANCELED'].includes(t.status))throw new Error('Invalid provider response')
-  return {...t,progress:Number.isFinite(t.progress)?Math.max(0,Math.min(100,t.progress)):0}
+  return {...t,output:{...t.output,model_urls:t.output?.model_urls??t.model_urls,texture_urls:t.output?.texture_urls??t.texture_urls},progress:Number.isFinite(t.progress)?Math.max(0,Math.min(100,t.progress)):0}
 }
 function createdTask(value:unknown):ProviderTask {
   const result=(value as {result?:unknown})?.result
@@ -47,7 +47,7 @@ export const meshy:ModelProvider={
       return createdTask(await call('/v2/text-to-3d','POST',{...body,prompt:input.prompt}))
     }
     if(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(input.imageDataUri)||input.imageDataUri.length>7_100_000)throw new Error('Invalid image')
-    return createdTask(await call('/v1/image-to-3d','POST',{...body,image_url:input.imageDataUri}))
+    return createdTask(await call('/v2/image-to-3d','POST',{...body,image_url:input.imageDataUri}))
   },
   async get(id){if(!taskId.test(id))throw new Error('Invalid task');return task(await call('/v2/tasks/'+id,'GET'))},
   async cancelPending(id){if(!taskId.test(id))throw new Error('Invalid task');await call('/v2/tasks/'+id,'DELETE')}

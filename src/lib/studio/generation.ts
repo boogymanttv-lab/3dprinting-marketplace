@@ -73,7 +73,10 @@ async function applyTask(id:string,owner:string,t:ProviderTask,options:MeshyOpti
   const expires=t.expires_at
   if(!Number.isSafeInteger(expires)||!Number.isSafeInteger(t.finished_at)||!t.output?.model_urls?.glb)throw new Error('Missing result metadata')
   const files:Record<string,string>={}
-  for(const [name,url] of Object.entries(t.output.model_urls))if(url&&/^(glb|obj|stl|3mf|fbx|usdz)$/.test(name))files[name]='provider:'+name
+  for(const [name,url] of Object.entries(t.output.model_urls))if(url&&/^(glb|obj|mtl|stl|3mf|fbx|usdz)$/.test(name))files[name]='provider:'+name
+  for(const [i,set] of (t.output?.texture_urls??[]).slice(0,8).entries())for(const [kind,url] of Object.entries(set))
+    if(url&&/^(base_color|metallic|roughness|normal|metallic_roughness|emission)$/.test(kind))files['texture_'+i+'_'+kind]='provider:texture_'+i+'_'+kind
+  if(files.obj&&!files.mtl)delete files.obj
   const sizes:Record<string,number>={provider_expires_at:expires!,provider_finished_at:t.finished_at!}
   const {error}=await admin.from('studio_operations').update({state:'succeeded',provider_status:'SUCCEEDED',provider_progress:100,consumed_credits:credits,...costPatch,result_files:files,result_sizes:sizes,result_unavailable:[],result_path:null,result_claimed:false})
     .eq('id',id).eq('state','running').is('deleted_at',null).eq('result_claimed',false)
@@ -98,9 +101,17 @@ export async function generationView(owner:string,id?:string){
   if(id)q=q.eq('id',id)
   const {data,error}=await q.order('created_at',{ascending:false}).limit(id?1:50)
   if(error)throw new Error('unavailable')
-  return (data??[]).map(o=>({id:o.id,project:o.project_id,state:o.state,status:o.provider_status,progress:o.provider_progress,
-    expiresAt:o.result_sizes?.provider_expires_at??null,stage:o.state==='succeeded'&&o.result_sizes?.provider_expires_at&&o.result_sizes.provider_expires_at<=Date.now()?'expired':recoverableStudioResult(o)?'retry':o.state==='succeeded'?'ready':o.state==='failed'?'failed':o.provider_status==='SUCCEEDED'?(o.result_claimed&&Date.now()-Date.parse(o.result_claimed_at)<300000?'saving':o.result_claimed_at||!Object.keys(o.result_files??{}).length?'retry':'preparing'):o.state==='reserved'||o.provider_status==='PENDING'?'queued':'generating',
-    recoverable:recoverableStudioResult(o),files:o.state==='succeeded'?Object.keys(o.result_files??{}).filter(name=>!name.includes('.part.')):[],sizes:o.result_sizes??{},partial:Boolean(o.result_unavailable?.length),created:o.created_at}))
+  return (data??[]).map(o=>{
+    const expires=o.result_sizes?.provider_expires_at
+    const providerExpired=Number.isSafeInteger(expires)&&expires<=Date.now()
+    const files=o.state==='succeeded'?Object.entries(o.result_files??{})
+      .filter(([name,path])=>!name.includes('.part.')&&(!providerExpired||!String(path).startsWith('provider:'))).map(([name])=>name):[]
+    const hasProvider=files.some(name=>String(o.result_files?.[name]).startsWith('provider:'))
+    return {id:o.id,project:o.project_id,state:o.state,status:o.provider_status,progress:o.provider_progress,
+      tier:o.generation_options?.tier??null,expiresAt:hasProvider?expires??null:null,
+      stage:o.state==='succeeded'&&providerExpired&&!files.length?'expired':recoverableStudioResult(o)?'retry':o.state==='succeeded'?'ready':o.state==='failed'?'failed':o.provider_status==='SUCCEEDED'?(o.result_claimed&&Date.now()-Date.parse(o.result_claimed_at)<300000?'saving':o.result_claimed_at||!Object.keys(o.result_files??{}).length?'retry':'preparing'):o.state==='reserved'||o.provider_status==='PENDING'?'queued':'generating',
+      recoverable:recoverableStudioResult(o),files,sizes:o.result_sizes??{},partial:Boolean(o.result_unavailable?.length),created:o.created_at}
+  })
 }
 
 /** Resume completed provider tasks even when the owner has closed the Studio. */

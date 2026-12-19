@@ -19,7 +19,7 @@ test('admin reservations require server role, configured costs and shared budget
   const db=new PGlite()
   try{
     await db.exec("create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users(id uuid primary key); create table public.profiles(id uuid primary key,role text,is_deactivated boolean); create function auth.uid() returns uuid language sql stable as 'select null::uuid'; create table public.billing_documents(id uuid primary key default gen_random_uuid(),shop_id uuid not null,doc_type text not null,status text not null default 'draft',gross_cents integer not null default 0,related_document_id uuid references public.billing_documents(id),period_start date not null,period_end date not null); create schema storage; create table storage.objects(bucket_id text,name text); alter table storage.objects enable row level security; create table public.request_files(id uuid primary key default gen_random_uuid(),request_id uuid,owner_id uuid,kind text,ext text,name text,bytes integer,path text unique,state text default 'pending'); create function public.request_file_register(uuid,uuid,text,text,text,integer,text) returns uuid language plpgsql as $$ declare k uuid; begin insert into public.request_files(request_id,owner_id,kind,ext,name,bytes,path) values($1,$2,$3,$4,$5,$6,$7) returning id into k;return k;end $$; set \"printingbg.supabase_project_ref\"='gyzjiwuaczfjrkztwjzm';")
-    for(const f of ['009-01-ai-studio.sql','009-02-meshy-studio-revision.sql','009-03-studio-platform-payments.sql','009-04-studio-admin-generation.sql'])
+    for(const f of ['009-01-ai-studio.sql','009-02-meshy-studio-revision.sql','009-03-studio-platform-payments.sql','009-04-studio-admin-generation.sql','009-05-studio-conversion-reservations.sql'])
       await db.exec(await read('supabase/production/'+f))
     const q=(s,p=[])=>db.query(s,p)
     const a='00000000-0000-4000-8000-000000000001',u='00000000-0000-4000-8000-000000000002',k='00000000-0000-4000-8000-000000000003',k2='00000000-0000-4000-8000-000000000004'
@@ -42,6 +42,16 @@ test('admin reservations require server role, configured costs and shared budget
     assert.equal((await q('select studio_admin_claim($1,$2) v',[r.id,a])).rows[0].v,true)
     assert.equal((await q('select studio_admin_claim($1,$2) v',[r.id,a])).rows[0].v,false)
     assert.equal((await q("select has_function_privilege('authenticated','public.studio_admin_reserve(uuid,uuid,uuid,text,text[])','execute') v")).rows[0].v,false)
+    await q("update studio_operations set state='succeeded',provider_task='original',result_sizes=jsonb_build_object('provider_expires_at',9999999999999::bigint) where id=$1",[r.id])
+    const blend=(owner,key)=>q('select studio_reserve_blend($1,$2,$3) id',[owner,r.id,key])
+    await assert.rejects(blend(u,k2))
+    const conversion=(await blend(a,k2)).rows[0].id
+    assert.equal((await blend(a,k2)).rows[0].id,conversion)
+    assert.equal((await blend(a,'00000000-0000-4000-8000-000000000005')).rows[0].id,conversion)
+    assert.equal((await q('select reserved_credits from studio_conversion_reservations where operation_id=$1',[conversion])).rows[0].reserved_credits,1)
+    assert.equal((await q("select has_function_privilege('authenticated','public.studio_reserve_blend(uuid,uuid,uuid)','execute') v")).rows[0].v,false)
+    await q("update studio_operations set result_sizes=jsonb_build_object('provider_expires_at',1) where id=$1",[r.id])
+    await assert.rejects(blend(a,k2))
     await q("update profiles set is_deactivated=true where id=$1",[a])
     await assert.rejects(reserve())
     await q("select studio_allocate($1,'Image','','image','{}','png',20971520)",[u])
@@ -83,7 +93,7 @@ test('admin provider requires generation and terms, paid path still requires bil
   const t=await meshy.create({kind:'image',imageDataUri:'data:image/png;base64,AAAA'},{adminAndReserved:true},
     {...options.DEFAULT_MESHY_OPTIONS,formats:[...options.MESHY_FORMATS]})
   assert.equal(t.id,'task-1');assert.equal(t.status,'PENDING')
-  assert.ok(calls[0].url.endsWith('/openapi/v1/image-to-3d'))
+  assert.ok(calls[0].url.endsWith('/openapi/v2/image-to-3d'))
   assert.equal(JSON.parse(calls[0].init.body).target_formats.length,6)
   env.MESHY_STUDIO_GENERATION_ENABLED='false'
   await assert.rejects(meshy.create({kind:'text',prompt:'cube'},{adminAndReserved:true}))
@@ -144,7 +154,7 @@ test('stored formats can be downloaded repeatedly only by their owner',async()=>
   const admin={from:()=>query,storage:{from:()=>({createSignedUrl:async(path,ttl,opts)=>{
     signed.push({path,ttl,opts});return {data:{signedUrl:'https://example.test/file'}}
   },createSignedUrls:async paths=>({data:paths.map(path=>({path,signedUrl:'https://example.test/part'}))})})}}
-  const {GET}=compile(await read('src/app/api/studio/generations/[id]/file/route.ts'),{'@/lib/studio/providers':{meshy:{}},'@/lib/studio/glb':compile(await read('src/lib/studio/glb.ts')),'@/lib/studio/server':{
+  const {GET}=compile(await read('src/app/api/studio/generations/[id]/file/route.ts'),{'@/lib/studio/asset-stream':{},'@/lib/studio/obj-bundle':{},'@/lib/studio/providers':{meshy:{}},'@/lib/studio/glb':compile(await read('src/lib/studio/glb.ts')),'@/lib/studio/server':{
     studioContext:async()=>loggedIn?{user:{id:owner},admin}:null,UUID:/^[0-9a-f-]{36}$/,
     reply:(body,status=200)=>({body,status})
   }})

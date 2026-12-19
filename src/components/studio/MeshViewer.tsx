@@ -4,6 +4,21 @@ import { STUDIO_GLB_LIMIT,validateGlb } from '@/lib/studio/glb'
 type View='iso'|'front'|'side'|'top'
 type Controls={update:(view:View,wire:boolean,textures:boolean)=>void;reset:()=>void}
 const button='rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50'
+function disposeModel(root:import('three').Object3D,extra:Iterable<import('three').Texture|null>=[]){
+  const geometries=new Set<import('three').BufferGeometry>(),materials=new Set<import('three').Material>()
+  root.traverse(o=>{const m=o as import('three').Mesh
+    if(m.geometry)geometries.add(m.geometry)
+    for(const a of Array.isArray(m.material)?m.material:[m.material])if(a)materials.add(a)
+  })
+  const textures=new Set<import('three').Texture>()
+  for(const t of extra)if(t)textures.add(t)
+  for(const m of materials){
+    for(const v of Object.values(m))if(v&&typeof v==='object'&&'isTexture' in v&&v.isTexture)textures.add(v as import('three').Texture)
+    m.dispose()
+  }
+  for(const t of textures){t.dispose();if(typeof ImageBitmap!=='undefined'&&t.source?.data instanceof ImageBitmap)t.source.data.close()}
+  for(const g of geometries)g.dispose()
+}
 export default function MeshViewer({url}:{url:string}){
   const host=useRef<HTMLDivElement>(null), api=useRef<Controls|null>(null), panel=useRef<HTMLElement>(null)
   const [view,setView]=useState<View>('iso'),[wire,setWire]=useState(false),[textures,setTextures]=useState(true)
@@ -26,7 +41,8 @@ export default function MeshViewer({url}:{url:string}){
         const manager=new THREE.LoadingManager()
         manager.setURLModifier(u=>{if(!/^(blob:|data:)/i.test(u))throw new Error('Външен ресурс.');return u})
         const gltf=await new GLTFLoader(manager).parseAsync(buffer,'')
-        if(disposed||!host.current){gltf.scene.traverse(o=>{const m=o as import('three').Mesh;m.geometry?.dispose();for(const a of Array.isArray(m.material)?m.material:[m.material])a?.dispose()});return}
+        cleanup=()=>disposeModel(gltf.scene)
+        if(disposed||!host.current){cleanup();return}
         const scene=new THREE.Scene();scene.background=new THREE.Color(0xebe8f6)
         const root=new THREE.Group(),box=new THREE.Box3().setFromObject(gltf.scene),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3())
         const radius=size.length()/2
@@ -65,12 +81,8 @@ export default function MeshViewer({url}:{url:string}){
         api.current={update,reset:()=>{previous=undefined;update('iso',current.current.wire,current.current.textures)}}
         cleanup=()=>{
           api.current=null;observer.disconnect();controls.removeEventListener('change',render);controls.dispose()
-          const texturesToDispose=new Set<import('three').Texture>(),materials=new Set<import('three').Material>()
-          gltf.scene.traverse(o=>{const m=o as import('three').Mesh;m.geometry?.dispose()
-            for(const a of Array.isArray(m.material)?m.material:[m.material])if(a)materials.add(a)})
-          for(const m of materials){for(const v of Object.values(m))if(v instanceof THREE.Texture)texturesToDispose.add(v);m.dispose()}
-          for(const t of maps.values())if(t)texturesToDispose.add(t)
-          texturesToDispose.forEach(t=>t.dispose());renderer.dispose()
+          disposeModel(gltf.scene,maps.values())
+          renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove()
         }
         resize();update(current.current.view,current.current.wire,current.current.textures);setReady(true);setState('')
       }catch(e){if(!disposed){cleanup();setState(e instanceof Error?e.message:'Прегледът е недостъпен.');setReady(false)}}

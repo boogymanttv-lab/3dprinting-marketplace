@@ -13,7 +13,7 @@ export const studioPaymentsEnabled=()=>process.env.STUDIO_BILLING_ENABLED==='tru
 // New public purchases require separate confirmation of the provider agreement. Existing paid work still dispatches.
 export const studioPublicCheckoutEnabled=()=>studioPaymentsEnabled() && process.env.STUDIO_PUBLIC_WHITE_LABEL_APPROVED==='true'
 export const TIERS=['standard','premium','ultra'] as const
-export const FORMATS=['glb','stl','3mf','fbx'] as const
+export { MESHY_FORMATS as FORMATS } from './meshy-options'
 export function estimatedCredits(texture:boolean,resolution:string,textureResolution='2k'){
   return 20+(texture?10+(textureResolution==='8k'?5:0):0)+(resolution==='standard'?0:5)
 }
