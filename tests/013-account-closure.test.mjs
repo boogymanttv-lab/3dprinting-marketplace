@@ -48,6 +48,10 @@ test('closure blocks old tokens and preserves synthetic trading and billing reco
       set printingbg.supabase_project_ref='gyzjiwuaczfjrkztwjzm';
     `)
     await db.exec(await readFile('supabase/production/013-02-admin-account-closure.sql','utf8'))
+    await db.exec('alter role authenticator reset pgrst.db_pre_request')
+    await db.exec(await readFile('supabase/production/013-03-account-closure-public-hook.sql','utf8'))
+    await db.exec('set role anon; select admin_account_token_check(); reset role')
+    await db.exec('set role service_role; select admin_account_token_check(); reset role')
     await db.exec(`
       insert into auth.users(id,role,raw_app_meta_data) values ('${actor}','authenticated','{}'),('${subject}','authenticated','{}'),
         ('${system}','authenticated','{"system_account":true}');
