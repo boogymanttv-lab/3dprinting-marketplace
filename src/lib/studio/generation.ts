@@ -2,6 +2,7 @@ import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { meshy,type GenerationInput,type ProviderTask } from './providers'
 import { parseMeshyOptions,type MeshyOptions } from './meshy-options'
+import { studioUsage } from './finance'
 
 export const generationEnabled = () => process.env.MESHY_STUDIO_GENERATION_ENABLED==='true' && process.env.STUDIO_PROVIDER_TERMS_CONFIRMED==='true' && Boolean(process.env.MESHY_API_KEY)
 
@@ -47,23 +48,24 @@ export async function syncGeneration(id:string,owner?:string,force=false):Promis
     if(ce||!claim)return
   }
   const t=await meshy.get(op.provider_task)
+  if(t.id!==op.provider_task)throw new Error('Task mismatch')
   await applyTask(op.id,op.owner_id,t,parseMeshyOptions(op.generation_options))
 }
 async function applyTask(id:string,owner:string,t:ProviderTask,options:MeshyOptions|null){
   const admin=createAdminClient()
   if(!options)throw new Error('options')
-  const {data:costOp}=await admin.from('studio_operations').select('credit_unit_cost_micros,result_sizes,result_unavailable').eq('id',id).maybeSingle()
-  const credits=Number.isSafeInteger(t.consumed_credits)&&Number(t.consumed_credits)>=0?Number(t.consumed_credits):null
-  const cost=credits!==null&&costOp?.credit_unit_cost_micros?credits*costOp.credit_unit_cost_micros:null
-  const costPatch=cost!==null?{actual_cost_micros:cost}:{}
+  const {data:costOp}=await admin.from('studio_operations').select('credit_unit_cost_micros,actual_cost_micros,consumed_credits').eq('id',id).maybeSingle().throwOnError()
+  const usage=studioUsage(t,costOp?.credit_unit_cost_micros)
+  const costPatch=costOp?.actual_cost_micros == null &&
+    (costOp?.consumed_credits == null || costOp.consumed_credits === usage.consumed_credits) ? usage : {}
   if(t.status==='FAILED'||t.status==='CANCELED'){
-    const {error}=await admin.from('studio_operations').update({state:'failed',provider_status:t.status,provider_progress:t.progress,consumed_credits:credits,...costPatch})
+    const {error}=await admin.from('studio_operations').update({state:'failed',provider_status:t.status,provider_progress:t.progress,...costPatch})
       .eq('id',id).eq('state','running').eq('result_claimed',false).or('provider_status.is.null,provider_status.neq.SUCCEEDED')
     if(error)throw new Error('update')
     return
   }
   if(t.status!=='SUCCEEDED'){
-    let update=admin.from('studio_operations').update({provider_status:t.status,provider_progress:t.progress,consumed_credits:credits,...costPatch})
+    let update=admin.from('studio_operations').update({provider_status:t.status,provider_progress:t.progress})
       .eq('id',id).eq('state','running').eq('result_claimed',false).or('provider_status.is.null,provider_status.neq.SUCCEEDED')
     if(t.status==='PENDING')update=update.or('provider_status.is.null,provider_status.eq.PENDING')
     const {error}=await update
@@ -78,7 +80,7 @@ async function applyTask(id:string,owner:string,t:ProviderTask,options:MeshyOpti
     if(url&&/^(base_color|metallic|roughness|normal|metallic_roughness|emission)$/.test(kind))files['texture_'+i+'_'+kind]='provider:texture_'+i+'_'+kind
   if(files.obj&&!files.mtl)delete files.obj
   const sizes:Record<string,number>={provider_expires_at:expires!,provider_finished_at:t.finished_at!}
-  const {error}=await admin.from('studio_operations').update({state:'succeeded',provider_status:'SUCCEEDED',provider_progress:100,consumed_credits:credits,...costPatch,result_files:files,result_sizes:sizes,result_unavailable:[],result_path:null,result_claimed:false})
+  const {error}=await admin.from('studio_operations').update({state:'succeeded',provider_status:'SUCCEEDED',provider_progress:100,...costPatch,result_files:files,result_sizes:sizes,result_unavailable:[],result_path:null,result_claimed:false})
     .eq('id',id).eq('state','running').is('deleted_at',null).eq('result_claimed',false)
   if(error)throw new Error('update')
 }

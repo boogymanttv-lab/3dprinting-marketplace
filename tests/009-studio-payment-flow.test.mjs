@@ -14,12 +14,12 @@ async function fixture(fail=false){
   const id='00000000-0000-4000-8000-000000000001',owner='00000000-0000-4000-8000-000000000002'
   const p={id,owner_id:owner,project_id:'project',price_cents:149,session_id:'cs_test_fixture',payment_intent_id:null,
     operation_id:null,state:'checkout_pending',options:{model:'meshy-7.5',texture:true,resolution:'standard',formats:['glb']}}
-  const op={id:'operation',state:'reserved'},project={id:'project',owner_id:owner,mode:'text',description:'Cube',moderation:'approved'}
+  const op={id:'operation',state:'reserved',credit_unit_cost_micros:null},project={id:'project',owner_id:owner,mode:'text',description:'Cube',moderation:'approved'}
   const calls={provider:0,refund:0,checkout:0,params:null}
-  const tables={studio_purchases:p,studio_operations:op,studio_projects:project,studio_provider_settings:{provider:'meshy',enabled:true}}
+  const tables={studio_purchases:p,studio_operations:op,studio_projects:project,studio_provider_settings:{provider:'meshy',enabled:true,credit_unit_cost_micros:18685}}
   class Query{
     constructor(table){this.table=table;this.filters=[]}
-    select(){return this} eq(k,v){this.filters.push([k,v]);return this}
+    select(){return this} eq(k,v){this.filters.push([k,v]);return this} is(k,v){return this.eq(k,v)}
     update(v){this.patch=v;return this} or(){return this}
     result(){const row=tables[this.table];if(!row||this.filters.some(([k,v])=>row[k]!==v))return {data:null,error:null}
       if(this.patch)Object.assign(row,this.patch)
@@ -67,6 +67,7 @@ test('verified payment dispatches once; unpaid and mismatched sessions do not',a
   await assert.rejects(f.mod.handleStudioEvent(f.ctx,f.event));assert.equal(f.calls.provider,0)
   f.session.amount_total=149;await f.mod.handleStudioEvent(f.ctx,f.event);await f.mod.handleStudioEvent(f.ctx,f.event)
   assert.equal(f.calls.provider,1);assert.equal(f.p.state,'running');assert.equal(f.op.provider_task,'task_fixture')
+  assert.equal(f.op.credit_unit_cost_micros,18685)
 })
 test('uncertain provider request is held for review and never retried',async()=>{
   const f=await fixture(true)

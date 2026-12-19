@@ -1,4 +1,5 @@
 import 'server-only'
+import { studioOpenReserve } from './financial-center'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { catalogPlan } from '../plans/catalog'
 import type { FinancialRow, StudioExpense, SubscriptionCoverage } from './financial-center'
@@ -68,7 +69,8 @@ export async function financialCenterData(db: SupabaseClient) {
     const o = p.operation_id ? ops.get(p.operation_id) : undefined
     rows.push({ key:p.payment_intent_id, aliases:[p.charge_id], kind:'studio', at:p.paid_at, customer:customer(p.owner_id),
       service:'AI Studio · ' + p.label, gross:p.price_cents, refund:p.refunded_cents, stripeFee:p.stripe_fee_cents,
-      actualCost:o?.actual_cost_micros == null ? null : o.actual_cost_micros / 10000, reserved:p.reserved_cents,
+      actualCost:o?.actual_cost_micros == null ? null : o.actual_cost_micros / 10000,
+      reserved:studioOpenReserve(o?.state,o?.actual_cost_micros,p.reserved_cents),
       credits:o?.consumed_credits ?? null, gmv:null, status:p.state + (o ? ' / ' + o.state : ''),
       reconcile:p.stripe_fee_cents == null || o?.actual_cost_micros == null || p.state === 'review' ||
         (p.state === 'running' && o?.state === 'succeeded'), stripeRef:p.payment_intent_id,
@@ -103,7 +105,7 @@ export async function financialCenterData(db: SupabaseClient) {
   }
   const expenses: StudioExpense[] = operations.filter(o => !linkedOps.has(o.id) && o.state !== 'reserved')
     .map(o => ({ id:o.id, at:o.created_at, actualCost:o.actual_cost_micros == null ? null : o.actual_cost_micros / 10000,
-      reserved:o.reserved_cents, credits:o.consumed_credits, administrative:o.administrative, status:o.state }))
+      reserved:studioOpenReserve(o.state,o.actual_cost_micros,o.reserved_cents), credits:o.consumed_credits, administrative:o.administrative, status:o.state }))
   const pending = [...purchases.filter(p => !p.paid_at && !['expired','refunded','failed'].includes(p.state)).map(p => p.created_at),
     ...checkouts.filter(c => c.state === 'pending' && liveCheckout(c)).map(c => c.created_at)]
   return { rows, expenses, coverage, docs, pending, subscriptionStates:subscriptions }

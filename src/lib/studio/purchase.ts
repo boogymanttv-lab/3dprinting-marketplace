@@ -25,7 +25,7 @@ export async function publicTiers(administrative=false){
     a.from('studio_price_tiers').select('tier,label,price_cents,model,cost_cents,max_credits,texture,resolution,texture_resolution').eq('enabled',true)
   ])
   if(error||!cfg?.enabled||!cfg.budget_cents||!cfg.daily_cents||!cfg.monthly_cents||!cfg.user_daily_limit||!cfg.max_concurrent
-    ||(administrative&&!cfg.credit_unit_cost_micros))return []
+    ||!cfg.credit_unit_cost_micros)return []
   return (tiers??[]).filter(t=>(administrative||t.price_cents>0)&&t.cost_cents>0&&
     t.max_credits>=estimatedCredits(t.texture,t.resolution,t.texture_resolution)&&cfg.allowed_models.includes(t.model)&&
     (!administrative||t.max_credits*cfg.credit_unit_cost_micros<=t.cost_cents*10000))
@@ -38,6 +38,8 @@ export async function beginStudioCheckout(owner:string,project:string,key:string
   check(studioPublicCheckoutEnabled(),409,'Услугата не е активирана.')
   const ctx=await billing()
   const a=ctx.admin
+  const {data:cfg,error:configError}=await a.from('studio_provider_settings').select('credit_unit_cost_micros').eq('provider','meshy').maybeSingle()
+  check(!configError&&cfg?.credit_unit_cost_micros,409,'Покупката временно е недостъпна.')
   const {data:raw,error}=await a.rpc('studio_purchase_reserve',{p_owner:owner,p_project:project,p_key:key,p_tier:tier,p_formats:formats})
   const p=Array.isArray(raw)?raw[0]:raw
   check(!error&&p?.id,409,'Покупката е недостъпна или бюджетът е изчерпан.')
@@ -81,8 +83,8 @@ export async function dispatchStudioPurchase(ctx:BillingContext,id:string){
   if(!studioPaymentsEnabled())return
   const p=await purchase(ctx,id)
   if(!p||p.state!=='paid'||!p.operation_id)return
-  const {data:cfg,error:ce}=await ctx.admin.from('studio_provider_settings').select('enabled').eq('provider','meshy').maybeSingle()
-  if(ce||!cfg?.enabled)return
+  const {data:cfg,error:ce}=await ctx.admin.from('studio_provider_settings').select('enabled,credit_unit_cost_micros').eq('provider','meshy').maybeSingle()
+  if(ce||!cfg?.enabled||!cfg.credit_unit_cost_micros)return
   const options=parseMeshyOptions(p.options)
   if(!options)return
   // Validate inputs before claiming; no provider request has been made yet.
@@ -92,6 +94,8 @@ export async function dispatchStudioPurchase(ctx:BillingContext,id:string){
   if(error||!claimed)return
   let input:Parameters<typeof meshy.create>[0]
   try{
+    await ctx.admin.from('studio_operations').update({credit_unit_cost_micros:cfg.credit_unit_cost_micros})
+      .eq('id',p.operation_id).eq('state','running').is('credit_unit_cost_micros',null).throwOnError()
     if(pe||!project||project.archived_at||project.moderation==='rejected')throw new Error()
     if(project.mode==='text'&&project.description.trim())input={kind:'text',prompt:project.description}
     else if(project.mode==='image'&&project.state==='ready'&&project.path&&project.ext)input=await imageInput(project.path,project.ext)

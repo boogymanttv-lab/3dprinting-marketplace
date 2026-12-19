@@ -60,9 +60,9 @@ export default async function FinancialCenter({ searchParams }: { searchParams: 
   const exportUrl = '/api/admin/financial-center/export?' + query({ section:'transactions', page:'' }).split('?')[1]
   const cards = [
     ['Брутни приходи',money(s.gross)], ['След възстановявания',money(s.afterRefunds)],
-    ['Потвърдени Stripe такси',s.feeMissing ? money(s.fees) + ' · частично' : money(s.fees)],
-    ['AI разход · потвърден',s.costMissing ? money(s.costs) + ' · частично' : money(s.costs)],
-    ['AI резерв · прогнозен',money(s.reserved)], ['Оперативен резултат',money(s.net)],
+    ['Потвърдени Stripe такси',s.feeMissing === s.rows.length && s.feeMissing > 0 ? money(null) : s.feeMissing ? money(s.fees) + ' · частично' : money(s.fees)],
+    ['Разпределена AI себестойност',s.costMissing ? money(s.costs) + ' · частично' : money(s.costs)],
+    ['Отворен AI резерв',money(s.reserved)], ['Оперативен резултат',money(s.net)],
     ['Платени транзакции',String(s.rows.length)], ['Активни платени абонаменти',String(recurring.count)],
     ['MRR към края на периода',money(recurring.mrr)], ['Marketplace GMV',money(s.gmv)],
     ['За сверяване в периода',String(s.pending)], ['Незавършени операции',String(data.pending.filter(v => Date.parse(v) >= range.from && Date.parse(v) < range.to).length)],
@@ -92,6 +92,7 @@ export default async function FinancialCenter({ searchParams }: { searchParams: 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{cards.map(([label,value]) => <div key={label} className="rounded-2xl border border-line bg-white p-4">
         <p className="text-sm text-muted">{label}</p><p className="mt-2 text-xl font-semibold text-ink">{value}</p></div>)}</div>
       <p className="text-sm text-muted">Оперативният резултат изключва данъци и останалите оперативни разходи. Липсващите такси, възстановявания и действителни разходи изискват сверяване. Stripe балансът и банковите изплащания са отделни величини.</p>
+      <p className="text-sm text-muted">AI себестойността разпределя абонаментния разход по отчетените кредити и запазената ставка в EUR за всяка операция. Плащането за абонамента към доставчика се отчита отделно.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-2xl border border-line bg-white p-5"><h2 className="font-semibold">Приходи по направления</h2>
           {revenueKinds.map(k => <div key={k} className="mt-4"><div className="flex justify-between gap-2 text-sm"><span>{revenueLabels[k]}</span><span>{money(s.kinds[k])}</span></div>
@@ -128,7 +129,7 @@ export default async function FinancialCenter({ searchParams }: { searchParams: 
       {(section === 'studio' || section === 'expenses') && expenses.map(e => <article key={e.id} className="rounded-xl border border-line p-4 text-sm">
         <strong>{e.administrative ? 'Административна генерация' : 'Studio операция'}</strong>
         <p className="text-muted">{date(e.at)} · {e.status}</p>
-        <p>Кредити {e.credits ?? 'Очаква сверяване'} · Разход {money(e.actualCost)} · Резерв {money(e.reserved)}</p>
+        <p>Кредити {e.credits ?? 'Очаква сверяване'} · Разпределена себестойност {money(e.actualCost)} · Отворен резерв {money(e.reserved)}</p>
       </article>)}
       <div className="space-y-3">{shown.map(r => <article key={r.key} className="rounded-xl border border-line p-4 text-sm">
         <div className="flex flex-wrap justify-between gap-2"><strong>{r.service}</strong><span>{money(r.gross)}</span></div>
@@ -136,7 +137,7 @@ export default async function FinancialCenter({ searchParams }: { searchParams: 
         <div className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
           <span>Stripe такса: {money(r.stripeFee)}</span><span>Възстановено: {money(r.refund)}</span>
           <span>Нетно преди данъци: {money(r.refund == null || r.stripeFee == null || r.actualCost == null ? null : r.gross-r.refund-r.stripeFee-r.actualCost)}</span>
-          {r.kind==='studio' && <><span>Кредити: {r.credits ?? 'Очаква сверяване'}</span><span>Разход: {money(r.actualCost)}</span><span>Резерв: {money(r.reserved)}</span></>}
+          {r.kind==='studio' && <><span>Платена клиентска генерация</span><span>Кредити: {r.credits ?? 'Очаква сверяване'}</span><span>Разпределена себестойност: {money(r.actualCost)}</span><span>Отворен резерв: {money(r.reserved)}</span></>}
           {r.gmv != null && <span>GMV: {money(r.gmv)}</span>}
           <span>Сверяване: {r.reconcile ? 'Очаква' : 'Записано'}</span>
         </div>

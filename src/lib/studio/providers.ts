@@ -2,7 +2,7 @@ import 'server-only'
 import { timingSafeEqual } from 'node:crypto'
 import { DEFAULT_MESHY_OPTIONS,parseMeshyOptions,type MeshyOptions } from './meshy-options'
 
-export type ProviderTask = {id:string;status:'PENDING'|'IN_PROGRESS'|'SUCCEEDED'|'FAILED'|'CANCELED';progress:number;consumed_credits?:number;expires_at?:number;finished_at?:number;
+export type ProviderTask = {id:string;status:'PENDING'|'IN_PROGRESS'|'SUCCEEDED'|'FAILED'|'CANCELED';progress:number;consumed_credits?:number|null;expires_at?:number;finished_at?:number;
   output?:{model_urls?:Record<string,string>;texture_urls?:Record<string,string|null>[]};model_urls?:Record<string,string>;texture_urls?:Record<string,string|null>[]}
 export type GenerationInput = {kind:'text';prompt:string}|{kind:'image';imageDataUri:string}
 export interface ModelProvider {

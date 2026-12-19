@@ -15,6 +15,10 @@ export type FinancialRow = {
 export type SubscriptionCoverage = { ref: string; created: number; until: number; plan: string }
 export type StudioExpense = { at: string; actualCost: number | null; reserved: number | null; id?:string; credits?:number|null; administrative?:boolean; status?:string }
 
+export function studioOpenReserve(state: string | undefined, costMicros: number | null | undefined, reserved: number | null) {
+  return (state === 'succeeded' || state === 'failed') && costMicros != null ? 0 : reserved
+}
+
 const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit' })
 export const sofiaDay = (d: Date) => dayFormat.format(d)
 const addDays = (day: string, n: number) => new Date(Date.parse(day + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10)
