@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const post = await getPublishedPost(slug)
   if (!post) return { title: 'Статията не е намерена', robots: { index: false, follow: false } }
 
-  const image = post.cover_url ?? '/og-image.png'
+  const image = post.cover_url ?? '/og-image.png?v=1'
   return {
     title: post.title,
     description: post.excerpt,

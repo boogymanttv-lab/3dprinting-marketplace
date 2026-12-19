@@ -48,7 +48,7 @@ test('contract template retains four plans, safe personalization, brand and unsu
   for (const plan of ['Free','Build','Build Pro','Business']) assert.ok(result.html.includes(plan))
   assert.match(result.html,/18\.12\.2026/)
   assert.match(result.html,/18\.01\.2027/)
-  assert.match(result.html,/icon-192\.png/)
+  assert.match(result.html,/\/brand\/v1\/light-logo-transparent-600\.png/)
   assert.match(result.html,/data-email-cta/)
   assert.doesNotMatch(result.html,/\{\{(?:start|end|current_limit|future_limit|affected)\}\}/)
   assert.doesNotMatch(result.body_text,/<table|<p>/)

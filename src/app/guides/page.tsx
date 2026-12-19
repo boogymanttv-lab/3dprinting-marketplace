@@ -8,7 +8,7 @@ import { ArrowUpRight, BookOpen } from 'lucide-react'
 export const metadata: Metadata = {
   title: 'Ръководства за 3D печат', description: 'Практически ръководства за материали, технологии и заявки за 3D печат.',
   alternates: { canonical: '/guides' },
-  openGraph: { title: 'Ръководства за 3D печат', description: 'Материали и технологии за 3D печат.', url: '/guides', images: ['/og-image.png'] },
+  openGraph: { title: 'Ръководства за 3D печат', description: 'Материали и технологии за 3D печат.', url: '/guides', images: ['/og-image.png?v=1'] },
 }
 export default function Guides() {
   return <>

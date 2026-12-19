@@ -12,7 +12,7 @@ const load = (file, modules = {}) => {
   const exports = {}; new Function('exports', 'require', code)(exports, n => (n in modules ? modules[n] : require(n))); return exports
 }
 const fonts = load('billing/fonts/noto'), fmt = load('billing/invoice-format')
-const pdf = load('billing/pdf', { './fonts/noto': fonts, './invoice-format': fmt })
+const pdf = load('billing/pdf', { './fonts/noto': fonts, './invoice-format': fmt, '../brand':load('brand') })
 const rec = load('billing/reconcile', { './ledger': {} })
 
 test('PDF: valid, deterministic, archived bytes verifiable by hash, Cyrillic and credit-note link rendered', async () => {

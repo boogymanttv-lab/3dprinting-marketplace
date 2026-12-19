@@ -14,8 +14,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!guide) return { robots: { index: false, follow: false } }
   const url = `${base}/guides/${slug}`
   return { title: guide.title, description: guide.description, alternates: { canonical: url },
-    openGraph: { type: 'article', title: guide.title, description: guide.description, url, images: [`${base}/og-image.png`] },
-    twitter: { card: 'summary_large_image', title: guide.title, description: guide.description, images: [`${base}/og-image.png`] } }
+    openGraph: { type: 'article', title: guide.title, description: guide.description, url, images: [`${base}/og-image.png?v=1`] },
+    twitter: { card: 'summary_large_image', title: guide.title, description: guide.description, images: [`${base}/og-image.png?v=1`] } }
 }
 export default async function Guide({ params }: Props) {
   const { slug } = await params

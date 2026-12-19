@@ -71,9 +71,9 @@ export async function generateMetadata({ params, searchParams }: {
       description,
       url,
       type: 'website',
-      images: [{ url: '/og-image.png', width: 1200, height: 630, alt: '3DPrintingBG' }],
+      images: [{ url: '/og-image.png?v=1', width: 1200, height: 630, alt: '3DPrintingBG' }],
     },
-    twitter: { card: 'summary_large_image', title, description, images: ['/og-image.png'] },
+    twitter: { card: 'summary_large_image', title, description, images: ['/og-image.png?v=1'] },
   }
 }
 

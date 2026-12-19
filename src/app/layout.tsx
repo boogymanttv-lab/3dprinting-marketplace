@@ -1,4 +1,5 @@
 import { SUPPORT_EMAIL } from '@/lib/support'
+import { BRAND } from '@/lib/brand'
 import type { Metadata, Viewport } from 'next'
 import { Suspense } from 'react'
 import { Montserrat, IBM_Plex_Mono } from 'next/font/google'
@@ -44,13 +45,13 @@ export const metadata: Metadata = {
     siteName: '3DPrintingBG',
     locale: 'bg_BG',
     type: 'website',
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: '3DPrintingBG' }],
+    images: [{ url: BRAND.socialImage, width: 1200, height: 630, alt: '3DPrintingBG' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: '3DPrintingBG',
     description: 'Маркетплейс за 3D принтиране в България',
-    images: ['/og-image.png'],
+    images: [BRAND.socialImage],
   },
 }
 
@@ -66,7 +67,7 @@ const organizationJsonLd = {
   name: '3DPrintingBG',
   alternateName: '3D Printing BG',
   url: SITE_URL,
-  logo: `${SITE_URL}/icon-512.png`,
+  logo: `${SITE_URL}${BRAND.lightLogo}`,
   description: 'Маркетплейс за 3D принтиране в България — филамент, принтери и 3D принтирани продукти от независими продавачи.',
   // Добави тук линкове към официални Facebook/Instagram страници, когато ги направиш:
   // sameAs: ['https://www.facebook.com/3dprintingbg', 'https://www.instagram.com/3dprintingbg'],

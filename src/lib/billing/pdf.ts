@@ -3,6 +3,8 @@ import { PDFDocument, rgb, type PDFFont } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
 import { NOTO_LATIN_400, NOTO_CYRILLIC_400, NOTO_LATIN_700, NOTO_CYRILLIC_700 } from './fonts/noto'
 import { eur } from './invoice-format'
+import { readFile } from 'node:fs/promises'
+import { BRAND } from '../brand'
 
 // Mission 005J Phase 3b: PDF of an ISSUED document, built only from its immutable snapshot (numbers, parties, lines, amounts).
 // No legal wording is invented: the tax regime is printed as configured, and a regime that is not confirmed says so.
@@ -25,6 +27,13 @@ export async function renderDocumentPdf(d: PdfDoc): Promise<Uint8Array> {
   const f = { l4: await pdf.embedFont(b64(NOTO_LATIN_400), { subset: true }), c4: await pdf.embedFont(b64(NOTO_CYRILLIC_400), { subset: true }),
     l7: await pdf.embedFont(b64(NOTO_LATIN_700), { subset: true }), c7: await pdf.embedFont(b64(NOTO_CYRILLIC_700), { subset: true }) }
   let page = pdf.addPage([595.28, 841.89]); let y = 800
+  // Keep the original rendering for previously issued documents without an archived PDF.
+  if (new Date(d.issued_at).getTime() >= Date.parse('2026-12-19T15:00:00Z')) {
+    const logo = await pdf.embedPng(await readFile(BRAND.pdfLogo))
+    const logoSize = logo.scaleToFit(155, 37)
+    page.drawImage(logo, { x: 50, y: y - logoSize.height, ...logoSize })
+    y -= logoSize.height + 24
+  }
   const text = (s: string, x: number, size = 10, bold = false, color = rgb(0.12, 0.08, 0)) => {
     let cx = x
     for (const run of (s.match(/[\u0400-\u04FF]+|[^\u0400-\u04FF]+/g) ?? [])) {

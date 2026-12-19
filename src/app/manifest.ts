@@ -18,16 +18,16 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ['shopping', 'business'],
     prefer_related_applications: false,
     icons: [
-      { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
-      { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: '/icon-192.png?v=1', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icon-512.png?v=1', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icon-maskable-192.png?v=1', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+      { src: '/icon-maskable-512.png?v=1', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     shortcuts: [
-      { name: 'Начало', url: '/', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }] },
-      { name: 'Магазини', url: '/stores', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }] },
-      { name: 'Нова обява', url: '/dashboard/listings/new', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }] },
-      { name: 'Моите поръчки', url: '/dashboard/my-orders', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+      { name: 'Начало', url: '/', icons: [{ src: '/icon-192.png?v=1', sizes: '192x192', type: 'image/png' }] },
+      { name: 'Магазини', url: '/stores', icons: [{ src: '/icon-192.png?v=1', sizes: '192x192', type: 'image/png' }] },
+      { name: 'Нова обява', url: '/dashboard/listings/new', icons: [{ src: '/icon-192.png?v=1', sizes: '192x192', type: 'image/png' }] },
+      { name: 'Моите поръчки', url: '/dashboard/my-orders', icons: [{ src: '/icon-192.png?v=1', sizes: '192x192', type: 'image/png' }] },
     ],
   }
 }

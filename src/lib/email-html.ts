@@ -1,4 +1,5 @@
 import sanitizeHtml from 'sanitize-html'
+import { BRAND } from './brand'
 import { EMAIL_HTML_PREFIX, escapeCampaignText, renderCampaignBody, CAMPAIGN_BODY_LIMIT } from './marketing-content'
 
 const tags = ['p','br','div','span','h1','h2','h3','h4','strong','b','em','i','u','ul','ol','li','table','thead','tbody','tr','th','td','a','hr','blockquote','img']
@@ -28,7 +29,7 @@ function safeUrl(value?: string) {
 function allowedImage(value?: string) {
   const u = safeUrl(value)
   if (!u || u.search || u.hash) return false
-  if (u.origin === 'https://www.3dprintingbg.com' && /^\/icon-(192|512)\.png$/.test(u.pathname)) return true
+  if (u.origin === 'https://www.3dprintingbg.com' && (/^\/icon-(192|512)\.png$/.test(u.pathname) || u.href === BRAND.emailLogo)) return true
   const origin = process.env.NEXT_PUBLIC_SUPABASE_URL
   return Boolean(origin && u.origin === origin && /^\/storage\/v1\/object\/public\/(ad-images|listing-images|shop-images)\/[^%]+\.(png|jpe?g|webp)$/i.test(u.pathname))
 }
@@ -93,8 +94,7 @@ export function emailFrame(subject: string, fragment: string) {
 <body style="margin:0;padding:0;background:#f4f3ef;font-family:Arial,Helvetica,sans-serif;color:#252525">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;background:#f4f3ef"><tr><td align="center" style="padding:20px 8px">
 <table role="presentation" width="620" cellspacing="0" cellpadding="0" style="width:100%;max-width:620px;border-collapse:collapse;background:#ffffff;border:1px solid #e1dfd9"><tr><td style="padding:22px 24px 24px">
-<table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse"><tr><td style="padding:0 10px 12px 0;vertical-align:middle"><img src="https://www.3dprintingbg.com/icon-192.png" width="36" height="36" alt="" style="display:block;border:0"></td>
-<td style="padding:0 0 12px;vertical-align:middle;font-size:20px;font-weight:bold;color:#111111">3DPrinting<span style="color:#99743a">BG</span></td></tr></table>
+<table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse"><tr><td style="padding:0 0 12px"><img src="${BRAND.emailLogo}" width="220" height="51" alt="${BRAND.name}" style="display:block;border:0;width:220px;height:auto"></td></tr></table>
 <div style="border-top:2px solid #b5975d;margin:0 0 16px"></div>
 <h1 style="margin:0 0 14px;font-size:24px;line-height:1.3;color:#111111">${title}</h1>
 ${fragment}<!--email-footer-->
