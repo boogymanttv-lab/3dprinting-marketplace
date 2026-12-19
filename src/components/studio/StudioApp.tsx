@@ -4,13 +4,14 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Box, Layers3, Type, ImagePlus, Sparkles, History, CreditCard, ShieldCheck, SlidersHorizontal, FileBox, ArrowRight, MoreHorizontal, X } from 'lucide-react'
+import HolographicStage from './HolographicStage'
 import StudioViewportEmpty from './StudioViewportEmpty'
 import StudioDownloadMenu from './StudioDownloadMenu'
 import { STUDIO_GLB_LIMIT,STUDIO_GLB_PART_BYTES } from '@/lib/studio/glb'
 import { uploadStudioImage } from '@/lib/studio/resumable-upload'
 type Tier={id:string;label:string;price:number|null;resolution:string;texture:boolean;textureResolution:string|null;pbr:boolean}
 type Purchase={id:string;project:string;label:string;price:number;state:string;refund:string|null;operation:string|null;created:string}
-const MeshViewer=dynamic(()=>import('./MeshViewer'),{ssr:false,loading:()=> <p>Зареждане на визуализатора…</p>})
+const MeshViewer=dynamic(()=>import('./MeshViewer'),{ssr:false,loading:()=> <HolographicStage title="Зареждаме GLB модела"/>})
 const LegacyViewer=dynamic(()=>import('./StudioViewer'),{ssr:false})
 type Project={id:string;title:string;description:string;mode:string;ext:string|null;state:string}
 type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];sizes:Record<string,number>;partial:boolean;created:string;stage:string;recoverable:boolean;expiresAt?:number|null;tier?:string|null}
@@ -40,31 +41,24 @@ async function resultUrl(file:{url?:string;parts?:string[];bytes?:number},signal
   }
   return URL.createObjectURL(new Blob(blobs,{type:'model/gltf-binary'}))
 }
-function ViewportProgress({generation}:{generation:Generation}){
-  const percentage=typeof generation.progress==='number'?generation.progress:null
-  const processing=['preparing','saving','retry'].includes(generation.stage)
-  const title=stageLabels[generation.stage]??'Обработка'
-  return <div role="status" className="flex min-h-80 flex-col items-center justify-center gap-4 rounded-xl bg-[#f3efff] p-6 text-center text-[#45217f]">
-    {generation.stage!=='failed'&&<div className="relative grid size-32 place-items-center rounded-full" style={{background:'conic-gradient(#7242cf '+(percentage??0)+'%, #e5daf9 0)'}}>
-      <div className="grid size-28 place-items-center rounded-full bg-[#f3efff] text-3xl font-semibold">{percentage===null?<Sparkles aria-hidden="true"/>:percentage+'%'}</div>
-    </div>}
-    <p className="text-lg font-semibold">{processing?'Подготвяме файловете':title}</p>
-    {processing&&generation.stage!=='preparing'&&<p className="text-sm">{title}</p>}
-    {generation.stage==='ready'&&<p className="text-sm">Зареждаме визуализацията.</p>}
-  </div>
-}
 export default function StudioApp(){
   const [config,setConfig]=useState<Config|null>(null),[projects,setProjects]=useState<Project[]>([])
   const [mode,setMode]=useState<'text'|'image'>('text'),[prompt,setPrompt]=useState(''),[file,setFile]=useState<File|null>(null)
   const [imageUrl,setImageUrl]=useState(''),[tier,setTier]=useState('standard'),[uploadProgress,setUploadProgress]=useState<number|null>(null),[dragging,setDragging]=useState(false)
   const fileInput=useRef<HTMLInputElement>(null)
   const [consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
-  const [selectedId,setSelected]=useState<string|null|undefined>(undefined),[modelUrl,setModelUrl]=useState(''),[legacy,setLegacy]=useState<File|null>(null)
+  const [selectedId,setSelected]=useState<string|null|undefined>(undefined),[legacy,setLegacy]=useState<File|null>(null)
   const [signedIn,setSignedIn]=useState(false),[legacyLink,setLegacyLink]=useState('')
   const purchaseId=config&&typeof window!=='undefined'?new URLSearchParams(window.location.search).get('purchase'):null
-  const selected=selectedId===undefined?(config?.purchases.find(p=>p.id===purchaseId)?.operation??config?.generations.find(g=>g.state==='running')?.id??null):selectedId
-  const previewRequested=useRef(false)
+  const selected=selectedId===undefined?(config?.purchases.find(p=>p.id===purchaseId)?.operation??null):selectedId
   const [previewRevision,setPreviewRevision]=useState(0)
+  const [pollError,setPollError]=useState<{id:string;revision:number;text:string}|null>(null)
+  const navigation=useRef(0)
+  function selectGeneration(id:string|null){
+    navigation.current++
+    setSelected(id);setLegacy(null);setLegacyLink('')
+    try{if(id)sessionStorage.setItem('studio-preview',id);else sessionStorage.removeItem('studio-preview')}catch{/* optional restore */}
+  }
   const [now,setNow]=useState(()=>Date.now())
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(timer)},[])
   const pending=useRef<{project:string;key:string}|null>(null)
@@ -81,6 +75,14 @@ export default function StudioApp(){
     Promise.all([json('/api/studio/generations'),json('/api/studio/projects')]).then(([c,p])=>{
       if(!active)return
       setConfig(c);setProjects(p.projects);setSignedIn(true)
+      if(!new URLSearchParams(window.location.search).has('purchase')){
+        let saved:string|null=null
+        try{saved=sessionStorage.getItem('studio-preview')}catch{/* optional restore */}
+        const initial=(c.generations as Generation[]).find(g=>g.id===saved)?saved:
+          (c.generations as Generation[]).find(g=>['running','reserved'].includes(g.state)||g.recoverable)?.id??null
+        setSelected(current=>current===undefined?initial:current)
+        if(initial)try{sessionStorage.setItem('studio-preview',initial)}catch{/* optional restore */}
+      }
       if(c.tiers.length)setTier(t=>c.tiers.some((x:Tier)=>x.id===t)?t:c.tiers[0].id)
     }).catch(()=>{if(active)setSignedIn(false)})
     return()=>{active=false}
@@ -124,61 +126,104 @@ export default function StudioApp(){
       if(!pending.current)pending.current={project:await createProject(),key:crypto.randomUUID()}
       if(config.canGenerateDirect){
         const g=await json('/api/studio/admin-generate',post({projectId:pending.current.project,requestKey:pending.current.key,tier,externalConsent:true}))
-        previewRequested.current=true;setSelected(g.id);setModelUrl('');pending.current=null;await refresh()
+        pending.current=null;await refresh();selectGeneration(g.id)
       }else{
         const g=await json('/api/studio/checkout',post({projectId:pending.current.project,requestKey:pending.current.key,tier,externalConsent:true}))
         window.location.assign(g.url)
       }
     }catch(e){setMessage((e as Error).message);await refresh()}finally{setBusy(false)}
   }
-  const poll=useCallback(async(id:string,signal?:AbortSignal)=>{
-    try{
-      const {generation:g}=await json('/api/studio/generations/'+id,{signal})
-      if(!g||signal?.aborted)return false
-      setConfig(c=>c?{...c,generations:c.generations.map(x=>x.id===id?g:x)}:c)
-      if(previewRequested.current&&g.stage!=='expired'&&g.state==='succeeded'&&g.files.includes('glb')){
-        const f=await json('/api/studio/generations/'+id+'/file?name=glb',{signal})
-        const url=await resultUrl(f,signal)
-        if(signal?.aborted){if(url.startsWith('blob:'))URL.revokeObjectURL(url)}else setModelUrl(url)
-      }
-      return g.state==='running'||g.state==='reserved'||g.recoverable
-    }catch{if(signal?.aborted)return false;setMessage('Статусът временно е недостъпен.');return true}
-  },[])
   useEffect(()=>{
     if(!selected)return
     const controller=new AbortController()
     let timer:ReturnType<typeof setTimeout>|undefined
-    const tick=async()=>{const running=await poll(selected,controller.signal);if(!controller.signal.aborted&&running)timer=setTimeout(()=>void tick(),8000)}
-    void tick();return()=>{controller.abort();if(timer)clearTimeout(timer)}
-  },[selected,poll,previewRevision])
-  useEffect(()=>()=>{if(modelUrl.startsWith('blob:'))URL.revokeObjectURL(modelUrl)},[modelUrl])
+    let failures=0, preparingSince=0
+    const schedule=()=>{timer=setTimeout(()=>void tick(),8000)}
+    async function tick(){
+      try{
+        const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(65000)])
+        const {generation:g}=await json('/api/studio/generations/'+selected,{signal}) as {generation:Generation}
+        if(controller.signal.aborted)return
+        if(!g||g.id!==selected)throw new Error('Invalid generation')
+        failures=0
+        setConfig(c=>c?{...c,generations:c.generations.some(x=>x.id===g.id)?
+          c.generations.map(x=>x.id===g.id?g:x):[g,...c.generations]}:c)
+        if(g.stage==='expired'||(g.state==='succeeded'&&g.files.includes('glb')))return
+        if(g.status==='SUCCEEDED'||g.progress===100||g.recoverable){
+          preparingSince ||= Date.now()
+          if(Date.now()-preparingSince>=300000){
+            setPollError({id:g.id,revision:previewRevision,text:'Файловете временно са недостъпни. Провери отново съществуващия резултат.'})
+            return
+          }
+        }
+        if(g.state==='running'||g.state==='reserved'||g.recoverable)schedule()
+      }catch{
+        if(controller.signal.aborted)return
+        if(++failures<3)schedule()
+        else if(selected)setPollError({id:selected,revision:previewRevision,text:'Статусът временно е недостъпен.'})
+      }
+    }
+    void tick()
+    return()=>{controller.abort();if(timer)clearTimeout(timer)}
+  },[selected,previewRevision])
+  const loadPreview=useCallback(async(signal:AbortSignal)=>{
+    const file=await json('/api/studio/generations/'+selected+'/file?name=glb',{signal})
+    const url=await resultUrl(file,signal)
+    try{
+      const response=await fetch(url,{signal,credentials:url.startsWith('/api/studio/')?'same-origin':'omit',referrerPolicy:'no-referrer'})
+      if(!response.ok||Number(response.headers.get('content-length')??0)>STUDIO_GLB_LIMIT)throw new Error('GLB unavailable')
+      const reader=response.body?.getReader()
+      if(!reader)throw new Error('GLB unavailable')
+      const chunks:Uint8Array<ArrayBuffer>[]=[]
+      let size=0
+      try{
+        while(true){
+          const {done,value}=await reader.read()
+          if(done)break
+          size+=value.byteLength
+          if(size>STUDIO_GLB_LIMIT){await reader.cancel();throw new Error('GLB too large')}
+          chunks.push(value)
+        }
+      }finally{reader.releaseLock()}
+      return new Blob(chunks).arrayBuffer()
+    }finally{if(url.startsWith('blob:'))URL.revokeObjectURL(url)}
+  },[selected])
   async function download(id:string,name:string){
     try{const f=await json('/api/studio/generations/'+id+'/file?download=1&name='+encodeURIComponent(name));const url=await resultUrl(f);const a=document.createElement('a');a.href=url;a.download=f.filename??('model.'+name);a.rel='noopener';a.click();if(url.startsWith('blob:'))setTimeout(()=>URL.revokeObjectURL(url),60000)}
     catch{setMessage('Файлът е недостъпен.')}
   }
   async function cancel(id:string){
     if(!confirm('Да отменя ли чакащата задача? Започналите задачи не могат да се отменят.'))return
-    try{await json('/api/studio/generations/'+id,post({action:'cancel'}));await refresh();await poll(id)}
+    try{await json('/api/studio/generations/'+id,post({action:'cancel'}));await refresh();setPreviewRevision(n=>n+1)}
     catch(e){setMessage((e as Error).message)}
   }
   async function remove(project:string){
     if(!confirm('Да премахна ли проекта и генерираните файлове? Свързаните производствени файлове се запазват.'))return
     try{const d=await json('/api/studio/projects',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:project})})
-      setSelected(null);setModelUrl('');setMessage(d.cleanupPending?'Проектът е премахнат. Почистването на файловете изисква проверка.':'Проектът е премахнат.');await refresh()}
+      selectGeneration(null);setMessage(d.cleanupPending?'Проектът е премахнат. Почистването на файловете изисква проверка.':'Проектът е премахнат.');await refresh()}
     catch(e){setMessage((e as Error).message)}
   }
   async function openLegacy(p:Project){
-    setSelected(null);setModelUrl('');setLegacy(null);setLegacyLink('')
+    selectGeneration(null)
+    const request=navigation.current
     try{
       const f=await json('/api/studio/projects/'+p.id+'/file')
+      if(navigation.current!==request)return
       setLegacyLink(f.url)
       if(['stl','obj','3mf'].includes(f.ext)){
         const res=await fetch(f.url);if(!res.ok)throw Error()
-        setLegacy(new File([await res.blob()],p.id+'.'+f.ext))
+        const blob=await res.blob()
+        if(navigation.current===request)setLegacy(new File([blob],p.id+'.'+f.ext))
       }
     }catch{setMessage('Запазеният файл е недостъпен.')}
   }
   const chosen=config?.generations.find(g=>g.id===selected)
+  const canPreview=chosen?.stage!=='expired'&&chosen?.state==='succeeded'&&chosen.files.includes('glb')
+  const previewError=pollError?.id===selected&&pollError?.revision===previewRevision?pollError.text:null
+  const missingPreview=chosen?.state==='succeeded'&&chosen.stage!=='expired'&&!chosen.recoverable&&!canPreview
+  const stage=chosen?.progress===100&&chosen.stage==='generating'?'preparing':chosen?.stage
+  const status=missingPreview?'Няма GLB файл за интерактивен преглед.':previewError??(stage?stageLabels[stage]:'Изчакваме задача')
+  const preparing=stage==='preparing'||stage==='saving'||stage==='retry'
   const enabled=Boolean(config?.tiers.some(t=>t.id===tier))
   const price=config?.tiers.find(t=>t.id===tier)?.price
   const money=(c:number)=>new Intl.NumberFormat('bg-BG',{style:'currency',currency:'EUR'}).format(c/100)
@@ -248,7 +293,7 @@ export default function StudioApp(){
             {!expired&&remaining!==null&&<p className="text-xs text-muted">Временни файлове: до {remaining} ч.</p>}
           </div>
           <div className="flex min-w-0 flex-wrap items-start gap-2">
-            <button type="button" className={btn} disabled={expired||g.state==='failed'} onClick={()=>{previewRequested.current=true;setSelected(g.id);setPreviewRevision(n=>n+1);setModelUrl('');setLegacy(null);setLegacyLink('')}}>Преглед</button>
+            <button type="button" className={btn} disabled={expired||g.state==='failed'} onClick={()=>{if(selected!==g.id)selectGeneration(g.id)}}>Преглед</button>
           {!expired&&<StudioDownloadMenu files={g.files} sizes={g.sizes} onDownload={f=>void download(g.id,f)}/>}
           </div>
           <details className="min-w-0"><summary className="cursor-pointer text-xs text-muted">Оригинално описание</summary><p className="mt-2 whitespace-pre-wrap break-words text-sm">{project?.description||'Няма текстово описание.'}</p></details>
@@ -257,11 +302,14 @@ export default function StudioApp(){
     </section>
       </section>
       <section className="min-w-0 space-y-3 rounded-xl border border-line p-4"><h2 className="flex items-center gap-2 text-xl font-semibold"><Box size={20} className="text-gold"/> 3D визуализатор</h2>
-        {modelUrl?<MeshViewer key={modelUrl} url={modelUrl}/>:legacy?<LegacyViewer file={legacy} onAnalysis={analysis}/>:chosen?<ViewportProgress generation={chosen}/>:<StudioViewportEmpty/>}
-        {chosen?.stage==='expired'&&<p role="status">Срокът за изтегляне е изтекъл.</p>}
+        {canPreview?<MeshViewer key={selected} loadPreview={loadPreview}/>:legacy?<LegacyViewer file={legacy} onAnalysis={analysis}/>:selected?
+          <HolographicStage title={status} progress={chosen?.stage==='generating'&&stage==='generating'?chosen.progress:null}
+            detail={preparing&&!previewError&&chosen?.status==='SUCCEEDED'?'Генерацията приключи успешно.':undefined}
+            quiet={Boolean(previewError||missingPreview||stage==='failed'||stage==='expired')}
+            onRetry={previewError?()=>setPreviewRevision(n=>n+1):undefined}/>:<StudioViewportEmpty/>}
         {chosen?.expiresAt&&chosen.stage!=='expired'&&<p className="text-xs text-muted">Временни файлове до {new Date(chosen.expiresAt).toLocaleString('bg-BG',{timeZone:'Europe/Sofia'})}</p>}
         {chosen?.stage!=='expired'&&chosen&&<StudioDownloadMenu files={chosen.files} sizes={chosen.sizes} onDownload={f=>void download(chosen.id,f)}/>}
-        {modelUrl&&<button type="button" className={btn} onClick={()=>{previewRequested.current=false;setSelected(null);setModelUrl('')}}><X size={16}/> Затвори модела</button>}
+        {selected&&<button type="button" className={btn} onClick={()=>selectGeneration(null)}><X size={16}/> Затвори модела</button>}
         {chosen?.partial&&<p className="text-xs text-muted">Част от файловете надвишават лимита за съхранение и са недостъпни.</p>}
         {chosen?.state==='running'&&chosen.status==='PENDING'&&<button className={btn} onClick={()=>void cancel(chosen.id)}>Отмени чакаща задача</button>}
         {legacyLink&&<a className="text-sm underline" href={legacyLink} target="_blank" rel="noopener noreferrer">Отвори запазения файл</a>}
