@@ -92,3 +92,18 @@ python scripts/redesign-preview.py --build
 ### Ограничения
 
 Не са извършвани реални плащания, AI генерации, Production SQL, deployment или push. Реални Stripe и доставчически операции остават за отделно разрешена среда. Предишните ограничения за пълните ролеви процеси и външните интеграции остават в сила. Техническият worktree е оставен непокътнат.
+
+## Premium Violet — Final Production Release
+
+**19.12.2026 — SQL PASS, публикуване BLOCKED.** Release кодът е интегриран локално в `redesign/premium-marketplace`. Публикуването и промотирането не са извършени.
+
+- Implementation commit `73ecddaf30f02cd4234277badc20d4ba0e3d75a7`; документация `7be1ec0f50239621dbf79238cd7046d69e12b574`. Remote main при проверката `bc9cde3f0ed3fb677664020db86da633b02c5b13`. Fast-forward push е блокиран от автоматичната проверка заради липса на отделно одобрение за точния commit.
+- Production `gyzjiwuaczfjrkztwjzm`, TLS verify-full, read-only preflight PASS. Базовите Studio и 005J зависимости са налични. Хешовете съвпадат с одобрените LF версии.
+- 009-02 `710835fd9b9ecf1b49eb304bf8a2e508e40ecb66d53bc8f41ad626306e8c21c0` — приложена транзакционно, каталожна проверка PASS. RLS е активна; новите функции са изпълними само от service_role.
+- 009-03 `5caa042a0eddd91caed6b1b39a8c6cc3372c443d43e7f881884b625fa80e18ed` — приложена транзакционно, каталожна проверка PASS. Двете нови таблици имат RLS, функциите са ограничени до service_role, защитата за документи е активна. Няма активирани или оценени тарифи и няма покупки.
+- Нов EFS-криптиран database snapshot: `C:\Users\welle\3DPrintingBG-Backup-20261219-030042-release009`. Размер 2 998 942 bytes, SHA-256 `e231a1cea145459c76a6f8bbc597e471f264e67fa3240a10363f2eccd0051f8e`. SHA-256, TOC и агрегатите са проверени. Архивът остава извън Git.
+- Предишен каноничен deployment и rollback цел `dpl_292BKwhHsduifsYrdahpuHg7EAfP` — Ready, www alias потвърден чрез Vercel inspect. Нов deployment ID още няма.
+- Петте Studio флага са зададени и проверени като `false` в Production. Наличието на API ключ е потвърдено. Webhook secret присъства в списъка на Vercel, стойността не е достъпна чрез CLI и не е проверена. Не са активирани тарифи или AI операции.
+- Локално: 17 целеви теста, TypeScript, ESLint, build и Chromium desktop/mobile PASS. Браузърните Studio проверки използват синтетични API отговори.
+- Не са изпращани официални имейли, не е стартиран гратисен период и не са извършвани плащания от тази процедура. Реални генерации, цени, финансово одобрение и условия на доставчика остават изключени до отделно решение.
+- След разрешение за точния commit остава fast-forward push, защитен Vercel Production build със skip-domain, проверка и промотиране към www. Публичните маршрути и новите API след промотиране остават за проверка. Не повтаряйте миграциите.
