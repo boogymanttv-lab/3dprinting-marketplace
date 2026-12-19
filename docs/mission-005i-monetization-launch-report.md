@@ -2792,3 +2792,30 @@ GitHub push BLOCKED — Git Credential Manager не завърши входа. �
 - Проверки PASS: 23 целеви теста преди финалната UI промяна, 8 теста за Studio след нея, TypeScript, ESLint на променените файлове, Vercel production build и HTTP 200 на /studio. Няма нова платена генерация. Реална нова генерация през новия streaming маршрут не е тествана.
 - GitHub main: 5ee9928523ac03ca6fd7aa24a3e028048d228f88. Vercel Production: dpl_2YjEhEipEt8CTJNgzSH1ZksLZNJz, Ready, потвърден към www. Предишен deployment dpl_CybFV1nGiPE2Tr8xSJtCrBrzPqcu.
 - Ограничения. Оригиналният дракон е възстановен по описаната по-горе процедура и вече има запазени GLB части. Не са променяни плащания, бюджети, тарифи или SQL. Автоматичното почистване на временни входни изображения при успешно генериране не е добавено; съществува почистване при изтриване на проект.
+## FINAL LIVE MONETIZATION — V1 RELEASE
+
+19.12.2026. Production deployment dpl_J8snBBR4Taq1VNohgLC3aaKhVrYw е Ready и е присвоен на www. Предишен deployment dpl_2YjEhEipEt8CTJNgzSH1ZksLZNJz е точката за връщане. Build commit 4b52ff0cadab793a6125546d3505200a0e051a79.
+
+### Реално състояние
+
+| Канал | Статус и доказателство |
+| --- | --- |
+| Абонаменти | LIVE ACTIVE по конфигурация. Четирите оферти са одобрени; Build 4,99, Build Pro 9,90 и Business 24,90 EUR са проверени като активни месечни Live цени с очакваните продукти. Порталът позволява прекратяване и промяна на платежния метод. |
+| Реклама | LIVE ACTIVE по конфигурация. Седем позиции са разрешени с публикувани цени и капацитет; продажбите са включени. Модерацията и проверката на плащането остават активни. |
+| Marketplace / Connect | LIVE ACTIVE за допустимите магазини. Live акаунтът има charges и payouts enabled; двата webhook endpoint-а са enabled. Проверки за Connect и комисионата остават в съществуващия код. |
+| AI Studio | LIVE ACTIVE по конфигурация и потвърждение от собственика за публичната интеграция. Тарифи 1,49 / 2,49 / 3,49 EUR и бюджети са запазени. Не е стартирана нова генерация. |
+| Известия и финансов отчет | LIVE ACTIVE по флагове за платежни известия, reconciliation и health. Преди активирането нямаше чакащи paid-order имейли и изтекли нови абонаменти. |
+| Официални фактури | BLOCKED. Липсва billing_settings.issuer, няма включен потвърден tax_regime и commission_invoicing е изключено. В администраторската счетоводна конфигурация въведете потвърдените име, адрес, данъчен идентификатор, приложим режим и номерация след счетоводна проверка. Не са създавани фиктивни документи. |
+
+### Флагове и защити
+
+STRIPE_MODE=live. PRINTINGBG_ENABLE_LIVE_CONNECT, CARD, SUBSCRIPTIONS, ADS и съответните PRINTINGBG_ENABLE_PUBLIC флагове са true. PRINTINGBG_ENABLE_PAID_EMAIL, PRINTINGBG_BILLING_LIFECYCLE и PRINTINGBG_FINANCIAL_HEALTH са true, PRINTINGBG_ADS=on. MESHY_STUDIO_GENERATION_ENABLED, STUDIO_BILLING_ENABLED, STUDIO_PRICING_APPROVED, STUDIO_PROVIDER_TERMS_CONFIRMED, STUDIO_PUBLIC_WHITE_LABEL_APPROVED и STUDIO_REFUNDS_ENABLED са true. Старата кредитна система не е активирана.
+
+PRINTINGBG_PLAN_TRANSITION, PRINTINGBG_PLAN_NOTIFICATIONS и PRINTINGBG_PLAN_ENFORCEMENT_READY са false. Създадена е чернова за 29 актуално допустими магазина с предложен период 21.12.2026–21.01.2027, като е използван одобреният текст. Състоянието е draft. Не е изпратено предизвестие и не са променяни наследени права. Собственикът може да прегледа черновата в /admin/email. Индивидуалният срок започва след потвърдена доставка.
+
+### Проверки
+
+- Stripe Live read-only: точният акаунт, режим, трите цени, порталът и двата enabled webhook endpoint-а са потвърдени. Vercel build провери и действителните runtime ключове, цени и наличието на webhook конфигурация без създаване на плащания.
+- 39 целеви автоматизирани теста PASS след поправка на остарял тестов mock за Studio. Това са локални тестове. Не е извършено ново реално плащане, refund или генерация. Пълният Live цикъл на нова покупка остава за контролиран пилот.
+- TypeScript, ESLint на next.config.ts и Vercel production build PASS. /studio и /plans връщат HTTP 200.
+- Добавена е build проверка за публичната конфигурация. Тя блокира build при включен plan transition, notifications или enforcement. За бъдещо разрешено активиране на прехода тази допълнителна проверка трябва да бъде премахната или адаптирана след отделно одобрение. Автоматичният преглед блокира опита за премахването ѝ като промяна на защитата. Съществуващите индивидуални защити за доставка остават на място.
