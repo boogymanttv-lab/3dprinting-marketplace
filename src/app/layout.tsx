@@ -1,3 +1,4 @@
+import PublicChrome from '@/components/admin/PublicChrome'
 import { SUPPORT_EMAIL } from '@/lib/support'
 import { BRAND } from '@/lib/brand'
 import type { Metadata, Viewport } from 'next'
@@ -100,10 +101,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />
         <a href="#main" className="skip-link">Към съдържанието</a>
         <ToastProvider>
-          <Navbar />
-          <SafetyBanner />
-          <main id="main" tabIndex={-1} className="outline-none">{children}</main>
-          <Footer />
+          <PublicChrome header={<><Navbar /><SafetyBanner /></>} footer={<Footer />}>
+            {children}
+          </PublicChrome>
         </ToastProvider>
         {analyticsEnabled && <Suspense><AnalyticsNavigation /></Suspense>}
         <CookieConsent />

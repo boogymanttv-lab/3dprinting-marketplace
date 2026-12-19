@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
-import { DashboardShell } from '@/components/dashboard/DashboardShell'
+import AdminControlFrame from '@/components/admin/AdminControlFrame'
 import type { Metadata } from 'next'
 
 export const dynamic = 'force-dynamic'
@@ -14,5 +14,5 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!user) redirect('/login?redirectTo=/admin')
   if (!hasMinRole(role, 'moderator')) redirect('/')
 
-  return <DashboardShell>{children}</DashboardShell>
+  return <AdminControlFrame role={role}>{children}</AdminControlFrame>
 }

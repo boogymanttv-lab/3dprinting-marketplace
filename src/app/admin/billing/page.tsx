@@ -9,8 +9,8 @@ import { DashboardHeader } from '@/components/dashboard/PageHeader'
 import RefreshFinancialData from './RefreshFinancialData'
 
 export const dynamic = 'force-dynamic'
-const sections = ['overview','transactions','subscriptions','studio','ads','marketplace','expenses','documents','reconciliation'] as const
-const labels = ['Общ преглед','Транзакции','Абонаменти','AI Studio','Рекламни приходи','Marketplace комисиони','Разходи и възстановявания','Финансови документи','Сверяване']
+const sections = ['overview','transactions','subscriptions','studio','ads','marketplace','expenses','documents','reconciliation','privileges'] as const
+const labels = ['Общ преглед','Транзакции','Абонаменти','AI Studio','Рекламни приходи','Marketplace комисиони','Разходи и възстановявания','Финансови документи','Сверяване','Предоставени услуги']
 const money = (v: number | null) => v == null ? 'Очаква сверяване' : (v / 100).toLocaleString('bg-BG', { minimumFractionDigits:2, maximumFractionDigits:4 }) + ' €'
 const date = (v: string) => new Date(v).toLocaleString('bg-BG', { timeZone:'Europe/Sofia', dateStyle:'short', timeStyle:'short' })
 const stripeUrl = (id: string | null) => !id ? null : /^in_[A-Za-z0-9]+$/.test(id) ? 'https://dashboard.stripe.com/invoices/' + id :
@@ -22,6 +22,29 @@ export default async function FinancialCenter({ searchParams }: { searchParams: 
   const p = await searchParams, get = (k: string) => typeof p[k] === 'string' ? p[k] as string : ''
   const section = sections.find(s => s === get('section')) ?? 'overview'
   const period = periods.find(s => s === get('period')) ?? 'month'
+  if(section==='privileges'){
+    const db=createAdminClient()
+    const [{data:grants,error},{data:ops,error:opError}]=await Promise.all([
+      db.from('admin_privileges').select('id,kind,config,starts_at,ends_at,revoked_at').order('created_at',{ascending:false}).limit(1000),
+      db.from('studio_operations').select('admin_privilege_id,actual_cost_micros,consumed_credits').not('admin_privilege_id','is',null).limit(1000)
+    ])
+    const costs=ops?.reduce((sum,o)=>sum+(o.actual_cost_micros??0),0)
+    const adNominal=(grants??[]).filter(g=>g.kind==='ad'&&typeof g.config?.nominal_cents==='number')
+      .reduce((sum,g)=>sum+Number(g.config.nominal_cents),0)
+    const unknownAds=(grants??[]).filter(g=>g.kind==='ad'&&typeof g.config?.nominal_cents!=='number').length
+    return <div className="space-y-4"><DashboardHeader title="Предоставени услуги" description="Административни права и действителна AI себестойност"/>
+      <Link href="/admin/billing" className="underline">Финансов център</Link>
+      {error||opError?<p role="alert">Регистърът е недостъпен.</p>:<>
+        <p>Показани привилегии до 1000 · {(grants??[]).length}</p>
+        {['plan','ad','ai','commission','listing_limit'].map(kind=><p key={kind}>{({plan:'Планове',ad:'Реклами',ai:'AI права',commission:'Комисиони',listing_limit:'Лимити'} as Record<string,string>)[kind]} · {(grants??[]).filter(g=>g.kind===kind).length}</p>)}
+        <p>Номинална рекламна стойност · {money(adNominal)}{unknownAds?' · частично':''} · Административна отстъпка · {money(adNominal)}</p>
+        <p>Получен приход от предоставените кампании · 0 €</p>
+        <p>Потвърдена AI себестойност за показаните операции · {money(costs==null?null:costs/10000)}</p>
+        <p className="text-sm text-muted">Номиналните стойности на предоставените услуги не участват в платените приходи и MRR. При 1000 записа е необходима допълнителна проверка на регистъра.</p>
+        <Link href="/admin/privileges" className="underline">Регистър на привилегиите</Link>
+      </>}
+    </div>
+  }
   const now = new Date()
   let range: ReturnType<typeof periodRange>
   try { range = periodRange(period as Period, now, get('from'), get('to')) }

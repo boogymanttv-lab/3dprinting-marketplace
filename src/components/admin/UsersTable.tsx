@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ROLE_LABELS, type UserRole } from '@/types'
 import { CheckCircle2, XCircle, PauseCircle, Trash2 } from 'lucide-react'
@@ -69,7 +70,7 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
             {users.map(u => (
               <tr key={u.id} className="border-b border-line last:border-0">
                 <td data-label="Потребител" className="px-4 py-3">
-                  <div className="font-semibold">{u.full_name || '—'}</div>
+                  {isSuperAdmin?<Link href={'/admin/users/'+u.id} className="font-semibold underline">{u.full_name || u.email}</Link>:<div className="font-semibold">{u.full_name || '—'}</div>}
                   {u.has_shop && <span className="text-xs text-gold">има магазин</span>}
                 </td>
                 <td data-label="Имейл" className="px-4 py-3">

@@ -7,7 +7,10 @@ import { FORMATS,TIERS } from './purchase'
 
 export async function adminGenerate(request:Request){
   const c=await studioContext()
-  if(!c||!c.isSuperAdmin)return reply({error:'Недостатъчни права.'},403)
+  if(!c)return reply({error:'Необходим е вход.'},401)
+  const {data:grants,error:grantError}=await c.admin.rpc('admin_privilege_active',{p_owner:c.user.id,p_kind:'ai'})
+  const delegated=!c.isSuperAdmin
+  if(delegated&&(grantError||!grants?.length))return reply({error:'Недостатъчни права.'},403)
   if(!generationEnabled())return reply({error:'Генерирането е изключено.'},409)
   const b=await request.json().catch(()=>null)
   if(!b||!UUID.test(String(b.projectId))||!UUID.test(String(b.requestKey))||b.externalConsent!==true||!TIERS.includes(b.tier))
@@ -21,10 +24,10 @@ export async function adminGenerate(request:Request){
     else if(project.mode==='image'&&project.state==='ready'&&project.path&&project.ext)input=await imageInput(project.path,project.ext)
     else throw new Error()
   }catch{return reply({error:'Входните данни са невалидни.'},400)}
-  const {data:r,error}=await c.admin.rpc('studio_admin_reserve',{p_owner:c.user.id,p_project:b.projectId,p_key:b.requestKey,p_tier:b.tier,p_formats:[...FORMATS]})
+  const {data:r,error}=await c.admin.rpc(delegated?'studio_privilege_reserve':'studio_admin_reserve',{p_owner:c.user.id,p_project:b.projectId,p_key:b.requestKey,p_tier:b.tier,p_formats:[...FORMATS]})
   if(error||!r?.id)return reply({error:'Тарифата или бюджетът са недостъпни. Провери настройките в администрацията.'},409)
   // Retries return the existing operation. Only the atomic claimant may call the provider.
-  const {data:claimed,error:ce}=await c.admin.rpc('studio_admin_claim',{p_id:r.id,p_owner:c.user.id})
+  const {data:claimed,error:ce}=await c.admin.rpc(delegated?'studio_privilege_claim':'studio_admin_claim',{p_id:r.id,p_owner:c.user.id})
   if(ce)return reply({error:'Провери историята преди нов опит.'},503)
   if(!claimed)return reply({id:r.id})
   const {data:op}=await c.admin.from('studio_operations').select('generation_options').eq('id',r.id).eq('administrative',true).maybeSingle()

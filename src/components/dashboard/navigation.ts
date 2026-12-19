@@ -130,6 +130,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
     ...(role === 'super_admin' ? [
       { label: 'Планове и реклама', items: [
         { href: '/admin/plans', label: 'Планове', icon: Layers },
+        { href: '/admin/privileges', label: 'Привилегии и преференции', icon: Gift },
         { href: '/admin/promo', label: 'Промо линкове', icon: Gift },
         { href: '/admin/ads', label: 'Реклама', icon: Megaphone },
       ] },

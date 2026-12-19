@@ -15,7 +15,7 @@ const MeshViewer=dynamic(()=>import('./MeshViewer'),{ssr:false,loading:()=> <Hol
 const LegacyViewer=dynamic(()=>import('./StudioViewer'),{ssr:false})
 type Project={id:string;title:string;description:string;mode:string;ext:string|null;state:string}
 type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];sizes:Record<string,number>;partial:boolean;created:string;stage:string;recoverable:boolean;expiresAt?:number|null;tier?:string|null}
-type Config={canGenerateDirect:boolean;tiers:Tier[];purchases:Purchase[];generations:Generation[]}
+type Config={privilege?:{remaining:number|null;expires:string|null;tiers:string[]}|null;canGenerateDirect:boolean;tiers:Tier[];purchases:Purchase[];generations:Generation[]}
 const field='w-full rounded-xl border border-line bg-white px-3 py-3 text-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20'
 const btn='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium hover:border-gold hover:text-gold disabled:opacity-50'
 const primary='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
@@ -263,8 +263,9 @@ export default function StudioApp(){
         <p className="text-sm text-muted">Готовите 3D модели са достъпни за преглед и изтегляне до 72 часа след генерирането. Изтеглете и запазете файловете си преди изтичането на срока.</p>
         <div className="space-y-3 rounded-xl bg-subtle p-3"><p className="flex items-center gap-2 text-sm font-medium"><ShieldCheck size={17} className="text-gold"/> Обработка на съдържанието</p><p className="text-xs leading-5 text-muted">Описанието или изображението се изпраща до външен доставчик за 3D обработка. Не включвай лични или поверителни данни. Използвай само съдържание, за което имаш права. Външният доставчик може да използва съдържанието за подобряване на услугата.</p>
         <label className="flex gap-2 text-sm"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Съгласен съм с външната обработка и имам необходимите права върху съдържанието.</label></div>
-        {config?.canGenerateDirect&&<p className="text-sm text-muted">Административна генерация без плащане.</p>}
-        {!config?.canGenerateDirect&&price!=null&&<p className="text-sm font-medium">Крайна цена {money(price)}</p>}
+        {config?.canGenerateDirect&&<p className="text-sm text-muted">{config.privilege?"Предоставено право · Оставащи генерации "+(config.privilege.remaining??"неограничени")+(config.privilege.expires?" · До "+new Date(config.privilege.expires).toLocaleDateString("bg-BG"):""):"Административна генерация без плащане."}</p>}
+        {config?.privilege&&<p className="text-sm text-muted">Разрешени тарифи: {config.privilege.tiers.join(', ')} · Без плащане с предоставеното право</p>}
+          {!config?.canGenerateDirect&&price!=null&&<p className="text-sm font-medium">Крайна цена {money(price)}</p>}
         {!enabled&&<p className="text-sm text-muted">Генерирането е изключено или не е конфигурирано за този режим.</p>}
         <button type="button" className={primary+' w-full'} disabled={!signedIn||!enabled||!consent||busy||(mode==='text'?!prompt.trim():!file)} onClick={()=>void generate()}>{config?.canGenerateDirect?<Sparkles size={17}/>:<CreditCard size={17}/>} {busy?'Подготовка…':config?.canGenerateDirect?'Генерирай модел':'Продължи към плащане'} {!config?.canGenerateDirect&&<ArrowRight size={16}/>}</button>
         {!signedIn&&<Link className={btn} href="/login?redirectTo=/studio">Вход</Link>}

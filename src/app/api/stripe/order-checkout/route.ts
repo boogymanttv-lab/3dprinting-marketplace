@@ -31,8 +31,8 @@ export async function POST(request: Request) {
       .eq('id', listing.shop_id).eq('is_active', true).maybeSingle().throwOnError()
     check(shop?.stripe_connect_account_id && shop.owner_id !== user.id, 403)
     if (context.live) check(liveShopAllows(process.env, 'CARD', shop.id), 403)
-    // The platform commission is the same for every plan (10% for card payments), defined once in the plan catalog.
-    const { quantity, amount, unit, fee } = orderAmounts(listing.price, body.quantity, listing.quantity, COMMISSION.cardBps)
+    const {data:commission}=await admin.rpc('admin_shop_commission',{p_shop:shop.id}).throwOnError()
+    const { quantity, amount, unit, fee } = orderAmounts(listing.price, body.quantity, listing.quantity, commission ?? COMMISSION.cardBps)
     const account = shop.stripe_connect_account_id
     check(await refreshAccount(context, shop.id, account), 409, 'Магазинът още не приема картови плащания.')
     // U5: card payments only for eligible sellers (Stripe capabilities always; declared type and confirmed status while the legal rule is on).
