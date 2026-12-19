@@ -5,7 +5,7 @@ import { analyticsMoney, listingAnalyticsItem, trackAnalytics } from '@/lib/anal
 import { useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import Image from 'next/image'
+import { ProductImage } from '@/components/listings/ProductImage'
 import { ArrowLeft, Minus, Plus, Trash2, ShoppingCart } from 'lucide-react'
 import { offlineAttempt } from '@/lib/offline-attempt'
 import { createClient } from '@/lib/supabase/client'
@@ -156,7 +156,7 @@ export default function CartPage() {
                     {group.items.map(item => (
                       <li key={item.listingId} className="flex items-center gap-3 p-4">
                         <span className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-subtle">
-                          {item.image && <Image src={item.image} alt={item.title} fill sizes="64px" className="object-cover" />}
+                          {item.image && <ProductImage src={item.image} alt={item.title} sizes="64px" thumbnail={64} className="object-cover" />}
                         </span>
                         <div className="min-w-0 flex-1">
                           <Link href={`/listings/${item.listingId}`} className="block line-clamp-2 text-sm font-medium text-ink hover:underline">{item.title}</Link>

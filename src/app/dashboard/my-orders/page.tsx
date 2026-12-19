@@ -7,7 +7,7 @@ import { ProductionTimeline } from '@/components/manufacturing/ProductionTimelin
 import { createClient } from '@/lib/supabase/server'
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
-import Image from 'next/image'
+import { ProductImage } from '@/components/listings/ProductImage'
 import { cn, formatPrice, formatDate, formatRelativeTime } from '@/lib/utils'
 import type { OrderStatus } from '@/types'
 import { ArrowLeft, CheckCircle2, ChevronRight, ExternalLink, ImageOff, MapPin, Package, Star, Store, Truck } from 'lucide-react'
@@ -181,7 +181,7 @@ function Summary({ label, value, className }: { label: string; value: React.Reac
 function Thumb({ src, size = 'md' }: { src: string | null; size?: 'md' | 'lg' }) {
   return (
     <span className={cn('relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-sand text-muted', size === 'lg' ? 'size-16' : 'size-12')}>
-      {src ? <Image src={src} alt="" fill sizes="64px" className="object-cover" /> : <ImageOff size={16} aria-hidden="true" />}
+      {src ? <ProductImage src={src} alt="" sizes="64px" thumbnail={64} className="object-cover" /> : <ImageOff size={16} aria-hidden="true" />}
     </span>
   )
 }

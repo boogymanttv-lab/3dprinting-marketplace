@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import Image from 'next/image'
+import { ProductImage } from '@/components/listings/ProductImage'
 import { formatPrice, formatRelativeTime, cn } from '@/lib/utils'
 import { Plus, Edit, Eye, Search, ImageOff, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { DeleteButton } from './DeleteButton'
@@ -246,7 +246,7 @@ function Thumb({ listing }: { listing: Row }) {
   return (
     <span className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-sand text-muted">
       {listing.images?.[0]
-        ? <Image src={listing.images[0]} alt="" fill sizes="48px" className="object-cover" />
+        ? <ProductImage src={listing.images[0]} alt="" sizes="48px" thumbnail={48} className="object-cover" />
         : <ImageOff size={16} aria-hidden="true" />}
     </span>
   )

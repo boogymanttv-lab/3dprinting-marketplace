@@ -6,6 +6,7 @@ import { verifyHostedSandbox } from './src/lib/billing/sandbox-db'
 const nextConfig: NextConfig = {
   serverExternalPackages: ['sharp'],
   outputFileTracingIncludes: {
+    '/api/listings/images': ['./node_modules/@img/sharp-linux-x64/**/*','./node_modules/@img/sharp-libvips-linux-x64/**/*','./node_modules/**/node_modules/@img/sharp-linux-x64/**/*','./node_modules/**/node_modules/@img/sharp-libvips-linux-x64/**/*'],
     '/api/billing/documents/**': ['./public/brand/v1/light-logo-transparent-600.png'],
     '/api/studio/**': ['./node_modules/@img/sharp-linux-x64/**/*','./node_modules/@img/sharp-libvips-linux-x64/**/*','./node_modules/**/node_modules/@img/sharp-libvips-linux-x64/**/*'],
     '/api/stripe/**': ['./node_modules/@img/sharp-linux-x64/**/*','./node_modules/@img/sharp-libvips-linux-x64/**/*','./node_modules/**/node_modules/@img/sharp-libvips-linux-x64/**/*'],

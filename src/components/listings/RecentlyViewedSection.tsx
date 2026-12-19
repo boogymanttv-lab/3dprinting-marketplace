@@ -2,7 +2,7 @@
 
 import { useMemo, useSyncExternalStore } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import { ProductImage } from '@/components/listings/ProductImage'
 import { getRecentlyViewed, type RecentlyViewedItem } from '@/lib/recently-viewed'
 import { BROWSER_PRIVACY_EVENT, browserCookieAllowed, RECENTLY_VIEWED_KEY } from '@/lib/browser-privacy'
 import { formatPrice } from '@/lib/utils'
@@ -40,7 +40,7 @@ export function RecentlyViewedSection({ excludeId }: Props) {
           >
             <div className="relative aspect-square bg-[var(--bg3)] flex items-center justify-center flex-shrink-0">
               {item.image ? (
-                <Image src={item.image} alt={item.title} fill className="object-cover" sizes="144px" />
+                <ProductImage src={item.image} alt={item.title} className="object-cover" sizes="144px" thumbnail={144} />
               ) : null}
             </div>
             <div className="p-2 flex flex-col flex-1">

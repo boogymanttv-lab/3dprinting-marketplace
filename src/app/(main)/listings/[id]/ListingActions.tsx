@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import Image from 'next/image'
+import { ProductImage } from '@/components/listings/ProductImage'
 import { trackAnalytics } from '@/lib/analytics'
 import { Share2, X, ChevronLeft, ChevronRight } from 'lucide-react'
 
@@ -25,7 +25,7 @@ export function ImageGallery({ images, title }: { images: string[]; title: strin
       {images[active] ? (
         <button type="button" onClick={() => setLightboxOpen(true)} aria-label="Увеличи снимката"
           className="relative flex aspect-[5/4] w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-subtle">
-          <Image src={images[active]} alt={title} fill sizes="(min-width: 1024px) 60vw, 100vw" className="object-contain" />
+          <ProductImage src={images[active]} alt={title} sizes="(min-width: 1024px) 60vw, 100vw" className="object-contain" />
           <span className="absolute right-3 bottom-3 rounded-md bg-white/90 px-2.5 py-1.5 text-xs font-medium text-ink">Увеличи</span>
         </button>
       ) : <div className="flex aspect-[5/4] items-center justify-center rounded-lg border border-line bg-subtle text-sm text-muted">Няма добавени снимки</div>}
@@ -33,14 +33,14 @@ export function ImageGallery({ images, title }: { images: string[]; title: strin
         {images.map((img, i) => <button key={i} type="button" onClick={() => setActive(i)} aria-pressed={i === active}
           aria-label={`Снимка ${i + 1} от ${images.length}`}
           className={`relative size-16 shrink-0 overflow-hidden rounded-md border-2 ${i === active ? 'border-gold' : 'border-line'}`}>
-          <Image src={img} alt="" fill sizes="64px" className="object-cover" />
+          <ProductImage src={img} alt="" sizes="64px" thumbnail={64} className="object-cover" />
         </button>)}
       </div>}
       <dialog ref={dialog} onClose={() => setLightboxOpen(false)} onClick={e => { if (e.target === e.currentTarget) setLightboxOpen(false) }}
         onKeyDown={e => { if (e.key === 'ArrowLeft' && images.length > 1) goPrev(); if (e.key === 'ArrowRight' && images.length > 1) goNext() }}
         aria-label="Преглед на снимката" className="gallery-dialog m-auto w-[min(94vw,1100px)] max-w-none rounded-lg border border-line bg-white p-3 backdrop:bg-black/80">
-        {images[active] && <div className="relative h-[70vh]">
-          <Image src={images[active]} alt={title} fill sizes="90vw" className="object-contain" />
+        {lightboxOpen && images[active] && <div className="relative h-[70vh]">
+          <ProductImage src={images[active]} alt={title} sizes="90vw" className="object-contain" />
         </div>}
         <div className="mt-2 flex items-center justify-between gap-2">
           <button type="button" className="gallery-control" disabled={images.length < 2} onClick={goPrev} aria-label="Предишна снимка"><ChevronLeft size={18} /></button>

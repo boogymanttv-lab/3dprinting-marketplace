@@ -4,6 +4,7 @@ import { trackAnalytics } from '@/lib/analytics'
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import { LISTING_IMAGE_ACCEPT, MAX_LISTING_IMAGE_BYTES, listingImagePreviews, uploadListingImages } from '@/lib/listing-image-upload'
 import { syncListingCaches } from '@/lib/client-cache-sync'
 import { createClient } from '@/lib/supabase/client'
 import { X, Plus, Check } from 'lucide-react'
@@ -13,7 +14,6 @@ import { DashboardHeader } from '@/components/dashboard/PageHeader'
 import { FormSection } from '@/components/listings/FormSection'
 import { Choice } from '@/components/checkout/DeliveryFields'
 import { MATERIAL_LABELS, type MaterialType } from '@/types'
-import { compressImage } from '@/lib/image-compress'
 
 interface Category { id: string; name: string; slug: string; parent_id: string | null; icon: string | null }
 
@@ -83,15 +83,21 @@ export default function NewListingPage() {
 
   async function handleFiles(files: FileList | null) {
     if (!files) return
-    const newFiles = Array.from(files).slice(0, 6 - images.length)
-    const compressed = await Promise.all(newFiles.map(compressImage))
-    setImages(prev => [...prev, ...compressed])
-    compressed.forEach(file => {
-      const reader = new FileReader()
-      reader.onload = e => setPreviews(prev => [...prev, e.target?.result as string])
-      reader.readAsDataURL(file)
-    })
+    const selected = Array.from(files).slice(0, 6 - images.length)
+    if (selected.some(file => !file.size || file.size > MAX_LISTING_IMAGE_BYTES)) {
+      setError('Избери снимки с размер до 4 MB на файл.')
+      return
+    }
+    try {
+      const previews = await listingImagePreviews(selected)
+      setImages(previous => [...previous, ...selected])
+      setPreviews(previous => [...previous, ...previews])
+      setError('')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Снимките не могат да бъдат прочетени.')
+    }
   }
+
 
   function removeImage(i: number) {
     setImages(prev => prev.filter((_, idx) => idx !== i))
@@ -126,25 +132,17 @@ export default function NewListingPage() {
       return
     }
 
-    // Upload images to Supabase Storage
     setUploading(true)
-    const imageUrls: string[] = []
-
-    for (const file of images) {
-      const ext = file.name.split('.').pop()
-      const path = `listings/${shop.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
-      const { error: uploadError } = await supabase.storage
-        .from('listing-images')
-        .upload(path, file, { cacheControl: '3600', upsert: false })
-
-      if (!uploadError) {
-        const { data: { publicUrl } } = supabase.storage
-          .from('listing-images')
-          .getPublicUrl(path)
-        imageUrls.push(publicUrl)
-      }
+    let imageUrls: string[]
+    try {
+      imageUrls = await uploadListingImages(images)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Качването не успя.')
+      setLoading(false)
+      return
+    } finally {
+      setUploading(false)
     }
-    setUploading(false)
 
     // Create listing
     const tags = form.tags ? form.tags.split(',').map(t => t.trim()).filter(Boolean) : []
@@ -226,7 +224,7 @@ export default function NewListingPage() {
                 </li>
               )}
             </ul>
-            <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={e => handleFiles(e.target.files)} />
+            <input ref={fileInputRef} type="file" accept={LISTING_IMAGE_ACCEPT} multiple className="hidden" onChange={e => handleFiles(e.target.files)} />
           </FormSection>
 
           <FormSection title="Основна информация" description="Ясно заглавие и описание на материал, размери и употреба.">
