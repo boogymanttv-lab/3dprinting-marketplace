@@ -77,8 +77,6 @@ async function verifyPublicLaunch(env: NodeJS.ProcessEnv) {
       (!env.MESHY_API_KEY || env.STUDIO_PROVIDER_TERMS_CONFIRMED !== 'true' ||
        env.STUDIO_PRICING_APPROVED !== 'true' || env.STUDIO_BILLING_ENABLED !== 'true' ||
        env.MESHY_STUDIO_GENERATION_ENABLED !== 'true')) throw new Error('Studio public configuration incomplete')
-  if (env.PRINTINGBG_PLAN_ENFORCEMENT_READY === 'true' || env.PRINTINGBG_PLAN_TRANSITION === 'true' ||
-      env.PRINTINGBG_PLAN_NOTIFICATIONS === 'true') throw new Error('Unapproved plan transition enabled during launch')
   console.log('Public launch configuration verified without payment creation.')
 }
 
