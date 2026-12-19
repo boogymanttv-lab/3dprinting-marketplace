@@ -10,13 +10,15 @@ import { parseMeshyOptions } from './meshy-options'
 export const studioPaymentsEnabled=()=>process.env.STUDIO_BILLING_ENABLED==='true' &&
   process.env.MESHY_STUDIO_GENERATION_ENABLED==='true' && process.env.STUDIO_PRICING_APPROVED==='true' &&
   process.env.STUDIO_PROVIDER_TERMS_CONFIRMED==='true' && Boolean(process.env.MESHY_API_KEY)
+// New public purchases require separate confirmation of the provider agreement. Existing paid work still dispatches.
+export const studioPublicCheckoutEnabled=()=>studioPaymentsEnabled() && process.env.STUDIO_PUBLIC_WHITE_LABEL_APPROVED==='true'
 export const TIERS=['standard','premium','ultra'] as const
 export const FORMATS=['glb','stl','3mf','fbx'] as const
 export function estimatedCredits(texture:boolean,resolution:string,textureResolution='2k'){
   return 20+(texture?10+(textureResolution==='8k'?5:0):0)+(resolution==='standard'?0:5)
 }
 export async function publicTiers(administrative=false){
-  if(administrative ? !(process.env.MESHY_STUDIO_GENERATION_ENABLED==='true' && process.env.STUDIO_PROVIDER_TERMS_CONFIRMED==='true' && process.env.MESHY_API_KEY) : !studioPaymentsEnabled())return []
+  if(administrative ? !(process.env.MESHY_STUDIO_GENERATION_ENABLED==='true' && process.env.STUDIO_PROVIDER_TERMS_CONFIRMED==='true' && process.env.MESHY_API_KEY) : !studioPublicCheckoutEnabled())return []
   const a=createAdminClient()
   const [{data:cfg},{data:tiers,error}]=await Promise.all([
     a.from('studio_provider_settings').select('enabled,budget_cents,daily_cents,monthly_cents,user_daily_limit,max_concurrent,allowed_models,allowed_modes,credit_unit_cost_micros').eq('provider','meshy').maybeSingle(),
@@ -33,7 +35,7 @@ export async function publicTiers(administrative=false){
 }
 
 export async function beginStudioCheckout(owner:string,project:string,key:string,tier:string,formats:string[]){
-  check(studioPaymentsEnabled(),409,'Услугата не е активирана.')
+  check(studioPublicCheckoutEnabled(),409,'Услугата не е активирана.')
   const ctx=await billing()
   const a=ctx.admin
   const {data:raw,error}=await a.rpc('studio_purchase_reserve',{p_owner:owner,p_project:project,p_key:key,p_tier:tier,p_formats:formats})

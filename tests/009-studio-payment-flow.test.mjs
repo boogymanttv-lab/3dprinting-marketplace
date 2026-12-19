@@ -51,7 +51,7 @@ async function fixture(fail=false){
     paymentIntents:{retrieve:async()=>({...session.payment_intent,latest_charge:'ch_fixture'})},
     charges:{retrieve:async()=>({livemode:false,payment_intent:'pi_fixture',amount_refunded:0})},
     refunds:{create:async()=>{calls.refund++;return {id:'re_fixture',status:'succeeded',amount:149}}}}}
-  const env={STUDIO_BILLING_ENABLED:'true',MESHY_STUDIO_GENERATION_ENABLED:'true',STUDIO_PRICING_APPROVED:'true',
+  const env={STUDIO_PUBLIC_WHITE_LABEL_APPROVED:'true',STUDIO_BILLING_ENABLED:'true',MESHY_STUDIO_GENERATION_ENABLED:'true',STUDIO_PRICING_APPROVED:'true',
     STUDIO_PROVIDER_TERMS_CONFIRMED:'true',MESHY_API_KEY:'synthetic'}
   const options=compile(await read('src/lib/studio/meshy-options.ts'),{},env)
   const policy={check:(v)=>{if(!v)throw Error('rejected')},objectId:v=>typeof v==='string'?v:v?.id}
@@ -96,4 +96,12 @@ test('Checkout uses the server snapshot and platform charge, and reuses an open 
   assert.equal(f.calls.params.params.line_items[0].price_data.currency,'eur')
   assert.equal(f.calls.params.params.payment_intent_data.application_fee_amount,undefined)
   assert.equal(f.calls.params.opts.idempotencyKey,'studio-checkout-'+f.p.id)
+})
+
+test('unverified white label blocks new checkout without stranding paid work',async()=>{
+  const f=await fixture();delete f.env.STUDIO_PUBLIC_WHITE_LABEL_APPROVED
+  await assert.rejects(f.mod.beginStudioCheckout(f.p.owner_id,f.p.project_id,'key','standard',['glb']))
+  assert.equal(f.calls.checkout,0)
+  await f.mod.handleStudioEvent(f.ctx,f.event)
+  assert.equal(f.calls.provider,1)
 })
