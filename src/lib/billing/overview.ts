@@ -1,17 +1,17 @@
 import { createAdminClient } from '../supabase/admin'
 import { createClient } from '../supabase/server'
 import { authenticated } from '../stripe'
-import { check, liveShopAllows } from './policy'
+import { check, subscriptionAccess } from './policy'
+import { availableSubscriptionPlans } from './plan-availability'
 import { currentSubscription, invoiceHistory, type CurrentSubscription } from './lifecycle'
-import { catalogPlan, PAID_PLAN_IDS } from '../plans/catalog'
+import { catalogPlan } from '../plans/catalog'
 
 // Mission 005H: what the seller's subscription page shows. Read from the database (the state the webhook/reconciler stored); Stripe is
 // called only for the invoice list, and only where paid actions are enabled (in Production they stay off while the flags are false).
 export type SubscriptionOverview = Awaited<ReturnType<typeof subscriptionOverview>>
 
 export function paidActionsEnabled(shopId: string) {
-  if (process.env.STRIPE_MODE === 'sandbox') return true
-  return liveShopAllows(process.env, 'SUBSCRIPTIONS', shopId)
+  return subscriptionAccess(process.env, shopId)
 }
 
 export async function subscriptionOverview() {
@@ -29,11 +29,7 @@ export async function subscriptionOverview() {
   const planId = paid ?? (shop.plan_id === 'free' || !shop.plan_id ? 'free' : null)
   const plan = planId ? catalogPlan(planId) : null
   const enabled = paidActionsEnabled(shop.id)
-  let approved: string[] = [...PAID_PLAN_IDS]
-  if (process.env.STRIPE_MODE === 'live') {
-    const { data } = await admin.from('billing_live_offers').select('id').eq('approved', true)
-    approved = (data ?? []).map(o => o.id).filter(id => id !== 'free')
-  }
+  const approved: string[] = await availableSubscriptionPlans(shop.id)
   const { data: open } = sub ? await admin.from('billing_plan_changes').select('id,kind,state,to_plan,effective_at')
     .eq('checkout_id', sub.checkout_id).in('state', ['processing', 'pending_payment', 'scheduled']).order('created_at', { ascending: false })
     .limit(1).maybeSingle() : { data: null }

@@ -23,6 +23,20 @@ function load(file, modules = {}, env = {}) {
 const sandboxDb = load('lib/billing/sandbox-db',{}, {})
 const policy = load('lib/billing/policy', { './sandbox-db':sandboxDb })
 
+test('new sellers use public subscription access, while pilot access remains shop-specific', () => {
+  const shop = randomUUID()
+  const live = { STRIPE_MODE: 'live', PRINTINGBG_ENABLE_LIVE_SUBSCRIPTIONS: 'true', PRINTINGBG_LIVE_PILOT_SHOPS: shop }
+  assert.equal(policy.subscriptionAccess(live), false)
+  assert.equal(policy.subscriptionAccess(live, shop), true)
+  assert.equal(policy.subscriptionAccess(live, randomUUID()), false)
+  const publicLive = { ...live, PRINTINGBG_ENABLE_PUBLIC_SUBSCRIPTIONS: 'true' }
+  assert.equal(policy.subscriptionAccess(publicLive), true)
+  assert.equal(policy.subscriptionAccess(publicLive, randomUUID()), true)
+  assert.equal(policy.subscriptionAccess({ ...publicLive, PRINTINGBG_ENABLE_LIVE_SUBSCRIPTIONS: 'false' }), false)
+  assert.equal(policy.subscriptionAccess({ STRIPE_MODE: 'sandbox' }), true)
+  assert.equal(policy.subscriptionAccess({}), false)
+})
+
 test('public access requires both capability flags and a valid shop; pilot remains restricted by default', () => {
   const shop = randomUUID()
   for (const capability of ['CONNECT','CARD','SUBSCRIPTIONS','ADS']) {

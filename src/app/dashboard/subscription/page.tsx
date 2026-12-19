@@ -105,7 +105,8 @@ function SubscriptionPage() {
   async function choose(overview: SubscriptionOverview, plan: string) {
     setError(''); setNotice(''); setPayLink(null)
     if (!overview.actionsEnabled || !overview.approved.includes(plan)) { setError('Плащанията за абонаменти още не са включени.'); return }
-    if (!overview.subscription || ['canceled', 'incomplete_expired'].includes(overview.subscription.status)) { setPurchase(plan); return }
+    if (!overview.subscription || ['canceled', 'incomplete_expired'].includes(overview.subscription.status)
+      || (overview.subscription.status === 'incomplete' && !overview.subscription.paidUntil)) { setPurchase(plan); return }
     if (overview.subscription.plan === plan) return
     await run('preview:' + plan, async () => setPreview(await post('preview', { plan, attempt: crypto.randomUUID() })))
   }
@@ -163,7 +164,7 @@ function SubscriptionPage() {
   if (!data) return <div className="grid gap-4"><CardSkeleton /><CardSkeleton /></div>
 
   const s = data.subscription
-  const live = s && !['canceled', 'incomplete_expired'].includes(s.status) ? s : null
+  const live = s && !['canceled', 'incomplete_expired'].includes(s.status) && !(s.status === 'incomplete' && !s.paidUntil) ? s : null
   const plan = data.plan
   const status = live ? STATUS[live.status] ?? [live.status, 'muted' as BadgeVariant] : null
   const scheduled = live?.scheduledPlan ? catalogPlan(live.scheduledPlan) : null

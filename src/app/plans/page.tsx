@@ -1,10 +1,10 @@
 import { cardPaymentStatus, CARD_STATUS_LABEL } from '@/lib/billing/availability'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { liveShopAllows } from '@/lib/billing/policy'
+import { availableSubscriptionPlans } from '@/lib/billing/plan-availability'
 import { createClient } from '@/lib/supabase/server'
 import { PlansGrid } from '@/components/plans/PlansGrid'
 import { shopTransition } from '@/lib/plans/transition'
-import { COMMISSION, PAID_PLAN_IDS, commissionPercent, isCatalogPlanId, isPaidPlanId } from '@/lib/plans/catalog'
+import { COMMISSION, commissionPercent, isCatalogPlanId, isPaidPlanId } from '@/lib/plans/catalog'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
@@ -29,18 +29,14 @@ export default async function PlansPage({
     ? await supabase.from('my_shop').select('id, plan_id, stripe_customer_id, stripe_subscription_id, plan_expires_at').eq('owner_id', user.id).maybeSingle()
     : { data: null }
 
-  const live = process.env.STRIPE_MODE === 'live'
   const cardStatus = cardPaymentStatus(process.env)
-  const pilot = !!myShop && liveShopAllows(process.env, 'SUBSCRIPTIONS', myShop.id)
   const admin = myShop ? createAdminClient() : null
   // 005H: the paid right is the same in Sandbox and Live: billing_live_* written only from a paid Stripe invoice.
   const paidShop = admin && myShop && user ? (await admin.from('shops')
     .select('billing_live_plan_id,billing_live_plan_until,stripe_live_subscription_id')
     .eq('id', myShop.id).eq('owner_id', user.id).maybeSingle()).data : null
   const activeOffer = !!paidShop?.stripe_live_subscription_id && !!paidShop.billing_live_plan_until && new Date(paidShop.billing_live_plan_until) > new Date()
-  // Which paid plans can really be bought now. Live: only approved offers for the pilot shop; otherwise "Предстои".
-  const offers = live && admin && pilot ? (await admin.from('billing_live_offers').select('id').eq('approved', true)).data ?? [] : []
-  const purchasable = new Set<string>(live ? offers.map(offer => offer.id).filter(id => id !== 'free') : PAID_PLAN_IDS)
+  const purchasable = await availableSubscriptionPlans(myShop?.id)
 
   // The shop's own situation: today's real plan and limit, the final limit, and the grace period (from the database).
   const transition = admin && myShop ? await shopTransition(admin, myShop.id) : null

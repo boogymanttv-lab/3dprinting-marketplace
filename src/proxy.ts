@@ -87,7 +87,8 @@ export async function proxy(request: NextRequest) {
     if (isProtected) {
       const url = request.nextUrl.clone()
       url.pathname = '/login'
-      url.searchParams.set('redirectTo', pathname)
+      url.search = ''
+      url.searchParams.set('redirectTo', pathname + request.nextUrl.search)
       return NextResponse.redirect(url)
     }
     return NextResponse.next({ request })
@@ -119,7 +120,8 @@ export async function proxy(request: NextRequest) {
     if (!user) {
       const url = request.nextUrl.clone()
       url.pathname = '/login'
-      url.searchParams.set('redirectTo', pathname)
+      url.search = ''
+      url.searchParams.set('redirectTo', pathname + request.nextUrl.search)
       return NextResponse.redirect(url)
     }
   } else {

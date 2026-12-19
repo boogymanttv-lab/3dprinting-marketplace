@@ -88,6 +88,14 @@ export function liveShopAllows(env: NodeJS.ProcessEnv, capability: 'CONNECT' | '
       env['PRINTINGBG_ENABLE_PUBLIC_' + capability] === 'true' && /^[a-f0-9-]{36}$/i.test(shopId))
 }
 
+// A new seller has no shop ID and must never inherit pilot access.
+export function subscriptionAccess(env: NodeJS.ProcessEnv, shopId?: string | null) {
+  if (env.STRIPE_MODE === 'sandbox') return true
+  if (shopId) return liveShopAllows(env, 'SUBSCRIPTIONS', shopId)
+  return env.STRIPE_MODE === 'live' && env.PRINTINGBG_ENABLE_LIVE_SUBSCRIPTIONS === 'true'
+    && env.PRINTINGBG_ENABLE_PUBLIC_SUBSCRIPTIONS === 'true'
+}
+
 export function shopStripeField(live: boolean | undefined, field: string) {
   return (live ? 'stripe_live_' : 'stripe_') + field
 }

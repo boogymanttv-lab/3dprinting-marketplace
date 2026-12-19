@@ -1,6 +1,6 @@
 import type Stripe from 'stripe'
 import type { authenticated } from '../stripe'
-import { check } from './policy'
+import { check, objectId } from './policy'
 
 export type Buyer = Awaited<ReturnType<typeof authenticated>>
 type Draft = {
@@ -67,6 +67,16 @@ export async function checkout(buyer: Buyer, draft: Draft, retried = false): Pro
     let query = table().select('*').eq('user_id', user.id).eq('kind', draft.kind).eq('state', 'pending')
     if (draft.attempt) query = query.eq('attempt', draft.attempt)
     const { data: prior } = await query.maybeSingle().throwOnError()
+    // An expired Stripe session cannot be paid. Release only this verified pending attempt before retrying.
+    if (draft.kind === 'subscription' && prior?.session_id && !retried) {
+      const old = await stripe.checkout.sessions.retrieve(prior.session_id)
+      check(old.livemode === Boolean(live) && old.mode === 'subscription' && old.metadata?.printingbg_ref === prior.id &&
+        objectId(old.customer) === prior.customer, 409)
+      if (old.status === 'expired') {
+        await table().update({ state: 'expired' }).eq('id', prior.id).eq('state', 'pending').throwOnError()
+        return checkout(buyer, draft, true)
+      }
+    }
     // 005H: the seller left Checkout for one plan and now picks another. The old session is closed at Stripe first (an open session
     // could still be paid), then the old attempt is marked expired, and a new one is created once.
     if (draft.kind === 'subscription' && prior && prior.price_id !== draft.price_id && !retried) {

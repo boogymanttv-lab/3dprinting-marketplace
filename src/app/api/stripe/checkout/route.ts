@@ -1,6 +1,7 @@
 import { authenticated, billingResponse } from '@/lib/stripe'
 import { checkout } from '@/lib/billing/checkout'
-import { check, liveShopAllows, priceMatches, stripeEnv } from '@/lib/billing/policy'
+import { BINDING_COLUMNS, syncSubscription, type SubscriptionBinding } from '@/lib/billing/subscription-state'
+import { check, subscriptionAccess, priceMatches, stripeEnv, objectId } from '@/lib/billing/policy'
 import { catalogPlan, isPaidPlanId } from '@/lib/plans/catalog'
 
 export async function POST(request: Request) {
@@ -16,13 +17,14 @@ export async function POST(request: Request) {
     // 005H: a subscription is bought for an existing shop (a new seller opens the shop on Free first), in Sandbox exactly as in Live.
     check(shop && shop.id === shopId && shop.is_active && !shopDraft, 403, 'Първо отвори магазина.')
     if (live) {
-      check(liveShopAllows(process.env, 'SUBSCRIPTIONS', shop.id), 403)
+      check(subscriptionAccess(process.env, shop.id), 403)
       check(!shop.stripe_subscription_id, 409, 'Първо сверете съществуващия абонамент.')
     }
     // One current subscription per user: a second purchase is refused (a change of plan goes through upgrade/downgrade instead).
-    const { data: currentSub } = await admin.from('billing_subscriptions').select('checkout_id').eq('user_id', user.id)
+    let { data: currentSub } = await admin.from('billing_subscriptions').select('checkout_id,shop_id,status,paid_until,subscription').eq('user_id', user.id)
       .not('status', 'in', '(canceled,incomplete_expired)').maybeSingle().throwOnError()
-    check(!currentSub, 409, 'Вече имаш абонамент. Смени плана от „Абонамент“.')
+    check(!currentSub || (currentSub.status === 'incomplete' && !currentSub.paid_until && currentSub.shop_id === shop.id),
+      409, 'Вече имаш абонамент. Смени плана от „Абонамент“.')
     const subscriptionId = live ? shop.stripe_live_subscription_id : null
     const customerId = shop.stripe_live_customer_id ?? null
     check(!subscriptionId, 409, 'Вече има абонамент.')
@@ -41,6 +43,31 @@ export async function POST(request: Request) {
       !price.product.deleted && price.product.active && price.product.livemode === live &&
       plan.stripeProductNames.includes(price.product.name), 503)
 
+    // A declined or abandoned Checkout may already have an incomplete subscription.
+    // Resume only its verified open session; never create a second subscription.
+    let resumableSubscription: string | null = null
+    if (currentSub) {
+      const { data: binding } = await admin.from('billing_checkouts').select(BINDING_COLUMNS)
+        .eq('id', currentSub.checkout_id).eq('user_id', user.id).single().throwOnError()
+      check(binding && binding.state === 'pending' && binding.shop_id === shop.id && binding.price_id === priceId && binding.session_id,
+        409, 'Вече има започнато плащане. Провери състоянието му.')
+      const session = await stripe.checkout.sessions.retrieve(binding.session_id)
+      check(session.livemode === Boolean(live) && session.mode === 'subscription' &&
+        session.metadata?.printingbg_ref === binding.id && objectId(session.customer) === binding.customer &&
+        objectId(session.subscription) === currentSub.subscription, 409, 'Провери състоянието на започнатото плащане.')
+      if (session.status === 'expired') {
+        const sub = await stripe.subscriptions.retrieve(currentSub.subscription)
+        check(sub.livemode === Boolean(live) && ['canceled', 'incomplete_expired'].includes(sub.status), 409)
+        await syncSubscription(context, binding as SubscriptionBinding, sub.id, {
+          eventId: `retry:${binding.id}:${Date.now()}`, type: 'checkout.session.expired', created: Math.floor(Date.now() / 1000),
+        })
+        currentSub = null
+      } else {
+        check(session.status === 'open' && session.url, 409, 'Провери състоянието на започнатото плащане.')
+        resumableSubscription = currentSub.subscription
+      }
+    }
+
     const { data: previous } = await admin.from('billing_checkouts').select('customer')
       .eq('user_id', user.id).eq('kind', 'subscription').order('created_at', { ascending: false })
       .limit(1).maybeSingle().throwOnError()
@@ -56,7 +83,8 @@ export async function POST(request: Request) {
         { idempotencyKey: (clock ? 'buyer-clock-' : 'buyer-') + user.id })
     check(!customer.deleted && customer.livemode === live && customer.metadata.printingbg_user === user.id, 403)
     const current = await stripe.subscriptions.list({ customer: customer.id, status: 'all', limit: 100 })
-    check(!current.has_more && current.data.every(s => ['canceled', 'incomplete_expired'].includes(s.status)), 409)
+    check(!current.has_more && current.data.every(s => ['canceled', 'incomplete_expired'].includes(s.status) ||
+      (s.status === 'incomplete' && s.id === resumableSubscription)), 409)
     return checkout(context, {
       kind: 'subscription', plan_id: planId, price_id: priceId, amount, payload,
       shop_id: shop.id, customer: customer.id,
