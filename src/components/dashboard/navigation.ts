@@ -1,6 +1,6 @@
 import {
   BarChart3, Bell, ClipboardList, FileText, Gift, Megaphone, Heart, Inbox, Layers, LayoutDashboard, Mail, MessageCircle,
-  Package, Settings, ShieldAlert, ShoppingBag, Star, Store, Users, Wallet, type LucideIcon, ShieldCheck, Factory, Wrench } from 'lucide-react'
+  Package, Settings, ShieldAlert, ShoppingBag, Star, Store, Users, Wallet, type LucideIcon, ShieldCheck, Factory, Wrench, CreditCard } from 'lucide-react'
 import type { UserRole } from '@/types'
 
 export type DashboardArea = 'buyer' | 'maker' | 'admin'
@@ -16,7 +16,7 @@ export interface NavItem {
   badge?: number
 }
 
-export interface NavGroup { label?: string; items: NavItem[] }
+export interface NavGroup { label?: string; items: NavItem[]; collapsible?: boolean }
 
 export interface DashboardContext {
   name: string
@@ -60,28 +60,31 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
   ]
 
   if (area === 'maker') return [
-    { label: 'Бизнес', items: [
-      { href: '/dashboard', label: 'Общ преглед', icon: LayoutDashboard },
-      ...(context.shop ? [{ href: `/stores/${context.shop.slug}`, label: 'Публичен магазин', icon: Store, external: true }] : []),
+    { items: [{ href: '/dashboard', label: 'Общ преглед', icon: LayoutDashboard }] },
+    { label: 'Моят магазин', collapsible: true, items: [
       { href: '/dashboard/listings', label: 'Обяви', icon: Package, match: ['/dashboard/listings/'] },
+      ...(context.shop ? [{ href: `/stores/${context.shop.slug}`, label: 'Публичен магазин', icon: Store, external: true }] : []),
+      { href: '/dashboard/reviews', label: 'Отзиви', icon: Star },
     ] },
-    { label: 'Производство', items: [
-      { href: '/dashboard/requests', label: 'Заявки и оферти', icon: ClipboardList },
-      { href: '/dashboard/orders', label: 'Поръчки', icon: ShoppingBag },
-      ...(context.manufacturing ? [{ href: '/dashboard/production', label: 'Производствен процес', icon: Factory }, { href: '/dashboard/capabilities', label: 'Производствени възможности', icon: Wrench }] : []),
+    { label: 'Поръчки', collapsible: true, items: [
+      { href: '/dashboard/orders', label: 'Всички поръчки', icon: ShoppingBag },
       { href: '/dashboard/complaints', label: 'Рекламации', icon: ShieldCheck },
     ] },
-    { label: 'Развитие', items: [
+    { label: 'Производство', collapsible: true, items: [
+      { href: '/dashboard/requests', label: 'Заявки и оферти', icon: ClipboardList },
+      ...(context.manufacturing ? [{ href: '/dashboard/production', label: 'Производствен процес', icon: Factory }, { href: '/dashboard/capabilities', label: 'Производствени възможности', icon: Wrench }] : []),
+    ] },
+    { label: 'Финанси', collapsible: true, items: [
+      { href: '/dashboard/payments#card-payments', label: 'Картови плащания', icon: CreditCard },
+      { href: '/dashboard/payments', label: 'Финансова история', icon: Wallet },
+      { href: '/dashboard/invoices', label: 'Документи и комисиони', icon: FileText },
+    ] },
+    { label: 'Развитие', collapsible: true, items: [
       { href: '/dashboard/stats', label: 'Статистика', icon: BarChart3 },
       ...(context.ads ? [{ href: '/dashboard/ads', label: 'Рекламни кампании', icon: Megaphone }] : []),
       { href: '/dashboard/subscription', label: 'Абонаментен план', icon: Layers },
-      { href: '/dashboard/reviews', label: 'Отзиви', icon: Star },
     ] },
-    { label: 'Управление', items: [
-      { href: '/dashboard/payments', label: 'Финансова история', icon: Wallet },
-      { href: '/dashboard/invoices', label: 'Документи и комисионни', icon: FileText },
-      { href: '/messages', label: 'Съобщения', icon: MessageCircle },
-      { href: '/account/notifications', label: 'Известия', icon: Bell, badge: context.unread || undefined },
+    { items: [
       { href: '/dashboard/settings', label: 'Настройки', icon: Settings },
     ] },
   ]
@@ -181,7 +184,7 @@ export function breadcrumbsFor(pathname: string, search: string, area: Dashboard
 }
 
 export function isActive(item: NavItem, pathname: string, search: string): boolean {
-  const [path, query] = item.href.split('?')
+  const [path, query] = item.href.split('#')[0].split('?')
   if (query) return pathname === path && search === query
   if (pathname === path) return !(path === '/admin/listings' && search.includes('status=flagged'))
   return Boolean(item.match?.some(prefix => pathname.startsWith(prefix)))

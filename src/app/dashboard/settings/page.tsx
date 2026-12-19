@@ -1,18 +1,18 @@
 'use client'
 
-import { COMMISSION, commissionPercent } from '@/lib/plans/catalog'
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Save, LogOut, User, Store, Building2, Lock, Upload, X, CreditCard, ExternalLink, PauseCircle, Trash2, AlertTriangle, Landmark, CheckCircle2 } from 'lucide-react'
+import { Save, LogOut, User, Store, Building2, Lock, Upload, X, CreditCard, PauseCircle, Trash2, AlertTriangle } from 'lucide-react'
 import { compressImage } from '@/lib/image-compress'
 import { Field as UiField, Input, Textarea } from '@/components/ui/Input'
 import { buttonClass } from '@/components/ui/Button'
 import { DashboardHeader } from '@/components/dashboard/PageHeader'
 import { cn } from '@/lib/utils'
 import { syncShopCaches } from '@/lib/client-cache-sync'
+import { SellerCardPayments } from '@/components/dashboard/SellerCardPayments'
 import { SellerStatusPanel } from '@/components/seller/SellerStatusPanel'
 
 type Tab = 'profile' | 'shop' | 'company' | 'billing' | 'password'
@@ -66,11 +66,6 @@ export default function SettingsPage() {
     planName: string; priceMonthly: number; interval: 'monthly' | 'yearly' | null
     expiresAt: string | null; hasStripeCustomer: boolean
   } | null>(null)
-  const [connect, setConnect] = useState<{
-    state: string; message: string; hasAccount: boolean; canStart: boolean; canOpenDashboard: boolean
-  } | null>(null)
-  const [connectLoading, setConnectLoading] = useState(false)
-  const [connectError, setConnectError] = useState('')
   const [accountModal, setAccountModal] = useState<'deactivate' | 'delete' | null>(null)
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
   const [accountActionLoading, setAccountActionLoading] = useState(false)
@@ -126,11 +121,6 @@ export default function SettingsPage() {
           hasStripeCustomer: !!(shopData.stripe_live_customer_id && shopData.stripe_live_subscription_id) ||
             !!(shopData.stripe_customer_id && shopData.stripe_subscription_id),
         })
-        // card-payment state comes from the server: it knows the feature flags, the pilot and the real Stripe state
-        fetch('/api/stripe/connect/status', { cache: 'no-store' })
-          .then(r => r.json())
-          .then(d => setConnect(d?.state ? d : null))
-          .catch(() => setConnect(null))
       }
     }
     load()
@@ -282,41 +272,6 @@ export default function SettingsPage() {
       setAccountActionError('Грешка при изтриване на акаунта.')
       setAccountActionLoading(false)
     }
-  }
-
-  async function startConnectOnboarding() {
-    setConnectLoading(true)
-    setConnectError('')
-    try {
-      const res = await fetch('/api/stripe/connect/onboard', { method: 'POST' })
-      const data = await res.json()
-      if (data.url) {
-        window.location.href = data.url
-        return
-      }
-      setConnectError(data.error || 'Грешка при връзка със Stripe.')
-    } catch {
-      setConnectError('Грешка при връзка със Stripe.')
-    }
-    setConnectLoading(false)
-  }
-
-  async function openConnectDashboard() {
-    setConnectLoading(true)
-    setConnectError('')
-    try {
-      const res = await fetch('/api/stripe/connect/dashboard', { method: 'POST' })
-      const data = await res.json()
-      if (data.url) {
-        window.open(data.url, '_blank')
-        setConnectLoading(false)
-        return
-      }
-      setConnectError(data.error || 'Грешка при отваряне на Stripe.')
-    } catch {
-      setConnectError('Грешка при отваряне на Stripe.')
-    }
-    setConnectLoading(false)
   }
 
   const tabs: { key: Tab; icon: React.ReactNode; label: string; show?: boolean }[] = [
@@ -522,46 +477,7 @@ export default function SettingsPage() {
               <Link href="/dashboard/subscription" className={buttonClass('primary', 'md')}>Към абонамента</Link>
             </div>
 
-            {/* Stripe Connect — плащания с карта от купувачи */}
-            {connect && (
-              <div className="mt-2 rounded-xl border border-line bg-subtle p-4">
-                <h3 className="font-bold flex items-center gap-2 mb-1.5"><Landmark size={15} /> Плащания с карта от купувачи</h3>
-                {(connect.state === 'disabled' || connect.state === 'pilot_restricted') ? (
-                  <p className="text-sm text-muted">{connect.message}</p>
-                ) : (
-                  <>
-                    <p className="text-xs mb-3 text-muted">
-                      Свържи се със Stripe, за да получаваш плащания с карта директно за поръчките си
-                      (в допълнение на наложен платеж). Платформата удържа {commissionPercent(COMMISSION.cardBps)} комисионна при картово плащане (0% при наложен платеж, еднакво за всички планове), а Stripe начислява
-                      отделни платежни такси на твоя акаунт.
-                    </p>
-                    {connect.state === 'enabled' ? (
-                      <div className="mb-3 flex items-center gap-2 rounded-lg border border-success/20 bg-success-soft px-3 py-2.5 text-sm text-success">
-                        <CheckCircle2 size={14} /> {connect.message}
-                      </div>
-                    ) : connect.state === 'not_connected' ? null : (
-                      <div className={`mb-3 rounded-lg border px-3 py-2.5 text-sm ${connect.state === 'config_error' || connect.state === 'info_required'
-                        ? 'border-danger/20 bg-danger-soft text-danger' : 'border-warning/20 bg-warning-soft text-warning'}`}>
-                        {connect.message}
-                      </div>
-                    )}
-                    {connectError && <p className="text-xs mb-3 text-danger">{connectError}</p>}
-                    <div className="flex flex-wrap gap-3">
-                      {connect.canStart && <button onClick={startConnectOnboarding} disabled={connectLoading}
-                        className={buttonClass('primary', 'md')}>
-                        {connectLoading ? 'Зареждане...' : connect.state === 'not_connected' ? 'Свържи се със Stripe' : 'Довърши регистрацията'}
-                      </button>}
-                      {connect.canOpenDashboard && (
-                        <button onClick={openConnectDashboard} disabled={connectLoading}
-                          className={buttonClass('secondary', 'md')}>
-                          <ExternalLink size={15} /> Stripe табло
-                        </button>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
+            <SellerCardPayments />
           </>
         )}
 

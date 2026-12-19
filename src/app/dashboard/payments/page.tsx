@@ -5,6 +5,7 @@ import { sellerFinance } from '@/lib/billing/seller-finance'
 import { formatPrice } from '@/lib/utils'
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '@/types'
 import { DashboardHeader, StatCard } from '@/components/dashboard/PageHeader'
+import { SellerCardPayments } from '@/components/dashboard/SellerCardPayments'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,6 +35,7 @@ export default async function PaymentsPage() {
   return (
     <div className="max-w-5xl">
       <DashboardHeader title="Приходи и плащания" description="Стойност на поръчките по статус и разчет на картовите плащания." />
+      <div className="mb-6"><SellerCardPayments id="card-payments" /></div>
 
       <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
         <StatCard label="Завършени поръчки" value={formatPrice(sum(completed))} hint={`${completed.length} ${completed.length === 1 ? 'поръчка' : 'поръчки'}`} href="/dashboard/orders" />
