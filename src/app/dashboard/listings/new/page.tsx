@@ -4,7 +4,7 @@ import { trackAnalytics } from '@/lib/analytics'
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { LISTING_IMAGE_ACCEPT, MAX_LISTING_IMAGE_BYTES, listingImagePreviews, uploadListingImages } from '@/lib/listing-image-upload'
+import { LISTING_IMAGE_ACCEPT, MAX_LISTING_IMAGE_BYTES, listingImagePreviews, uploadListingImages, abandonListingImages } from '@/lib/listing-image-upload'
 import { syncListingCaches } from '@/lib/client-cache-sync'
 import { createClient } from '@/lib/supabase/client'
 import { X, Plus, Check } from 'lucide-react'
@@ -20,6 +20,8 @@ interface Category { id: string; name: string; slug: string; parent_id: string |
 export default function NewListingPage() {
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const previewUrls = useRef<string[]>([])
+  useEffect(() => () => { previewUrls.current.forEach(url => URL.revokeObjectURL(url)) }, [])
 
   const [categories, setCategories] = useState<Category[]>([])
   const [selectedParent, setSelectedParent] = useState('')
@@ -85,11 +87,12 @@ export default function NewListingPage() {
     if (!files) return
     const selected = Array.from(files).slice(0, 6 - images.length)
     if (selected.some(file => !file.size || file.size > MAX_LISTING_IMAGE_BYTES)) {
-      setError('Избери снимки с размер до 4 MB на файл.')
+      setError('Избери снимки с размер до 50 MB на файл.')
       return
     }
     try {
       const previews = await listingImagePreviews(selected)
+      previewUrls.current.push(...previews)
       setImages(previous => [...previous, ...selected])
       setPreviews(previous => [...previous, ...previews])
       setError('')
@@ -133,9 +136,12 @@ export default function NewListingPage() {
     }
 
     setUploading(true)
+    let uploadIds: string[] = []
     let imageUrls: string[]
     try {
-      imageUrls = await uploadListingImages(images)
+      const uploaded = await uploadListingImages(images)
+      imageUrls = uploaded.urls
+      uploadIds = uploaded.ids
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Качването не успя.')
       setLoading(false)
@@ -168,6 +174,7 @@ export default function NewListingPage() {
       .single()
 
     if (listingError || !listing) {
+      await abandonListingImages(uploadIds)
       setError('Грешка при публикуване. Опитай отново.')
       setLoading(false)
       return

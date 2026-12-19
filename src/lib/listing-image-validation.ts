@@ -13,8 +13,8 @@ export async function validateListingImage(bytes: Buffer) {
     if (!width || !height || Math.min(width, height) < 16 || Math.max(width, height) > 8000 ||
       (pages ?? 1) !== 1 || !format || !Object.hasOwn(formats, format)) return null
 
-    // Decode the pixels to catch truncation that metadata parsing can miss.
-    await image.resize(32, 32, { fit: 'inside' }).raw().toBuffer()
+    // Decode the entire image to detect truncation, without replacing the original.
+    await image.raw().toBuffer()
     return formats[format]
   } catch {
     return null

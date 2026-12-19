@@ -3,6 +3,8 @@
 // Типична снимка от телефон (3-8MB) излиза ~150-500KB. PNG файлове (напр. лога
 // с прозрачен фон) се пазят като PNG, за да не се загуби прозрачността.
 export async function compressImage(file: File, maxSize = 1920): Promise<File> {
+  // Array.map passes its index as the second argument. Ignore unusably small limits.
+  const limit = Number.isSafeInteger(maxSize) && maxSize >= 16 ? maxSize : 1920
   // SVG/GIF (анимирани) не пипаме — рискови за пренкодиране.
   if (!file.type.startsWith('image/') || file.type === 'image/svg+xml' || file.type === 'image/gif') {
     return file
@@ -16,13 +18,13 @@ export async function compressImage(file: File, maxSize = 1920): Promise<File> {
       URL.revokeObjectURL(url)
 
       let { width, height } = img
-      if (width > maxSize || height > maxSize) {
+      if (width > limit || height > limit) {
         if (width > height) {
-          height = Math.round((height * maxSize) / width)
-          width = maxSize
+          height = Math.round((height * limit) / width)
+          width = limit
         } else {
-          width = Math.round((width * maxSize) / height)
-          height = maxSize
+          width = Math.round((width * limit) / height)
+          height = limit
         }
       }
 
