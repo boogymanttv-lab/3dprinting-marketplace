@@ -110,7 +110,7 @@ export function navFor(area: DashboardArea, context: DashboardContext): NavGroup
         { href: '/admin/orders', label: 'Поръчки', icon: ShoppingBag },
         { href: '/admin/order-complaints', label: 'Рекламации', icon: ShieldAlert },
       ] },
-      { label: 'Финанси', items: [{ href: '/admin/billing', label: 'Комисионни и фактури', icon: Wallet }] },
+      { label: 'Финанси', items: [{ href: '/admin/billing', label: 'Финансов център', icon: Wallet }] },
       { label: 'Операции', items: [
         { href: '/admin/growth', label: 'Развитие', icon: BarChart3 },
         { href: '/admin/operations', label: 'Оперативно управление', icon: ClipboardList },

@@ -2,46 +2,151 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { recordAudit } from '@/lib/foundation/audit'
-import { documentsWithLines, ledgerRows, totalsOf } from '@/lib/billing/finance-views'
-import { eur } from '@/lib/billing/invoice-format'
-import { DashboardHeader, StatCard } from '@/components/dashboard/PageHeader'
+import { financialCenterData } from '@/lib/billing/financial-center-data'
+import { reconcileCenter } from '@/lib/billing/financial-center-reconcile'
+import { periodRange, periods, periodLabels, recurringAt, revenueKinds, revenueLabels, summarize, type Period, type RevenueKind } from '@/lib/billing/financial-center'
+import { DashboardHeader } from '@/components/dashboard/PageHeader'
+import RefreshFinancialData from './RefreshFinancialData'
 
 export const dynamic = 'force-dynamic'
-
-// T6: admin overview. Read-only; issuing is done by the (switched) job, never from here. The access is audited.
-export default async function AdminBillingPage() {
+const sections = ['overview','transactions','subscriptions','studio','ads','marketplace','expenses','documents','reconciliation'] as const
+const labels = ['Общ преглед','Транзакции','Абонаменти','AI Studio','Рекламни приходи','Marketplace комисиони','Разходи и възстановявания','Финансови документи','Сверяване']
+const money = (v: number | null) => v == null ? 'Очаква сверяване' : (v / 100).toLocaleString('bg-BG', { minimumFractionDigits:2, maximumFractionDigits:4 }) + ' €'
+const date = (v: string) => new Date(v).toLocaleString('bg-BG', { timeZone:'Europe/Sofia', dateStyle:'short', timeStyle:'short' })
+const stripeUrl = (id: string | null) => !id ? null : /^in_[A-Za-z0-9]+$/.test(id) ? 'https://dashboard.stripe.com/invoices/' + id :
+  /^(pi|ch|py)_[A-Za-z0-9]+$/.test(id) ? 'https://dashboard.stripe.com/payments/' + id : null
+type Params = Record<string, string | string[] | undefined>
+export default async function FinancialCenter({ searchParams }: { searchParams: Promise<Params> }) {
   const { user, role } = await getCurrentUserAndRole()
   if (!user || !hasMinRole(role, 'super_admin')) redirect('/admin')
-  const admin = createAdminClient()
-  const [rows, docs] = await Promise.all([ledgerRows(admin).catch(() => []), documentsWithLines(admin).catch(() => [])])
-  await recordAudit({ actorId: user.id, actorRole: role, action: 'admin.read.billing', entityType: 'billing', metadata: { charges: rows.length, documents: docs.length } })
-  const t = totalsOf(rows)
-  const open = rows.filter(r => r.unreturned_cents > 0 || r.reconcile_needed).slice(0, 50)
-  return (
-    <div className="max-w-5xl">
-      <DashboardHeader title="Комисионни и фактури" description="Само за четене. Издаването върви през отделна задача, изключена по подразбиране." actions={<a href="/api/admin/billing/export" className="text-sm font-medium text-ink underline-offset-4 hover:underline">Счетоводен CSV</a>} />
-      <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <StatCard label="Начислена комисионна" value={eur(t.commission) + ' €'} hint={`${t.charges} плащания`} />
-        <StatCard label="Кредит по документи" value={eur(t.credited) + ' €'} />
-        <StatCard label="Върната от Stripe" value={eur(t.returned) + ' €'} hint="Потвърдено от Stripe" />
-        <StatCard label="Дължима, но невърната" value={eur(t.unreturned) + ' €'} hint={t.reconcile ? `${t.reconcile} за сверяване` : undefined} />
+  const p = await searchParams, get = (k: string) => typeof p[k] === 'string' ? p[k] as string : ''
+  const section = sections.find(s => s === get('section')) ?? 'overview'
+  const period = periods.find(s => s === get('period')) ?? 'month'
+  const now = new Date()
+  let range: ReturnType<typeof periodRange>
+  try { range = periodRange(period as Period, now, get('from'), get('to')) }
+  catch { return <div className="rounded-xl border p-5">Невалиден период. <Link href="/admin/billing" className="underline">Изчисти филтрите</Link></div> }
+  let data: Awaited<ReturnType<typeof financialCenterData>>
+  try { data = await financialCenterData(createAdminClient()) }
+  catch { return <div className="space-y-4"><DashboardHeader title="Финансов център" /><p role="alert">Финансовите данни са недостъпни. Общите суми не могат да бъдат потвърдени.</p><RefreshFinancialData /></div> }
+  let reconciliation: { checked:number; failed:number; remaining:number } | null = null
+  let reconciliationFailed = false
+  const batch = Math.max(0, Math.min(100000, Number.parseInt(get('batch')) || 0))
+  if (get('reconcile') === '1') {
+    try {
+      const result = await reconcileCenter(data.rows, range, batch)
+      data.rows = result.rows; reconciliation = result
+    } catch { reconciliationFailed = true }
+  }
+  const s = summarize(data.rows, range, data.expenses)
+  const recurring = recurringAt(range.from > now.getTime() ? [] : data.coverage, Math.min(now.getTime(), range.to - 1))
+  const query = (patch: Record<string,string>) => {
+    const q = new URLSearchParams()
+    for (const k of ['section','period','from','to','q','kind','page']) if (get(k)) q.set(k,get(k))
+    for (const [k,v] of Object.entries(patch)) { if (v) q.set(k,v); else q.delete(k) }
+    return '/admin/billing?' + q.toString()
+  }
+  const kind: RevenueKind | undefined = revenueKinds.find(k => k === get('kind'))
+  const sectionKind: Partial<Record<typeof section,RevenueKind>> = { subscriptions:'subscriptions', studio:'studio', ads:'ads', marketplace:'marketplace' }
+  const filterKind = sectionKind[section] ?? kind
+  const search = get('q').trim().toLocaleLowerCase('bg-BG')
+  const filtered = s.rows.filter(r => (!filterKind || r.kind === filterKind) &&
+    (section !== 'reconciliation' || r.reconcile) && (section !== 'expenses' || (r.refund ?? 0) > 0) &&
+    (!search || (r.customer + ' ' + r.service + ' ' + r.status).toLocaleLowerCase('bg-BG').includes(search)))
+  const expenses = data.expenses.filter(e => { const t = Date.parse(e.at); return t >= range.from && t < range.to })
+  const page = Math.max(1, Math.min(Math.ceil(filtered.length / 25) || 1, Number.parseInt(get('page')) || 1))
+  const shown = filtered.slice((page-1)*25,page*25)
+  const docs = data.docs.filter(d => { const t = Date.parse(d.created_at); return t >= range.from && t < range.to })
+  const exportUrl = '/api/admin/financial-center/export?' + query({ section:'transactions', page:'' }).split('?')[1]
+  const cards = [
+    ['Брутни приходи',money(s.gross)], ['След възстановявания',money(s.afterRefunds)],
+    ['Потвърдени Stripe такси',s.feeMissing ? money(s.fees) + ' · частично' : money(s.fees)],
+    ['AI разход · потвърден',s.costMissing ? money(s.costs) + ' · частично' : money(s.costs)],
+    ['AI резерв · прогнозен',money(s.reserved)], ['Оперативен резултат',money(s.net)],
+    ['Платени транзакции',String(s.rows.length)], ['Активни платени абонаменти',String(recurring.count)],
+    ['MRR към края на периода',money(recurring.mrr)], ['Marketplace GMV',money(s.gmv)],
+    ['За сверяване в периода',String(s.pending)], ['Незавършени операции',String(data.pending.filter(v => Date.parse(v) >= range.from && Date.parse(v) < range.to).length)],
+  ]
+  const maxDay = Math.max(1, ...s.days.map(([,d]) => Math.max(d.gross,d.costs,d.refund)))
+  const maxKind = Math.max(1,...Object.values(s.kinds))
+  return <div className="space-y-6">
+    <DashboardHeader title="Финансов център" description="Потвърдени регистри · EUR · Europe/Sofia"
+      actions={<RefreshFinancialData />} />
+    <p className="text-xs text-muted">Последно зареждане {date(now.toISOString())}</p>
+    {reconciliation && <p role="status" className="text-sm text-muted">Stripe сверяване · потвърдени {reconciliation.checked} · недостъпни {reconciliation.failed} · оставащи {reconciliation.remaining}. Резултатът е за текущата партида.{' '}
+      {reconciliation.remaining > 0 && <Link className="underline" prefetch={false} href={query({reconcile:'1',batch:String(batch+20)})}>Следваща партида</Link>}</p>}
+    {reconciliationFailed && <p role="status" className="text-sm text-muted">Stripe сверяването е недостъпно. Показани са наличните регистри.</p>}
+    <nav aria-label="Финансов център" className="flex flex-wrap gap-2">
+      {sections.map((v,i) => <Link key={v} href={query({section:v,page:'',q:'',kind:''})} aria-current={section===v ? 'page' : undefined}
+        className={'rounded-xl border px-3 py-2 text-sm ' + (section===v ? 'border-gold bg-[#f0e9ff] font-semibold text-gold' : 'border-line bg-white')}>{labels[i]}</Link>)}
+    </nav>
+    <form className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-white p-4">
+      <input type="hidden" name="section" value={section} />
+      <label className="text-sm">Период<select name="period" defaultValue={period} className="mt-1 block rounded-lg border border-line p-2">
+        {periods.map(v => <option key={v} value={v}>{periodLabels[v]}</option>)}</select></label>
+      <label className="text-sm">От<input type="date" name="from" defaultValue={get('from')} className="mt-1 block rounded-lg border border-line p-2" /></label>
+      <label className="text-sm">До<input type="date" name="to" defaultValue={get('to')} className="mt-1 block rounded-lg border border-line p-2" /></label>
+      <button className="rounded-lg border border-line px-4 py-2 text-sm">Приложи</button>
+    </form>
+    {section === 'overview' && <>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{cards.map(([label,value]) => <div key={label} className="rounded-2xl border border-line bg-white p-4">
+        <p className="text-sm text-muted">{label}</p><p className="mt-2 text-xl font-semibold text-ink">{value}</p></div>)}</div>
+      <p className="text-sm text-muted">Оперативният резултат изключва данъци и останалите оперативни разходи. Липсващите такси, възстановявания и действителни разходи изискват сверяване. Stripe балансът и банковите изплащания са отделни величини.</p>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-2xl border border-line bg-white p-5"><h2 className="font-semibold">Приходи по направления</h2>
+          {revenueKinds.map(k => <div key={k} className="mt-4"><div className="flex justify-between gap-2 text-sm"><span>{revenueLabels[k]}</span><span>{money(s.kinds[k])}</span></div>
+            <div className="mt-1 h-3 rounded bg-subtle"><div className="h-full rounded bg-[#7954c4]" style={{width:100*s.kinds[k]/maxKind+'%'}} /></div></div>)}
+        </section>
+        <section className="rounded-2xl border border-line bg-white p-5"><h2 className="font-semibold">Динамика по дни</h2>
+          <p className="mt-1 text-xs text-muted">Приходи · известни разходи · възстановявания · абонаменти</p>
+          {!s.days.length && <p className="mt-4 text-sm text-muted">Няма потвърдени записи.</p>}
+          <div className="mt-4 max-h-80 space-y-3 overflow-auto">{s.days.map(([day,d]) => <div key={day} className="text-xs">
+            <span>{day}{d.incomplete ? ' · непълни данни' : ''}</span>
+            {([['Приходи',d.gross,'#7954c4'],['Разходи',d.costs,'#4e8d85'],['Възстановявания',d.refund,'#b86a61'],['Абонаменти',d.subscriptions,'#a891d5']] as const).map(([label,v,color]) =>
+              <div key={label} className="mt-1 flex items-center gap-2"><span className="w-24">{label}</span><div className="h-2 rounded" style={{width:Math.max(0,55*v/maxDay)+'%',background:color}} /><span>{money(v)}</span></div>)}
+          </div>)}</div>
+        </section>
       </div>
-      <section aria-labelledby="open" className="mb-8 rounded-xl border border-line bg-white p-5">
-        <h2 id="open" className="mb-3 font-semibold text-ink">Невърнати или за сверяване</h2>
-        {open.length === 0 ? <p className="text-sm text-muted">Няма.</p> : <ul className="divide-y divide-line text-sm">
-          {open.map(r => <li key={r.charge_id} className="flex justify-between gap-3 py-2"><span className="font-mono text-[13px] text-muted">{r.charge_id}</span>
-            <span className="tabular-nums text-ink">{eur(r.unreturned_cents)} € {r.reconcile_needed && <span className="text-muted">· сверка</span>}</span></li>)}
-        </ul>}
-      </section>
-      <section aria-labelledby="docs" className="rounded-xl border border-line bg-white p-5">
-        <h2 id="docs" className="mb-3 font-semibold text-ink">Документи</h2>
-        <Link href="/admin/studio" className="mb-3 block text-sm underline">Плащания и сверяване за AI Studio</Link>
-        {docs.length === 0 ? <p className="text-sm text-muted">Няма документи.</p> : <ul className="divide-y divide-line text-sm">
-          {docs.slice(0, 100).map(d => <li key={d.id} className="flex justify-between gap-3 py-2"><span><span className="font-medium text-ink">{d.number ?? 'чернова'}</span> <span className="text-muted">· {d.doc_type === 'invoice' ? 'Фактура' : 'Кредитно'} · {d.period_start} – {d.period_end}</span></span>
-            <span className="flex items-center gap-3">{d.status === 'issued' && <a href={`/api/billing/documents/${d.id}/pdf`} className="text-[13px] font-medium text-ink underline-offset-4 hover:underline">PDF</a>}<span className="tabular-nums text-ink">{d.status==='draft'?'Очаква счетоводни данни':eur(d.gross_cents)+' €'}</span></span></li>)}
-        </ul>}
-      </section>
-    </div>
-  )
+    </>}
+    {section === 'documents' ? <section className="rounded-xl border border-line bg-white p-5"><h2 className="font-semibold">Финансови документи</h2>
+      <a href="/api/admin/billing/export" className="my-3 inline-block text-sm underline">Счетоводен CSV</a>
+      {!docs.length && <p className="text-sm text-muted">Няма документи за периода.</p>}
+      {docs.map(d => <div key={d.id} id={'document-'+d.id} className="flex flex-wrap justify-between gap-2 border-t border-line py-3 text-sm">
+        <span>{d.number ?? 'Чернова'} · {d.doc_type} · {d.status}</span><span>{d.status==='draft' ? 'Очаква счетоводни данни' : money(d.gross_cents)}</span>
+        {d.status==='issued' && <a className="underline" href={'/api/billing/documents/'+d.id+'/pdf'}>PDF</a>}</div>)}
+    </section> : section !== 'overview' && <section className="space-y-4 rounded-xl border border-line bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{labels[sections.indexOf(section)]}</h2><a href={exportUrl} className="text-sm underline">CSV</a></div>
+      <form className="flex flex-wrap gap-2">
+        <input type="hidden" name="section" value={section} /><input type="hidden" name="period" value={period} />
+        <input type="hidden" name="from" value={get('from')} /><input type="hidden" name="to" value={get('to')} />
+        <input name="q" defaultValue={get('q')} placeholder="Търсене" className="rounded-lg border border-line p-2 text-sm" />
+        {sectionKind[section] == null && <select name="kind" defaultValue={kind ?? ''} className="rounded-lg border border-line p-2 text-sm">
+          <option value="">Всички направления</option>{revenueKinds.map(k => <option key={k} value={k}>{revenueLabels[k]}</option>)}</select>}
+        <button className="rounded-lg border border-line px-3 text-sm">Филтрирай</button>
+      </form>
+      {!shown.length && <p className="text-sm text-muted">Няма потвърдени транзакции за периода.</p>}
+      {(section === 'studio' || section === 'expenses') && expenses.map(e => <article key={e.id} className="rounded-xl border border-line p-4 text-sm">
+        <strong>{e.administrative ? 'Административна генерация' : 'Studio операция'}</strong>
+        <p className="text-muted">{date(e.at)} · {e.status}</p>
+        <p>Кредити {e.credits ?? 'Очаква сверяване'} · Разход {money(e.actualCost)} · Резерв {money(e.reserved)}</p>
+      </article>)}
+      <div className="space-y-3">{shown.map(r => <article key={r.key} className="rounded-xl border border-line p-4 text-sm">
+        <div className="flex flex-wrap justify-between gap-2"><strong>{r.service}</strong><span>{money(r.gross)}</span></div>
+        <p className="mt-1 text-muted">{date(r.at)} · {revenueLabels[r.kind]} · {r.customer} · {r.status}</p>
+        <div className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+          <span>Stripe такса: {money(r.stripeFee)}</span><span>Възстановено: {money(r.refund)}</span>
+          <span>Нетно преди данъци: {money(r.refund == null || r.stripeFee == null || r.actualCost == null ? null : r.gross-r.refund-r.stripeFee-r.actualCost)}</span>
+          {r.kind==='studio' && <><span>Кредити: {r.credits ?? 'Очаква сверяване'}</span><span>Разход: {money(r.actualCost)}</span><span>Резерв: {money(r.reserved)}</span></>}
+          {r.gmv != null && <span>GMV: {money(r.gmv)}</span>}
+          <span>Сверяване: {r.reconcile ? 'Очаква' : 'Записано'}</span>
+        </div>
+        {stripeUrl(r.stripeRef) && <a href={stripeUrl(r.stripeRef)!} target="_blank" rel="noreferrer" className="mt-2 inline-block underline">Отвори в Stripe</a>}
+        {r.documentId && <Link href={query({section:'documents',page:''})+'#document-'+r.documentId} className="ml-3 text-sm underline">Свързан финансов документ</Link>}
+      </article>)}</div>
+      <div className="flex items-center gap-4 text-sm">{page>1 && <Link href={query({page:String(page-1)})} className="underline">Предишна</Link>}
+        <span>Страница {page} от {Math.max(1,Math.ceil(filtered.length/25))}</span>
+        {page*25<filtered.length && <Link href={query({page:String(page+1)})} className="underline">Следваща</Link>}</div>
+    </section>}
+    <p className="text-xs text-muted">Източници · потвърдени Stripe регистри, Studio покупки и операции, рекламни кампании и комисионен журнал. Финансови документи се издават по отделния съществуващ процес.</p>
+  </div>
 }
