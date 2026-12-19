@@ -1,4 +1,3 @@
-import sharp from 'sharp'
 
 const formats: Record<string, { extension: string; mime: string }> = {
   jpeg: { extension: 'jpg', mime: 'image/jpeg' },
@@ -8,6 +7,7 @@ const formats: Record<string, { extension: string; mime: string }> = {
 
 export async function validateListingImage(bytes: Buffer) {
   try {
+    const { default: sharp } = await import('sharp')
     const image = sharp(bytes, { limitInputPixels: 24_000_000, failOn: 'warning' })
     const { width, height, format, pages } = await image.metadata()
     if (!width || !height || Math.min(width, height) < 16 || Math.max(width, height) > 8000 ||
