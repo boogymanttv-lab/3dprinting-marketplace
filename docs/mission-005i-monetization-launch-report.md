@@ -2758,3 +2758,21 @@ SQL: `supabase/production/005k-02-order-complaints-system.sql` + `005k-02-rollba
 - Публикуван код: `1b6522e3d193430cdc720d4eeb7ad44cd985fbe0` (включва `e71e826e5ad4c0302c5eb5add279be7606edb1eb`).
 - GitHub main синхронизацията е BLOCKED. Git Credential Manager не предостави удостоверяване за push. Remote main остана на `3160c8e27ed189ade4662cac7670815a0da53765`. След възстановяване на GitHub удостоверяването е нужен обикновен fast-forward push на проверения код. Това може да стартира автоматичен Vercel build.
 - Не са активирани нови Live покупки, не са изпратени предизвестия и не са извършвани реални плащания или генерации.
+
+## FINAL LAUNCH — GitHub Synchronization & Live Payments
+
+Production: dpl_7KV46mTDqspVMo6W1UhnzoTexRGM Ready, www потвърден. Код 1b6522e3d193430cdc720d4eeb7ad44cd985fbe0. Remote main при проверката: 3160c8e27ed189ade4662cac7670815a0da53765.
+
+GitHub push BLOCKED — Git Credential Manager не завърши входа. Изпълнете git credential-manager github login в локален терминал, потвърдете GitHub входа и след това git push origin 1b6522e3d193430cdc720d4eeb7ad44cd985fbe0:refs/heads/main. Проверете remote main и евентуалния автоматичен Vercel build.
+
+| Канал | Статус | Необходимо действие |
+| --- | --- | --- |
+| Build / Build Pro / Business | BLOCKED | Одобрете офертите по установения процес и потвърдете счетоводния издател и данъчния режим. В базата approved=false; Live subscriptions=false. |
+| Седем рекламни позиции | BLOCKED | Цените са публикувани. Потвърдете счетоводната готовност и разрешете Live рекламни покупки. |
+| Marketplace / Connect / комисиони | BLOCKED | Live card/connect=false. Изберете пилотни производители с потвърдени Stripe capabilities и разрешете пилота. |
+| AI Studio admin | BLOCKED | Въведете потвърдената действителна цена на кредит в микро EUR в администрацията. Максимум 30000 при текущите резерви. Проверете webhook конфигурацията. |
+| AI Studio public | BLOCKED | Нужно е писмено потвърждение на допустимостта на white-label модела, след което отделно включване на STUDIO_PUBLIC_WHITE_LABEL_APPROVED. |
+| Управление и прекратяване | BLOCKED за нови публични планове | Stripe Portal е активен с разрешено прекратяване. След одобряване на плановете проверете управлението през приложението. Съществуващата обработка остава включена. |
+| Refunds и официални документи | BLOCKED за нов пилот | За Live възстановяване са нужни конкретни участници и суми. Потвърдете издател, данъчен режим и номерация преди официално фактуриране. |
+
+Проверени Production флагове: ENABLE_LIVE_SUBSCRIPTIONS=false, ENABLE_LIVE_CARD=false, ENABLE_LIVE_CONNECT=false; публичните флагове за subscriptions, ads и white-label не са потвърдени като включени. STUDIO_BILLING_ENABLED=true и MESHY_STUDIO_GENERATION_ENABLED=true. Няма промени във флаговете. Не са извършвани нови SQL миграции, реални плащания, генерации или изпращане на предизвестия. Индивидуалните права и срокове остават непроменени.
