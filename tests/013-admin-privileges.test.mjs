@@ -113,6 +113,26 @@ test('administrative privileges preserve base rights and restrict mutations', as
     assert.equal((await directory(0)).rows.length,30)
     assert.equal((await directory(30)).rows.length,2)
     await assert.rejects(db.query("select admin_user_directory($1,'','','','',0)",[owner]))
+    const migration=await readFile('supabase/production/013-04-ai-privilege-global-limits.sql','utf8')
+    await db.exec(migration)
+    const legacy=(await db.query("select config from admin_privileges where kind='ai' and revoked_at is null")).rows[0].config
+    assert.equal(legacy.daily,1)
+    await db.query("update admin_privileges set revoked_at=now() where kind='ai'")
+    const global=(await grant(actor,'ai',{limit_mode:'global_only',tiers:['standard']})).rows[0].id
+    const config=(await db.query('select config from admin_privileges where id=$1',[global])).rows[0].config
+    assert.equal(config.daily,null)
+    assert.equal(config.budget_cents,null)
+    assert.equal(config.limit_mode,'global_only')
+    const key2='00000000-0000-4000-8000-000000000009'
+    const key3='00000000-0000-4000-8000-000000000010'
+    const key4='00000000-0000-4000-8000-000000000011'
+    assert.equal((await reserve(key2)).created,true)
+    assert.equal((await reserve(key3)).created,true)
+    await db.query("update studio_provider_settings set daily_cents=100")
+    await assert.rejects(reserve(key4),/studio_budget/)
+    await assert.rejects(db.query('select studio_privilege_reserve($1,$2,$3,$4,$5::text[])',
+      [owner,project,key4,'ultra',['glb']]),/studio_privilege/)
+    await assert.rejects(grant(owner,'ai',{limit_mode:'global_only',tiers:['standard']}),/forbidden/)
     const rights=(await db.query("select has_table_privilege('authenticated','admin_privileges','insert') writable, has_function_privilege('authenticated','admin_privilege_manage(uuid,uuid,uuid,text,jsonb,timestamptz,timestamptz,text,uuid,boolean)','execute') executable")).rows[0]
     assert.equal(rights.writable,false);assert.equal(rights.executable,false)
   } finally { await db.close() }

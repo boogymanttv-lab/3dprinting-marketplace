@@ -15,9 +15,12 @@ export default async function PrivilegesPage({searchParams}:{searchParams:Promis
   ])
   const aiIds=(privileges??[]).filter(g=>g.kind==='ai').map(g=>g.id as string)
   const {data:usage}=aiIds.length?await admin.rpc('admin_privilege_usage',{p_ids:aiIds}):{data:[]}
+  const ownerIds=[...new Set((privileges??[]).map(g=>g.owner_id as string))]
+  const {data:profiles}=ownerIds.length?await admin.from('profiles').select('id,full_name').in('id',ownerIds):{data:[]}
+  const names=Object.fromEntries((profiles??[]).map(p=>[p.id,p.full_name||'Получател']))
   const used=Object.fromEntries((usage??[]).map((u:{id:string;used:number})=>[u.id,Number(u.used)]))
   return <div className="space-y-5"><h1 className="text-2xl font-semibold">Привилегии и преференции</h1>
     {error?<p role="alert">Регистърът е недостъпен. Провери състоянието на миграцията.</p>:
-    <PrivilegeManager privileges={privileges??[]} history={history??[]} initialOwner={owner??''} timestamp={new Date().getTime()} usage={used}/>}
+    <PrivilegeManager privileges={privileges??[]} history={history??[]} initialOwner={owner??''} timestamp={new Date().getTime()} usage={used} names={names}/>}
   </div>
 }
