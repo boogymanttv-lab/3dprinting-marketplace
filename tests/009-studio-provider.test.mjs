@@ -4,18 +4,14 @@ import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
 import ts from 'typescript'
 const src=await readFile(new URL('../src/lib/studio/providers.ts',import.meta.url),'utf8')
-function load(env,fetch){
-  const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
-  const mod={exports:{}}
-  vm.runInNewContext(js,{module:mod,exports:mod.exports,require:n=>n==='node:crypto'?null:null,process:{env},fetch,Buffer,URL,AbortSignal,Uint8Array,Number,Error,Promise,setTimeout})
-  return mod.exports
-}
+const options=await readFile(new URL('../src/lib/studio/meshy-options.ts',import.meta.url),'utf8')
 // Supply the real constant-time primitive without importing the server-only marker.
 import { timingSafeEqual } from 'node:crypto'
 function provider(env,fetch){
   const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
-  const mod={exports:{}}
-  vm.runInNewContext(js,{module:mod,exports:mod.exports,require:n=>n==='node:crypto'?{timingSafeEqual}:{},process:{env},fetch,Buffer,URL,AbortSignal,Uint8Array,Number,Error,Promise,setTimeout})
+  const mod={exports:{}},opt={exports:{}}
+  vm.runInNewContext(ts.transpileModule(options,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:opt.exports})
+  vm.runInNewContext(js,{module:mod,exports:mod.exports,require:n=>n==='node:crypto'?{timingSafeEqual}:n==='./meshy-options'?opt.exports:{},process:{env},fetch,Buffer,URL,AbortSignal,Uint8Array,Number,Error,Promise,setTimeout})
   return mod.exports
 }
 test('disabled provider cannot create or fetch an untrusted asset',async()=>{
@@ -29,14 +25,14 @@ test('disabled provider cannot create or fetch an untrusted asset',async()=>{
 })
 test('provider create is single attempt; task reads use v2',async()=>{
   const calls=[]
-  const p=provider({MESHY_GENERATION_ENABLED:'true',MESHY_API_KEY:'synthetic'},async(url,options)=>{
+  const p=provider({MESHY_STUDIO_GENERATION_ENABLED:'true',STUDIO_BILLING_ENABLED:'true',STUDIO_PRICING_APPROVED:'true',STUDIO_PROVIDER_TERMS_CONFIRMED:'true',MESHY_API_KEY:'synthetic'},async(url,options)=>{
     calls.push({url,method:options.method,body:options.body})
     return {ok:false,status:503}
   })
   await assert.rejects(p.meshy.create({kind:'text',prompt:'test'},{paidAndReserved:true}))
   assert.equal(calls.length,1);assert.equal(calls[0].method,'POST')
   assert.ok(calls[0].url.endsWith('/openapi/v2/text-to-3d'))
-  assert.equal(JSON.parse(calls[0].body).target_formats[0],'stl')
+  assert.equal(JSON.parse(calls[0].body).target_formats[0],'glb')
 })
 test('successful fixture status is exposed without a paid request',async()=>{
   const p=provider({MESHY_API_KEY:'synthetic'},async()=>({ok:true,json:async()=>({id:'task-1',status:'IN_PROGRESS',progress:42})}))

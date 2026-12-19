@@ -2,13 +2,20 @@ import { NextResponse } from 'next/server'
 import { cronGate, noStore } from '@/lib/cron/auth'
 import { tracked } from '@/lib/billing/scheduler'
 import { manufacturingEnabled } from '@/lib/manufacturing/spec'
+import { generationEnabled, resumeStudioGenerations } from '@/lib/studio/generation'
+import { reconcileStudioPurchaseStates,resumePaidStudio } from '@/lib/studio/purchase'
 import { runMatching } from '@/lib/manufacturing/server'
 
 export const dynamic = 'force-dynamic'
-export const maxDuration = 30
+export const maxDuration = 90
 /** 006: 404 unless PRINTINGBG_MANUFACTURING=on. Idempotent bookkeeping only, NO e-mail: expires requests and offers, ranks requests that were not matched yet, removes uploads that were never confirmed.
  *  Deadline reminders and "new request for you" / "new offer" notices are derived from real rows in the notification feed, so there is nothing to send twice. */
 export async function GET(request: Request) {
+  // Reuse the existing authenticated hourly schedule; Studio is independently gated.
+  if (generationEnabled() && !cronGate(request, { enabled: true })) {
+    try { await resumePaidStudio(); await resumeStudioGenerations(); await reconcileStudioPurchaseStates() } catch { console.error('[studio] resume unavailable') }
+    if (!manufacturingEnabled()) return NextResponse.json({ studio: 'checked' }, { headers: noStore })
+  }
   const denied = cronGate(request, { enabled: manufacturingEnabled() })
   if (denied) return denied
   try {

@@ -3,7 +3,7 @@ import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { complaintsAvailable } from '@/lib/foundation/complaint-availability'
 import { recordAudit } from '@/lib/foundation/audit'
-import { DashboardHeader } from '@/components/dashboard/PageHeader'
+import { DashboardHeader, StatCard } from '@/components/dashboard/PageHeader'
 import { ActionForm } from '@/components/legal/ActionForm'
 import { EvidenceUpload } from '@/components/complaints/EvidenceUpload'
 import { COMPLAINT_CATEGORIES } from '@/lib/foundation/order-complaints'
@@ -28,10 +28,11 @@ export default async function AdminOrderComplaintsPage() {
   return (
     <div className="max-w-4xl">
       <DashboardHeader title="Ескалирани рекламации" description="Случаи, насочени от купувача или без отговор над вътрешната цел от 72 ч. Решението се записва в историята и се изпраща на двете страни." />
+      <div className="mb-5 grid gap-3 sm:grid-cols-2"><StatCard label="Заредени ескалации" value={enabled?(list??[]).length:"—"} hint="До 50 последни случая"/><StatCard label="Приложени доказателства" value={enabled?(files??[]).length:"—"}/></div>
       {!enabled && <p className="rounded-xl border border-line bg-white p-5 text-sm text-muted">Системата за рекламации не е активна.</p>}
       {enabled && (list ?? []).length === 0 && <p className="rounded-xl border border-line bg-white p-5 text-sm text-muted">Няма ескалирани рекламации.</p>}
       <ul className="space-y-5">{(list ?? []).map(c => (
-        <li key={c.id} className="rounded-xl border border-line bg-white p-5 text-sm">
+        <li key={c.id} className="rounded-2xl border border-line bg-white p-5 text-sm shadow-sm">
           <p className="flex flex-wrap justify-between gap-2"><span className="font-medium text-ink">{COMPLAINT_CATEGORIES[c.category as keyof typeof COMPLAINT_CATEGORIES] ?? c.category} · {shopName(c.shop_id)} · поръчка {c.order_id.slice(0, 8)}</span><span className="text-muted">ескалирана {when(c.escalated_at)} ({c.escalated_by === 'buyer' ? 'от купувача' : 'автоматично'})</span></p>
           <p className="mt-2 whitespace-pre-wrap text-ink">{c.body}</p>
           {c.response && <p className="mt-2 whitespace-pre-wrap text-ink"><span className="text-muted">Отговор на производителя: </span>{c.response}</p>}

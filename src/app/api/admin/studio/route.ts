@@ -1,5 +1,6 @@
 import { getCurrentUserAndRole,hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { MESHY_MODELS } from '@/lib/studio/meshy-options'
 import { reply,UUID } from '@/lib/studio/server'
 async function authorized(){const {user,role}=await getCurrentUserAndRole();return !!user&&hasMinRole(role,'super_admin')}
 export async function POST(request:Request){
@@ -12,14 +13,17 @@ export async function POST(request:Request){
     const {error}=await admin.from('studio_projects').update({moderation:b.state}).eq('id',b.id)
     return error?reply({error:'Unavailable'},503):reply({ok:true})
   }
-  const keys=['budget_cents','daily_cents','monthly_cents','price_cents','provider_cost_cents'] as const
+  const keys=['budget_cents','daily_cents','monthly_cents','price_cents','provider_cost_cents','user_daily_limit','max_concurrent'] as const
   const values:Record<string,number|null>={}
   for(const k of keys){
     if((k==='price_cents'||k==='provider_cost_cents')&&b[k]==null){values[k]=null;continue}
-    const n=Number(b[k]);if(!Number.isSafeInteger(n)||n<0||n>100000000||(k==='price_cents'&&n===0))return reply({error:'Invalid'},400)
+    const n=Number(b[k]);if(!Number.isSafeInteger(n)||n<0||n>100000000||(k==='price_cents'&&n===0)||(k==='user_daily_limit'&&n>1000)||(k==='max_concurrent'&&n>100))return reply({error:'Invalid'},400)
     values[k]=n
   }
-  if(b.enabled===true && (!values.budget_cents||!values.daily_cents||!values.monthly_cents||!values.price_cents||values.provider_cost_cents==null))return reply({error:'Set budget and pricing first'},400)
-  const {error}=await admin.from('studio_provider_settings').update({...values,enabled:b.enabled===true,updated_at:new Date().toISOString()}).eq('provider','meshy')
+  if(b.enabled===true && (!values.budget_cents||!values.daily_cents||!values.monthly_cents||!values.provider_cost_cents))return reply({error:'Set budget and pricing first'},400)
+  const modes=b.allowed_modes,models=b.allowed_models
+  if(!Array.isArray(modes)||!modes.length||modes.some(m=>!['text','image'].includes(m))||!Array.isArray(models)||!models.length||models.some(m=>!(MESHY_MODELS as readonly string[]).includes(m)))return reply({error:'Invalid modes or models'},400)
+  if(b.enabled===true&&(!values.user_daily_limit||!values.max_concurrent))return reply({error:'Set limits first'},400)
+  const {error}=await admin.from('studio_provider_settings').update({...values,allowed_modes:modes,allowed_models:models,enabled:b.enabled===true,updated_at:new Date().toISOString()}).eq('provider','meshy')
   return error?reply({error:'Unavailable'},503):reply({ok:true})
 }

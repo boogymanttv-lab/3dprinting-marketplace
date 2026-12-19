@@ -3,7 +3,7 @@ import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { ruleEnabled } from '@/lib/foundation/rules'
 import { recordAudit } from '@/lib/foundation/audit'
-import { DashboardHeader } from '@/components/dashboard/PageHeader'
+import { DashboardHeader, StatCard } from '@/components/dashboard/PageHeader'
 import { ActionForm } from '@/components/legal/ActionForm'
 import { CASE_STATUS, NOTICE_STATE, REASON_LABELS } from '@/lib/foundation/seller-verification'
 
@@ -26,6 +26,7 @@ export default async function AdminSellerVerificationPage() {
   return (
     <div className="max-w-4xl">
       <DashboardHeader title="Потвърждение на производители" description="Срокът се брои от официалното уведомяване. Изтеклият срок е само сигнал: нищо не се ограничава автоматично. Статутът не се определя само по типа в Stripe." />
+      <div className="mb-5 grid gap-3 sm:grid-cols-2"><StatCard label="Заредени отворени случаи" value={enabled?(cases??[]).length:"—"} hint="До 100 случая"/><StatCard label="Просрочени" value={enabled?(cases??[]).filter(c=>c.overdue_at).length:"—"} hint="Сред заредените случаи"/></div>
       {!enabled && <p className="rounded-xl border border-line bg-white p-5 text-sm text-muted">Правилото „seller_confirmation“ е изключено — процедурата не е активна.</p>}
       {enabled && !formOn && <p className="mb-4 rounded-xl border border-line bg-white p-4 text-sm text-muted">Формата за тип производител (правило „seller_type_form“) е изключена: уведомяване не може да се стартира, защото производителят няма къде да отговори.</p>}
       {enabled && formOn && hasMinRole(role, 'super_admin') && <section className="mb-6 rounded-xl border border-line bg-white p-5"><h2 className="mb-2 font-semibold text-ink">Официално уведомяване</h2>
@@ -33,7 +34,7 @@ export default async function AdminSellerVerificationPage() {
         <ActionForm endpoint="/api/admin/seller-verification/notify" submit="Уведоми производителите" success="Уведомяването е стартирано." fields={[{ name: 'confirm', label: 'Напиши NOTIFY за потвърждение', required: true }]} /></section>}
       {enabled && (cases ?? []).length === 0 && <p className="rounded-xl border border-line bg-white p-5 text-sm text-muted">Няма отворени случаи.</p>}
       <ul className="space-y-5">{(cases ?? []).map(c => (
-        <li key={c.id} className="rounded-xl border border-line bg-white p-5 text-sm">
+        <li key={c.id} className="rounded-2xl border border-line bg-white p-5 text-sm shadow-sm">
           <p className="flex flex-wrap justify-between gap-2"><span className="font-medium text-ink">{name(c.shop_id)} · {CASE_STATUS[c.status] ?? c.status}</span><span className={c.overdue_at ? 'text-danger' : 'text-muted'}>{c.deadline_at ? `срок до ${when(c.deadline_at)}${c.overdue_at ? ' (изтекъл)' : ''}` : 'срокът още не тече'}</span></p>
           <p className="mt-1 text-muted">{NOTICE_STATE[c.notice_state] ?? c.notice_state}{c.notified_at ? ` · начало ${when(c.notified_at)}` : ''}</p>
           <p className="mt-2 text-muted">Причини: {c.reasons.length ? c.reasons.map((r: string) => REASON_LABELS[r] ?? r).join('; ') : 'няма — готов за потвърждение'}</p>

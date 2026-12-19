@@ -1,144 +1,199 @@
 'use client'
-import { useCallback,useEffect,useState } from 'react'
+import { useCallback,useEffect,useRef,useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import Image from 'next/image'
+import { Box, Layers3, Type, ImagePlus, Sparkles, Download, History, CreditCard, ShieldCheck, SlidersHorizontal, FileBox, ArrowRight } from 'lucide-react'
+import StudioViewportEmpty from './StudioViewportEmpty'
 import { createClient } from '@/lib/supabase/client'
-import { makeShape,textMask,type Shape } from '@/lib/studio/parametric'
-import { exportStl,type Analysis } from '@/lib/studio/geometry'
-import { MATERIALS,MATERIAL_LABELS_MFG,TECHNOLOGIES,TECHNOLOGY_LABELS } from '@/lib/manufacturing/spec'
-
-const Viewer=dynamic(()=>import('./StudioViewer'),{ssr:false,loading:()=> <p>Зареждане на прегледа…</p>})
-type Mode='upload'|'parametric'|'text'|'image'
-type Settings={style?:string;detail?:string;material?:string;technology?:string;x?:number;y?:number;z?:number;quantity?:number;requirements?:string}
-type Project={id:string;title:string;description:string;mode:string;settings:Settings;ext:string|null;state:string}
-const box='w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink'
-const btn='min-h-11 rounded-lg border border-line px-3 py-2 text-sm font-medium hover:border-ink disabled:opacity-50'
-const primary='min-h-11 rounded-lg bg-gold px-4 py-2 text-sm font-medium text-white disabled:opacity-50'
-const labels:Record<Mode,string>={upload:'Собствен модел',parametric:'Параметричен модел',text:'Текст към 3D',image:'Изображение към 3D'}
-const ext=(f:File)=>f.name.split('.').pop()?.toLowerCase()==='jpeg'?'jpg':f.name.split('.').pop()?.toLowerCase()??''
+const FORMATS=['glb','stl','3mf','fbx'] as const
+type Format=typeof FORMATS[number]
+type Tier={id:string;label:string;price:number}
+type Purchase={id:string;project:string;label:string;price:number;state:string;refund:string|null;operation:string|null;created:string}
+const MeshViewer=dynamic(()=>import('./MeshViewer'),{ssr:false,loading:()=> <p>Зареждане на визуализатора…</p>})
+const LegacyViewer=dynamic(()=>import('./StudioViewer'),{ssr:false})
+type Project={id:string;title:string;description:string;mode:string;ext:string|null;state:string}
+type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];created:string}
+type Config={tiers:Tier[];purchases:Purchase[];generations:Generation[]}
+const field='w-full rounded-xl border border-line bg-white px-3 py-3 text-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20'
+const btn='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium hover:border-gold hover:text-gold disabled:opacity-50'
+const primary='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
+async function json(url:string,init?:RequestInit){
+  const r=await fetch(url,{...init,cache:'no-store'}), d=await r.json()
+  if(!r.ok)throw new Error(d.error??'Действието не успя.')
+  return d
+}
+const post=(body:object):RequestInit=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
 export default function StudioApp(){
-  const router=useRouter()
-  const [mode,setMode]=useState<Mode>('upload'),[title,setTitle]=useState(''),[description,setDescription]=useState('')
-  const [settings,setSettings]=useState<Settings>({quantity:1,detail:'standard',style:'realistic'})
-  const [file,setFile]=useState<File|null>(null),[analysis,setAnalysis]=useState<Analysis|null>(null)
-  const [projects,setProjects]=useState<Project[]>([]),[signedIn,setSignedIn]=useState(false),[busy,setBusy]=useState(false)
-  const [message,setMessage]=useState(''),[saved,setSaved]=useState<string|null>(null)
-  const [shape,setShape]=useState<Shape>('plaque'),[shapeText,setShapeText]=useState('3DPrintingBG')
-  const [width,setWidth]=useState(70),[height,setHeight]=useState(30),[thickness,setThickness]=useState(3)
-  const [machine,setMachine]=useState({x:'',y:'',z:''})
-  const refresh=useCallback(async()=>{const r=await fetch('/api/studio/projects',{cache:'no-store'});if(r.ok){setSignedIn(true);setProjects((await r.json()).projects)}else setSignedIn(false)},[])
+  const [config,setConfig]=useState<Config|null>(null),[projects,setProjects]=useState<Project[]>([])
+  const [mode,setMode]=useState<'text'|'image'>('text'),[prompt,setPrompt]=useState(''),[file,setFile]=useState<File|null>(null)
+  const [imageUrl,setImageUrl]=useState(''),[formats,setFormats]=useState<Format[]>(['glb']),[tier,setTier]=useState('standard')
+  const [consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
+  const [selectedId,setSelected]=useState<string|null|undefined>(undefined),[modelUrl,setModelUrl]=useState(''),[legacy,setLegacy]=useState<File|null>(null)
+  const [signedIn,setSignedIn]=useState(false),[legacyLink,setLegacyLink]=useState('')
+  const purchaseId=config&&typeof window!=='undefined'?new URLSearchParams(window.location.search).get('purchase'):null
+  const selected=selectedId===undefined?(config?.purchases.find(p=>p.id===purchaseId)?.operation??null):selectedId
+  const pending=useRef<{project:string;key:string}|null>(null)
+  const analysis=useCallback(()=>{},[])
+  const imageObjectUrl=useRef('')
+  const refresh=useCallback(async()=>{
+    try{
+      const [c,p]=await Promise.all([json('/api/studio/generations'),json('/api/studio/projects')])
+      setConfig(c);setProjects(p.projects);setSignedIn(true);if(c.tiers.length)setTier(t=>c.tiers.some((x:Tier)=>x.id===t)?t:c.tiers[0].id)
+    }catch{setSignedIn(false)}
+  },[])
   useEffect(()=>{
     let active=true
-    fetch('/api/studio/projects',{cache:'no-store'}).then(async r=>{
+    Promise.all([json('/api/studio/generations'),json('/api/studio/projects')]).then(([c,p])=>{
       if(!active)return
-      if(r.ok){const data=await r.json();if(active){setSignedIn(true);setProjects(data.projects)}}
-      else setSignedIn(false)
-    }).catch(()=>{})
+      setConfig(c);setProjects(p.projects);setSignedIn(true)
+      if(c.tiers.length)setTier(t=>c.tiers.some((x:Tier)=>x.id===t)?t:c.tiers[0].id)
+    }).catch(()=>{if(active)setSignedIn(false)})
     return()=>{active=false}
   },[])
-  function change(){setSaved(null);setMessage('')}
-  function selectFile(f?:File){
+  useEffect(()=>()=>{if(imageObjectUrl.current)URL.revokeObjectURL(imageObjectUrl.current)},[])
+  useEffect(()=>{
+    const id=new URLSearchParams(window.location.search).get('purchase')
+    if(!id||!config)return
+    const p=config.purchases.find(x=>x.id===id)
+    if(p?.operation)return
+    if(p&&['checkout_pending','paid','dispatching'].includes(p.state)){
+      const timer=setTimeout(()=>void refresh(),8000);return()=>clearTimeout(timer)
+    }
+  },[config,refresh])
+  function changed(){pending.current=null;setMessage('');setConsent(false)}
+  function choose(f?:File){
     if(!f)return
-    const e=ext(f), allowed=mode==='image'?['png','jpg','webp']:['stl','obj','3mf','step','stp']
-    if(!allowed.includes(e)||f.size<16||f.size>(mode==='image'?5242880:26214400)){setMessage('Неподдържан тип или размер на файла.');return}
-    change();setFile(f);setAnalysis(null);setSettings(s=>({...s,x:undefined,y:undefined,z:undefined}))
+    if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size<16||f.size>5*1024*1024){
+      setMessage('Избери PNG, JPEG или WebP до 5 MB.');return
+    }
+    if(imageObjectUrl.current)URL.revokeObjectURL(imageObjectUrl.current)
+    imageObjectUrl.current=URL.createObjectURL(f);setImageUrl(imageObjectUrl.current)
+    changed();setFile(f)
   }
-  function generate(){
-    try{
-      const data=makeShape({shape,width,height,thickness,text:shapeText},textMask(shapeText,shape==='keychain'))
-      const f=new File([exportStl(data)],shape+'.stl',{type:'model/stl'})
-      change();setFile(f);setAnalysis(null);setSettings(s=>({...s,x:undefined,y:undefined,z:undefined}))
-      setMessage('STL е създаден локално.')
-    }catch(e){setMessage(e instanceof Error?e.message:'Невалидни размери.')}
+  async function createProject(){
+    const ext=file?(file.type==='image/jpeg'?'jpg':file.type==='image/png'?'png':'webp'):null
+    const p=await json('/api/studio/projects',post({title:mode==='text'?prompt.trim().slice(0,80):file?.name.slice(0,100),
+      description:mode==='text'?prompt.trim():'',mode,settings:{},ext:mode==='image'?ext:null,bytes:mode==='image'?file?.size:0}))
+    if(mode==='image'&&file){
+      const {error}=await createClient().storage.from('request-files').uploadToSignedUrl(p.path,p.token,file)
+      if(error)throw new Error('Качването не успя.')
+      await json('/api/studio/projects/'+p.id,{method:'POST'})
+    }
+    return p.id as string
   }
-  const onAnalysis=useCallback((a:Analysis|null)=>setAnalysis(a),[])
-  const patch=(k:keyof Settings,v:string|number|undefined)=>{change();setSettings(s=>({...s,[k]:v}))}
-  async function save(){
-    if(saved)return saved
-    if(file&&['stl','obj','3mf'].includes(ext(file))&&!analysis){setMessage('Изчакай успешния геометричен анализ.');return null}
-    if(!title.trim()){setMessage('Въведи заглавие.');return null}
-    if(!signedIn){setMessage('Влез в профила, за да запазиш проекта.');return null}
-    if((mode==='upload'||mode==='parametric')&&!file){setMessage('Избери или създай модел.');return null}
-    if(mode==='image'&&!file){setMessage('Избери изображение.');return null}
-    if(mode==='text'&&!description.trim()){setMessage('Добави описание.');return null}
+  async function generate(){
+    if(!config?.tiers.some(t=>t.id===tier)||!consent||busy||
+      (mode==='text'?!prompt.trim():!file))return
     setBusy(true);setMessage('')
     try{
-      const r=await fetch('/api/studio/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,description,mode,settings:{...settings,x:settings.x??analysis?.dimensions.x,y:settings.y??analysis?.dimensions.y,z:settings.z??analysis?.dimensions.z},ext:file?ext(file):null,bytes:file?.size??0})})
-      const p=await r.json();if(!r.ok)throw new Error(p.error)
-      if(file){
-        const {error}=await createClient().storage.from('request-files').uploadToSignedUrl(p.path,p.token,file)
-        if(error)throw new Error('Качването е неуспешно.')
-        const confirm=await fetch('/api/studio/projects/'+p.id,{method:'POST'}), result=await confirm.json()
-        if(!confirm.ok)throw new Error(result.error)
-      }
-      setSaved(p.id);setMessage('Проектът е запазен.');await refresh();return p.id as string
-    }catch(e){setMessage(e instanceof Error?e.message:'Неуспешно запазване.');return null}finally{setBusy(false)}
+      if(!pending.current)pending.current={project:await createProject(),key:crypto.randomUUID()}
+      const g=await json('/api/studio/checkout',post({projectId:pending.current.project,requestKey:pending.current.key,tier,formats,externalConsent:true}))
+      window.location.assign(g.url)
+    }catch(e){setMessage((e as Error).message);await refresh()}finally{setBusy(false)}
   }
-  async function load(p:Project){
-    setBusy(true);setMessage('')
+  const poll=useCallback(async(id:string)=>{
     try{
-      let f:File|null=null
-      if(p.state==='pending')throw new Error('Незавършено качване. Създай нов проект.')
-      if(p.state==='ready'){
-        const r=await fetch('/api/studio/projects/'+p.id+'/file',{cache:'no-store'}), d=await r.json()
-        if(!r.ok)throw new Error(d.error)
-        const blob=await fetch(d.url).then(x=>{if(!x.ok)throw new Error('Файлът е недостъпен.');return x.blob()})
-        f=new File([blob],p.id+'.'+d.ext,{type:blob.type})
+      const {generation:g}=await json('/api/studio/generations/'+id)
+      if(!g)return false
+      setConfig(c=>c?{...c,generations:c.generations.map(x=>x.id===id?g:x)}:c)
+      if(g.state==='succeeded'&&g.files.includes('glb')){
+        const f=await json('/api/studio/generations/'+id+'/file?name=glb');setModelUrl(f.url)
       }
-      setMode(['upload','parametric','text','image'].includes(p.mode)?p.mode as Mode:'upload')
-      setTitle(p.title);setDescription(p.description);setSettings(p.settings??{});setFile(f);setAnalysis(null);setSaved(p.id);setMessage('Проектът е зареден.')
-    }catch(e){setMessage(e instanceof Error?e.message:'Грешка при зареждане.')}finally{setBusy(false)}
+      return g.state==='running'||g.state==='reserved'
+    }catch{setMessage('Статусът временно е недостъпен.');return true}
+  },[])
+  useEffect(()=>{
+    if(!selected)return
+    let active=true,timer:ReturnType<typeof setTimeout>|undefined
+    const tick=async()=>{const running=await poll(selected);if(active&&running)timer=setTimeout(()=>void tick(),8000)}
+    void tick();return()=>{active=false;if(timer)clearTimeout(timer)}
+  },[selected,poll])
+  async function download(id:string,name:string){
+    try{const f=await json('/api/studio/generations/'+id+'/file?name='+encodeURIComponent(name));const a=document.createElement('a');a.href=f.url;a.download='model-'+name;a.target='_blank';a.rel='noopener';a.click()}
+    catch{setMessage('Файлът е недостъпен.')}
   }
-  async function request(){
-    const id=saved??await save()
-    if(id)router.push('/requests/new?studio='+encodeURIComponent(id))
+  async function cancel(id:string){
+    if(!confirm('Да отменя ли чакащата задача? Започналите задачи не могат да се отменят.'))return
+    try{await json('/api/studio/generations/'+id,post({action:'cancel'}));await refresh();await poll(id)}
+    catch(e){setMessage((e as Error).message)}
   }
-  const model=file&&['stl','obj','3mf','step','stp'].includes(ext(file))
-  const fits=analysis&&Object.values(machine).every(v=>Number(v)>0)?[analysis.dimensions.x,analysis.dimensions.y,analysis.dimensions.z].every((v,i)=>v<=Number([machine.x,machine.y,machine.z][i])):null
-  return <main className="studio-workspace mx-auto max-w-6xl space-y-5 px-4 py-7 text-ink sm:px-6">
-    <header><p className="eyebrow mb-2">Работно пространство</p><h1 className="text-3xl font-semibold">3D Studio</h1><p className="mt-2 text-muted">Подготви модел, провери геометрията и заяви производство.</p></header>
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Инструмент">{(Object.keys(labels) as Mode[]).map(m=><button key={m} className={mode===m?primary:btn} onClick={()=>{setMode(m);setFile(null);setAnalysis(null);change()}}>{labels[m]}</button>)}</div>
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <section className="space-y-4 rounded-xl border border-line bg-white p-4 sm:p-5">
-        <h2 className="text-xl font-semibold">1. Подготовка на проекта</h2>
-        {(mode==='text'||mode==='image')&&<p className="rounded-lg bg-subtle p-3 text-sm">AI генерирането предстои. Можеш да запазиш описание или изображение като проект. Няма изпращане към доставчик.</p>}
-        <label className="block text-sm">Заглавие<input className={box} value={title} maxLength={120} onChange={e=>{setTitle(e.target.value);change()}} /></label>
-        <label className="block text-sm">Описание<textarea className={box} rows={4} maxLength={2000} value={description} onChange={e=>{setDescription(e.target.value);change()}} /></label>
-        {(mode==='upload'||mode==='image')&&<label className="block text-sm">{mode==='image'?'Изображение до 5 MB':'Модел до 25 MB'}<input className={box} type="file" accept={mode==='image'?'.png,.jpg,.jpeg,.webp':'.stl,.obj,.3mf,.step,.stp'} onChange={e=>selectFile(e.target.files?.[0])} /></label>}
-        {mode==='parametric'&&<div className="space-y-3">
-          <label className="block text-sm">Форма<select className={box} value={shape} onChange={e=>{setShape(e.target.value as Shape);setFile(null);setAnalysis(null);change()}}>{Object.entries({plaque:'Текстова табелка',keychain:'Ключодържател',box:'Кутия / плътен блок',cylinder:'Цилиндър'}).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-          {(shape==='plaque'||shape==='keychain')&&<label className="block text-sm">Текст<input className={box} maxLength={24} value={shapeText} onChange={e=>{setShapeText(e.target.value);setFile(null);setAnalysis(null);change()}} /></label>}
-          <div className="grid grid-cols-3 gap-2">{([['Ширина',width,setWidth],['Височина',height,setHeight],['Дебелина',thickness,setThickness]] as const).map(([l,v,set])=><label key={l} className="text-sm">{l} (mm)<input className={box} type="number" min={2} max={250} value={v} onChange={e=>{set(Number(e.target.value));setFile(null);setAnalysis(null);change()}} /></label>)}</div>
-          <button className={primary} onClick={generate}>Създай STL локално</button>
-        </div>}
-        {(mode==='text'||mode==='image')&&<div className="grid grid-cols-2 gap-2"><label className="text-sm">Стил<select className={box} value={settings.style??'realistic'} onChange={e=>patch('style',e.target.value)}><option value="realistic">Реалистичен</option><option value="stylized">Стилизиран</option></select></label><label className="text-sm">Детайлност<select className={box} value={settings.detail??'standard'} onChange={e=>patch('detail',e.target.value)}><option value="standard">Стандартна</option><option value="high">Висока</option></select></label></div>}
-        {file&&<p className="break-all text-sm text-muted">{file.name}</p>}
-        <div className="flex flex-wrap gap-2"><button className={primary} disabled={busy} onClick={()=>void save()}>Запази проект</button>{!signedIn&&<Link className={btn} href="/login?redirectTo=/studio">Вход</Link>}{file&&<button className={btn} onClick={()=>{
-          const url=URL.createObjectURL(file),a=document.createElement('a')
-          a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
-        }}>Изтегли файл</button>}</div>
+  async function remove(project:string){
+    if(!confirm('Да премахна ли проекта и генерираните файлове? Свързаните производствени файлове се запазват.'))return
+    try{const d=await json('/api/studio/projects',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:project})})
+      setSelected(null);setModelUrl('');setMessage(d.cleanupPending?'Проектът е премахнат. Почистването на файловете изисква проверка.':'Проектът е премахнат.');await refresh()}
+    catch(e){setMessage((e as Error).message)}
+  }
+  async function openLegacy(p:Project){
+    setSelected(null);setModelUrl('');setLegacy(null);setLegacyLink('')
+    try{
+      const f=await json('/api/studio/projects/'+p.id+'/file')
+      setLegacyLink(f.url)
+      if(['stl','obj','3mf'].includes(f.ext)){
+        const res=await fetch(f.url);if(!res.ok)throw Error()
+        setLegacy(new File([await res.blob()],p.id+'.'+f.ext))
+      }
+    }catch{setMessage('Запазеният файл е недостъпен.')}
+  }
+  const chosen=config?.generations.find(g=>g.id===selected)
+  const enabled=Boolean(config?.tiers.some(t=>t.id===tier))
+  const price=config?.tiers.find(t=>t.id===tier)?.price
+  const money=(c:number)=>new Intl.NumberFormat('bg-BG',{style:'currency',currency:'EUR'}).format(c/100)
+  return <div className="mx-auto max-w-[1440px] space-y-6 px-4 py-8 text-ink sm:px-6 lg:py-12">
+    <header className="rounded-3xl border border-[#ded4f4] bg-gradient-to-br from-[#f6f1ff] via-white to-[#ede5ff] px-6 py-8 sm:px-9"><span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold tracking-wide text-gold"><Sparkles size={14}/> AI WORKSPACE</span><h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">3DPrintingBG AI Studio</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">Създавай 3D модели от описание или изображение, разглеждай ги интерактивно и управлявай генерациите си.</p></header>
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(300px,0.9fr)_minmax(0,1.7fr)]">
+      <section className="space-y-5 rounded-2xl border border-line bg-white p-5 shadow-sm">
+        <div className="flex items-center gap-2"><SlidersHorizontal size={19} className="text-gold"/><h2 className="text-xl font-semibold">Настройки</h2></div>
+        <div className="grid grid-cols-2 gap-2 rounded-xl bg-subtle p-1">{(['text','image'] as const).map(m=><button type="button" key={m} aria-pressed={mode===m} className={'flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium '+(mode===m?'bg-white text-gold shadow-sm':'text-muted hover:text-ink')}
+          onClick={()=>{changed();setMode(m)}}>{m==='text'?<Type size={17}/>:<ImagePlus size={17}/>} {m==='text'?'Текст към 3D':'Изображение към 3D'}</button>)}</div>
+        {mode==='text'?<label className="block space-y-2 text-sm font-medium">Описание<textarea className={field} rows={5} maxLength={800} placeholder="Опиши формата и детайлите на модела…" value={prompt}
+          onChange={e=>{changed();setPrompt(e.target.value)}} /></label>:
+          <label className="block space-y-2 text-sm font-medium">Изображение · PNG, JPEG, WebP до 5 MB<input type="file" className={field} accept="image/png,image/jpeg,image/webp"
+            onChange={e=>choose(e.target.files?.[0])} />{imageUrl&&<Image unoptimized width={400} height={192} src={imageUrl} alt="Преглед на избраното изображение" className="mt-2 max-h-48 w-full object-contain"/>}</label>}
+        <fieldset className="space-y-2"><legend className="mb-2 text-sm font-semibold">Качество</legend>
+          {config?.tiers.length?config.tiers.map(t=><label key={t.id} className={'flex cursor-pointer items-center gap-3 rounded-xl border p-3 '+(tier===t.id?'border-gold bg-[#f7f2ff]':'border-line')}>
+            <input type="radio" name="studio-tier" className="accent-[#6332ce]" checked={tier===t.id} onChange={()=>{changed();setTier(t.id)}}/>
+            <span className="flex-1 text-sm font-medium">{t.label}</span><span className="text-sm text-muted">{money(t.price)}</span>
+          </label>):<p className="rounded-xl bg-subtle p-3 text-sm text-muted">Няма налични тарифи за генериране.</p>}
+        </fieldset>
+        <fieldset><legend className="text-sm">Формати</legend><div className="flex flex-wrap gap-3">{FORMATS.map(f=><label key={f} className="text-sm">
+          <input type="checkbox" disabled={f==='glb'} checked={formats.includes(f)} onChange={e=>{changed();setFormats(v=>e.target.checked?[...v,f]:v.filter(x=>x!==f))}}/> {f.toUpperCase()}</label>)}</div></fieldset>
+        <div className="space-y-3 rounded-xl bg-subtle p-3"><p className="flex items-center gap-2 text-sm font-medium"><ShieldCheck size={17} className="text-gold"/> Обработка на съдържанието</p><p className="text-xs leading-5 text-muted">Описанието или изображението се изпраща до външен доставчик за 3D обработка. Не включвай лични или поверителни данни. Използвай само съдържание, за което имаш права. Външният доставчик може да използва съдържанието за подобряване на услугата.</p>
+        <label className="flex gap-2 text-sm"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Съгласен съм с външната обработка и имам необходимите права върху съдържанието.</label></div>
+        {price!==undefined&&<p className="text-sm font-medium">Крайна цена {money(price)}</p>}
+        {!enabled&&<p className="text-sm text-muted">Генерирането е изключено или не е конфигурирано за този режим.</p>}
+        <button type="button" className={primary+' w-full'} disabled={!signedIn||!enabled||!consent||busy||(mode==='text'?!prompt.trim():!file)} onClick={()=>void generate()}><CreditCard size={17}/> {busy?'Подготовка…':'Продължи към плащане'} <ArrowRight size={16}/></button>
+        {!signedIn&&<Link className={btn} href="/login?redirectTo=/studio">Вход</Link>}
       </section>
-      <section className="studio-preview space-y-4 rounded-lg border border-line bg-white p-4 sm:p-5">
-        <h2 className="text-xl font-semibold">2. Преглед и анализ</h2>
-        {model&&['stl','obj','3mf'].includes(ext(file!))?<Viewer file={file} onAnalysis={onAnalysis}/>:<p className="rounded-lg bg-subtle p-5 text-sm text-muted">{model?'STEP се проверява от производителя.':'Избери модел за преглед.'}</p>}
-        {analysis&&<div className="space-y-2 text-sm"><p>Размери X × Y × Z: {Object.values(analysis.dimensions).map(n=>n.toFixed(2)).join(' × ')} mm</p><p>Върхове {analysis.vertices} · Триъгълници {analysis.triangles}</p><p>Отворени ръбове {analysis.openEdges} · Неформални ръбове {analysis.nonManifoldEdges} · Дегенерирали {analysis.degenerate}</p><p>Обем: {analysis.volumeMm3==null?'неопределим':analysis.volumeMm3.toFixed(2)+' mm³'}</p><p className="text-muted">Предварителният анализ не гарантира печат. Производителят потвърждава пригодността.</p></div>}
-        {analysis&&<div><p className="text-sm">Провери спрямо работен обем на машина (mm)</p><div className="grid grid-cols-3 gap-2">{(['x','y','z'] as const).map(k=><input key={k} className={box} aria-label={'Машина '+k} type="number" min="1" value={machine[k]} placeholder={k.toUpperCase()} onChange={e=>setMachine(s=>({...s,[k]:e.target.value}))}/>)}</div>{fits!==null&&<p className="text-sm">{fits?'Размерите се побират при тази ориентация.':'Размерите надвишават въведения обем.'}</p>}</div>}
+      <section className="space-y-3 rounded-xl border border-line p-4"><h2 className="flex items-center gap-2 text-xl font-semibold"><Box size={20} className="text-gold"/> 3D визуализатор</h2>
+        {modelUrl?<MeshViewer key={modelUrl} url={modelUrl}/>:legacy?<LegacyViewer file={legacy} onAnalysis={analysis}/>:<StudioViewportEmpty/>}
+        {chosen&&<div className="flex flex-wrap gap-2">{chosen.files.map(f=><button key={f} className={btn} onClick={()=>void download(chosen.id,f)}><Download size={16}/> Изтегли {f.startsWith('texture_')?'Текстура':f.toUpperCase()}</button>)}</div>}
+        {chosen?.state==='running'&&chosen.status==='PENDING'&&<button className={btn} onClick={()=>void cancel(chosen.id)}>Отмени чакаща задача</button>}
+        {legacyLink&&<a className="text-sm underline" href={legacyLink} target="_blank" rel="noopener noreferrer">Отвори запазения файл</a>}
+        <p className="text-xs text-muted">AI моделите изискват проверка на геометрията и пригодността за печат.</p>
       </section>
     </div>
-    <section className="space-y-3 rounded-xl border border-line p-4"><h2 className="text-xl font-semibold">3. Производствени изисквания</h2>
-      <div className="grid gap-3 sm:grid-cols-3"><label className="text-sm">Материал<select className={box} value={settings.material??''} onChange={e=>patch('material',e.target.value)}><option value="">Не знам</option>{MATERIALS.map(v=><option key={v} value={v}>{MATERIAL_LABELS_MFG[v]}</option>)}</select></label>
-      <label className="text-sm">Технология<select className={box} value={settings.technology??''} onChange={e=>patch('technology',e.target.value)}><option value="">Не знам</option>{TECHNOLOGIES.map(v=><option key={v} value={v}>{TECHNOLOGY_LABELS[v]}</option>)}</select></label>
-      <label className="text-sm">Количество<input className={box} type="number" min={1} max={100000} value={settings.quantity??1} onChange={e=>patch('quantity',Number(e.target.value))}/></label></div>
-      <fieldset><legend className="text-sm">Желани размери (mm)</legend>
-        <div className="grid grid-cols-3 gap-2">{(['x','y','z'] as const).map(k=><label key={k} className="text-sm">{k.toUpperCase()}<input className={box} type="number" min=".01" max="5000" step="any" value={settings[k]??analysis?.dimensions[k]??''} onChange={e=>patch(k,e.target.value===''?undefined:Number(e.target.value))}/></label>)}</div>
-        <p className="text-xs text-muted">Размерите са указания към производителя. Файлът остава непроменен.</p>
-      </fieldset>
-      <label className="block text-sm">Допълнителни изисквания<textarea className={box} maxLength={1000} value={settings.requirements??''} onChange={e=>patch('requirements',e.target.value)}/></label>
-      <button className={primary} disabled={busy||!model} onClick={()=>void request()}>Заяви производство</button>
-    </section>
     {message&&<p role="status" className="rounded-lg bg-subtle p-3 text-sm">{message}</p>}
-    <section id="projects" className="space-y-3 border-t border-line pt-5"><h2 className="text-xl font-semibold">Моите проекти</h2>{!signedIn&&<Link href="/login?redirectTo=/studio" className={btn}>Влез, за да видиш проектите си</Link>}{signedIn&&projects.length===0&&<p className="text-muted">Няма запазени проекти.</p>}{projects.map(p=><button key={p.id} disabled={busy} className={btn+' mr-2'} onClick={()=>void load(p)}>{p.title} · {p.state==='draft'?'Чернова':p.ext??'Чернова'}</button>)}</section>
-    <Link href="/requests" className="text-sm underline">Производствени заявки</Link>
-  </main>
+    <section className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-sm"><h2 className="flex items-center gap-2 text-xl font-semibold"><Layers3 size={20} className="text-gold"/> История на покупките</h2>
+      {!config?.purchases.length&&<p className="text-sm text-muted">Няма покупки.</p>}
+      {config?.purchases.map(p=><article key={p.id} className="rounded-lg border border-line p-3 text-sm">
+        {p.label} · {money(p.price)} · {({checkout_pending:'Очаква плащане',expired:'Изтекло',paid:'Платено',dispatching:'Подготовка',running:'Генериране',fulfilled:'Готово',failed:'Неуспешно',review:'Проверка',refund_pending:'Възстановяване',refunded:'Възстановено'} as Record<string,string>)[p.state]??'Проверка'}
+        {p.state==='checkout_pending'&&<button className={btn} onClick={async()=>{if(confirm('Да прекратя ли плащането?')){try{await json('/api/studio/checkout/'+p.id,{method:'POST'});await refresh()}catch(e){setMessage((e as Error).message)}}}}>Прекрати</button>}
+        {p.refund&&<span> · Възстановяване {p.refund==='succeeded'?'завършено':'в обработка'}</span>}
+      </article>)}
+    </section>
+    <section className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-sm"><h2 className="flex items-center gap-2 text-xl font-semibold"><History size={20} className="text-gold"/> История на генерациите</h2>
+      {!config?.generations.length&&<p className="text-sm text-muted">Няма достъпни генерации.</p>}
+      {config?.generations.map(g=><article key={g.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3 text-sm">
+        <span className="flex-1">{projects.find(p=>p.id===g.project)?.title??'Проект'} · {({PENDING:'Чака',IN_PROGRESS:'Генерира се',SUCCEEDED:'Готово',FAILED:'Неуспешно',CANCELED:'Прекратено',running:'Генерира се',reserved:'Подготовка',succeeded:'Готово',failed:'Неуспешно'} as Record<string,string>)[g.status??g.state]??'Обработка'} · {g.progress==null?'—':g.progress+'%'}</span>
+        <button className={btn} onClick={()=>{setSelected(g.id);setModelUrl('');setLegacy(null);setLegacyLink('')}}>Преглед</button>
+        {['succeeded','failed'].includes(g.state)&&<button className={btn} onClick={()=>void remove(g.project)}>Изтрий проект</button>}
+      </article>)}
+    </section>
+    <details className="space-y-2 border-t border-line pt-4"><summary className="cursor-pointer font-medium">Предишни запазени файлове</summary>
+      {projects.filter(p=>p.ext&&!config?.generations.some(g=>g.project===p.id)).map(p=><div key={p.id} className="flex flex-wrap gap-2 py-1">
+        <button className={btn} onClick={()=>void openLegacy(p)}><FileBox size={16}/> {p.title} · {p.ext}</button>
+      </div>)}
+    </details>
+  </div>
 }

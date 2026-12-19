@@ -4,6 +4,7 @@ import { BillingError, check, liveSnapshotVersion, objectId, stripeEnv } from '.
 import { refreshMappedAccount } from './connect'
 import { bindingById, syncSubscription, type SubscriptionBinding } from './subscription-state'
 import { syncPublicListings } from '../cache-sync'
+import { handleStudioEvent } from '../studio/purchase'
 import { disputeLedgerKind, ledgerAccrue, ledgerApply, subscriptionDraft } from './ledger'
 
 type Binding = {
@@ -158,6 +159,7 @@ async function adjustment(ctx: BillingContext, event: Stripe.Event, chargeId: st
 
 export async function handleEvent(ctx: BillingContext, event: Stripe.Event) {
   check(event.livemode === Boolean(ctx.live))
+  if (await handleStudioEvent(ctx,event)) return
   const { stripe } = ctx
   switch (event.type) {
     case 'account.updated': {

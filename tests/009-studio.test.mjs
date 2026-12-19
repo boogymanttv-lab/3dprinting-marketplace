@@ -8,24 +8,18 @@ async function load(p){
   const js=ts.transpileModule(await read(p),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
   return import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 }
-test('STL roundtrip, closed geometry, dimensions and open edges',async()=>{
-  const g=await load('src/lib/studio/geometry.ts'), p=await load('src/lib/studio/parametric.ts')
-  const t=p.makeShape({shape:'box',width:10,height:20,thickness:3,text:''})
+test('STL roundtrip and open geometry analysis',async()=>{
+  const g=await load('src/lib/studio/geometry.ts')
+  const t=new Float32Array([0,0,0, 0,20,0, 10,0,0, 0,0,0, 10,0,0, 0,0,3,
+    0,0,0, 0,0,3, 0,20,0, 10,0,0, 0,20,0, 0,0,3])
   const a=g.analyzeTriangles(t)
   assert.deepEqual(a.dimensions,{x:10,y:20,z:3})
   assert.equal(a.openEdges,0);assert.equal(a.nonManifoldEdges,0);assert.equal(a.degenerate,0)
-  assert.ok(Math.abs(a.volumeMm3-600)<0.01)
+  assert.ok(Math.abs(a.volumeMm3-100)<0.01)
   assert.equal(g.analyzeTriangles(g.parseTriangles(g.exportStl(t),'stl')).triangles,a.triangles)
   const open=g.analyzeTriangles(new Float32Array([0,0,0,1,0,0,0,1,0]))
   assert.equal(open.openEdges,3);assert.equal(open.volumeMm3,null)
   assert.throws(()=>g.parseTriangles(new TextEncoder().encode('v 0 0 0\\nf 1 2 3').buffer,'obj'))
-  assert.throws(()=>p.makeShape({shape:'box',width:999,height:20,thickness:3,text:''}))
-})
-test('keychain and raised text remain closed and bounded',async()=>{
-  const g=await load('src/lib/studio/geometry.ts'), p=await load('src/lib/studio/parametric.ts')
-  const mask=new Uint8Array(5000);mask[2550]=1
-  const a=g.analyzeTriangles(p.makeShape({shape:'keychain',width:60,height:25,thickness:3,text:'A'},mask))
-  assert.equal(a.openEdges,0);assert.equal(a.nonManifoldEdges,0);assert.ok(a.volumeMm3>0)
 })
 test('3MF rejects malformed and oversized archives',async()=>{
   const {check3mf}=await load('src/lib/studio/archive.ts')

@@ -1,0 +1,135 @@
+import 'server-only'
+import sharp from 'sharp'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { meshy,downloadMeshyAsset,type GenerationInput,type ProviderTask } from './providers'
+import { parseMeshyOptions,type MeshyOptions } from './meshy-options'
+
+export const generationEnabled = () => process.env.MESHY_STUDIO_GENERATION_ENABLED==='true' && process.env.STUDIO_BILLING_ENABLED==='true' && process.env.STUDIO_PRICING_APPROVED==='true' && process.env.STUDIO_PROVIDER_TERMS_CONFIRMED==='true' && Boolean(process.env.MESHY_API_KEY)
+const bucket='request-files'
+export async function imageInput(path:string,ext:string):Promise<GenerationInput>{
+  const admin=createAdminClient()
+  const {data,error}=await admin.storage.from(bucket).download(path)
+  if(error||!data||data.size>5*1024*1024)throw new Error('Invalid image')
+  const bytes=Buffer.from(await data.arrayBuffer())
+  const image=sharp(bytes,{limitInputPixels:40000000,failOn:'error'})
+  const meta=await image.metadata()
+  const format=ext==='jpg'?'jpeg':ext
+  if(!['png','jpeg','webp'].includes(format)||meta.format!==format||!meta.width||!meta.height||meta.width<32||meta.height<32||meta.pages&&meta.pages>1)throw new Error('Invalid image')
+  const normalized=await image.rotate().resize({width:2048,height:2048,fit:'inside',withoutEnlargement:true})
+    .toFormat(meta.hasAlpha?'png':'jpeg',meta.hasAlpha?{}:{quality:90}).toBuffer()
+  if(normalized.length>5*1024*1024)throw new Error('Invalid image')
+  return {kind:'image',imageDataUri:'data:image/'+(meta.hasAlpha?'png':'jpeg')+';base64,'+normalized.toString('base64')}
+}
+
+async function persistAsset(admin:ReturnType<typeof createAdminClient>,url:string,path:string,limit:number){
+  const bytes=await downloadMeshyAsset(url,limit)
+  const {error}=await admin.storage.from(bucket).upload(path,Buffer.from(bytes),{contentType:'application/octet-stream',upsert:true})
+  if(error)throw new Error('storage')
+}
+// Only provider-fetched task data is trusted. The claim prevents duplicate
+// downloads and terminal states cannot be overwritten by out-of-order events.
+export async function syncGeneration(id:string,owner?:string,force=false):Promise<void>{
+  const admin=createAdminClient()
+  let query=admin.from('studio_operations').select('id,owner_id,state,provider_task,generation_options,last_checked_at,deleted_at')
+    .eq('id',id).eq('state','running').is('deleted_at',null)
+  if(owner)query=query.eq('owner_id',owner)
+  const {data:op,error}=await query.maybeSingle()
+  if(error||!op||!op.provider_task||!op.generation_options)return
+  const cutoff=new Date(Date.now()-5000).toISOString()
+  if(!force){
+    const {data:claim,error:ce}=await admin.from('studio_operations').update({last_checked_at:new Date().toISOString()})
+      .eq('id',id).eq('state','running').or('last_checked_at.is.null,last_checked_at.lt.'+cutoff).select('id').maybeSingle()
+    if(ce||!claim)return
+  }
+  const t=await meshy.get(op.provider_task)
+  await applyTask(op.id,op.owner_id,t,parseMeshyOptions(op.generation_options))
+}
+async function applyTask(id:string,owner:string,t:ProviderTask,options:MeshyOptions|null){
+  const admin=createAdminClient()
+  if(!options)throw new Error('options')
+  const credits=Number.isSafeInteger(t.consumed_credits)&&Number(t.consumed_credits)>=0?Number(t.consumed_credits):null
+  if(t.status==='FAILED'||t.status==='CANCELED'){
+    const {error}=await admin.from('studio_operations').update({state:'failed',provider_status:t.status,provider_progress:t.progress,consumed_credits:credits})
+      .eq('id',id).eq('state','running').eq('result_claimed',false)
+    if(error)throw new Error('update')
+    return
+  }
+  if(t.status!=='SUCCEEDED'){
+    let update=admin.from('studio_operations').update({provider_status:t.status,provider_progress:t.progress,consumed_credits:credits})
+      .eq('id',id).eq('state','running').eq('result_claimed',false)
+    if(t.status==='PENDING')update=update.or('provider_status.is.null,provider_status.eq.PENDING')
+    const {error}=await update
+    if(error)throw new Error('update')
+    return
+  }
+  const {data:claim,error}=await admin.from('studio_operations').update({result_claimed:true,result_claimed_at:new Date().toISOString()}).eq('id',id)
+    .eq('state','running').or('result_claimed.eq.false,result_claimed_at.lt.'+new Date(Date.now()-300000).toISOString()).select('id,result_files').maybeSingle()
+  if(error)throw new Error('claim')
+  if(!claim)return
+  try{
+    const files:Record<string,string>={...((claim.result_files??{}) as Record<string,string>)}
+    const assets:{name:string;url:string;path:string;limit:number}[]=[]
+    for(const format of options.formats){
+      const url=t.output?.model_urls?.[format]
+      if(!url){if(format==='glb')throw new Error('Missing model');continue}
+      assets.push({name:format,url,path:'studio/generated/'+owner+'/'+id+'/model.'+format,limit:25*1024*1024})
+    }
+    const textures=t.output?.texture_urls??[]
+    for(let i=0;i<Math.min(textures.length,8);i++)for(const key of ['base_color','metallic','roughness','normal','metallic_roughness','emission']){
+      const url=textures[i]?.[key];if(!url)continue
+      const name='texture_'+i+'_'+key
+      assets.push({name,url,path:'studio/generated/'+owner+'/'+id+'/'+name+'.png',limit:8*1024*1024})
+    }
+    // Bound each invocation. Checkpoints make retries and cron recovery safe.
+    const pending=assets.filter(asset=>!files[asset.name])
+    for(const asset of pending.slice(0,3)){
+      await persistAsset(admin,asset.url,asset.path,asset.limit)
+      files[asset.name]=asset.path
+      const {error:e}=await admin.from('studio_operations').update({result_files:files})
+        .eq('id',id).eq('state','running').eq('result_claimed',true)
+      if(e)throw new Error('checkpoint')
+    }
+    const complete=assets.every(asset=>Boolean(files[asset.name]))
+    const update=complete
+      ? {state:'succeeded',provider_status:'SUCCEEDED',provider_progress:100,consumed_credits:credits,result_path:files.glb,result_files:files}
+      : {provider_status:'SUCCEEDED',provider_progress:100,consumed_credits:credits,result_files:files,result_claimed:false,result_claimed_at:null}
+    const {error:e}=await admin.from('studio_operations').update(update).eq('id',id).eq('state','running')
+    if(e)throw new Error('update')
+  }catch{
+    await admin.from('studio_operations').update({result_claimed:false,result_claimed_at:null}).eq('id',id).eq('state','running')
+    throw new Error('Result processing failed')
+  }
+}
+export async function cancelGeneration(id:string,owner:string){
+  const admin=createAdminClient()
+  const {data:op}=await admin.from('studio_operations').select('provider_task,state,generation_options').eq('id',id).eq('owner_id',owner).maybeSingle()
+  if(!op?.provider_task||!op.generation_options||op.state!=='running')throw new Error('not_found')
+  const t=await meshy.get(op.provider_task)
+  if(t.status!=='PENDING')throw new Error('not_pending')
+  // Meshy returns 409 if the task started between GET and DELETE.
+  await meshy.cancelPending(op.provider_task)
+  const {error}=await admin.from('studio_operations').update({state:'failed',provider_status:'CANCELED',provider_progress:0})
+    .eq('id',id).eq('state','running').eq('result_claimed',false)
+  if(error)throw new Error('update')
+}
+export async function generationView(owner:string,id?:string){
+  const admin=createAdminClient()
+  let q=admin.from('studio_operations').select('id,project_id,state,provider_status,provider_progress,result_files,consumed_credits,created_at,generation_options')
+    .eq('owner_id',owner).not('generation_options','is',null).is('deleted_at',null)
+  if(id)q=q.eq('id',id)
+  const {data,error}=await q.order('created_at',{ascending:false}).limit(id?1:50)
+  if(error)throw new Error('unavailable')
+  return (data??[]).map(o=>({id:o.id,project:o.project_id,state:o.state,status:o.provider_status,progress:o.provider_progress,
+    files:o.state==='succeeded'?Object.keys(o.result_files??{}):[],created:o.created_at}))
+}
+
+/** Resume completed provider tasks even when the owner has closed the Studio. */
+export async function resumeStudioGenerations(){
+  if(!generationEnabled())return
+  const admin=createAdminClient()
+  const {data,error}=await admin.from('studio_operations').select('id').eq('state','running')
+    .not('generation_options','is',null).not('provider_task','is',null).is('deleted_at',null)
+    .order('last_checked_at',{ascending:true,nullsFirst:true}).limit(3)
+  if(error)throw new Error('unavailable')
+  await Promise.all((data??[]).map(op=>syncGeneration(op.id).catch(()=>undefined)))
+}

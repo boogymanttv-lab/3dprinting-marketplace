@@ -3,7 +3,7 @@ import { binaryStlSizeOk,sniffUpload } from '@/lib/manufacturing/spec'
 export async function POST(_request:Request,{params}:{params:Promise<{id:string}>}) {
   const c=await studioContext();if(!c)return reply({error:'Необходим е вход.'},401)
   const {id}=await params;if(!UUID.test(id))return reply({error:'Not found'},404)
-  const {data:p}=await c.admin.from('studio_projects').select('id,path,ext,bytes,state').eq('id',id).eq('owner_id',c.user.id).maybeSingle()
+  const {data:p}=await c.admin.from('studio_projects').select('id,path,ext,bytes,state').eq('id',id).eq('owner_id',c.user.id).is('archived_at',null).maybeSingle()
   if(!p)return reply({error:'Not found'},404)
   if(p.state==='ready')return reply({ok:true})
   if(p.state!=='pending'||!p.path||!p.ext)return reply({error:'Няма файл.'},409)

@@ -1,0 +1,17 @@
+// Reject external resources before handing an untrusted GLB to GLTFLoader.
+export function validateGlb(buffer:ArrayBuffer):void{
+  const v=new DataView(buffer)
+  if(buffer.byteLength<20||buffer.byteLength>25*1024*1024||v.getUint32(0,true)!==0x46546c67||
+    v.getUint32(4,true)!==2||v.getUint32(8,true)!==buffer.byteLength||v.getUint32(16,true)!==0x4e4f534a)throw new Error('Невалиден GLB файл.')
+  const n=v.getUint32(12,true)
+  if(n>buffer.byteLength-20)throw new Error('Невалиден GLB файл.')
+  const json=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,n)).trim())
+  const visit=(x:unknown):void=>{
+    if(!x||typeof x!=='object')return
+    for(const [k,value] of Object.entries(x)){
+      if(k==='uri'&&typeof value==='string'&&!/^data:(image\/(png|jpeg|webp)|application\/octet-stream);base64,/i.test(value))throw new Error('Външни ресурси не са разрешени.')
+      visit(value)
+    }
+  }
+  visit(json)
+}
