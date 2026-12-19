@@ -5,13 +5,14 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { Box, Layers3, Type, ImagePlus, Sparkles, Download, History, CreditCard, ShieldCheck, SlidersHorizontal, FileBox, ArrowRight } from 'lucide-react'
 import StudioViewportEmpty from './StudioViewportEmpty'
+import { STUDIO_GLB_LIMIT,STUDIO_GLB_PART_BYTES } from '@/lib/studio/glb'
 import { uploadStudioImage } from '@/lib/studio/resumable-upload'
 type Tier={id:string;label:string;price:number|null;resolution:string;texture:boolean;textureResolution:string|null;pbr:boolean}
 type Purchase={id:string;project:string;label:string;price:number;state:string;refund:string|null;operation:string|null;created:string}
 const MeshViewer=dynamic(()=>import('./MeshViewer'),{ssr:false,loading:()=> <p>Зареждане на визуализатора…</p>})
 const LegacyViewer=dynamic(()=>import('./StudioViewer'),{ssr:false})
 type Project={id:string;title:string;description:string;mode:string;ext:string|null;state:string}
-type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];sizes:Record<string,number>;partial:boolean;created:string}
+type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];sizes:Record<string,number>;partial:boolean;created:string;stage:string;recoverable:boolean}
 type Config={canGenerateDirect:boolean;tiers:Tier[];purchases:Purchase[];generations:Generation[]}
 const field='w-full rounded-xl border border-line bg-white px-3 py-3 text-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20'
 const btn='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium hover:border-gold hover:text-gold disabled:opacity-50'
@@ -22,6 +23,35 @@ async function json(url:string,init?:RequestInit){
   return d
 }
 const post=(body:object):RequestInit=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+const stageLabels:Record<string,string>={queued:'Изчаква старт',generating:'Генерираме модела',preparing:'Подготвяме файловете',saving:'Запазваме модела',retry:'Временно затруднение при получаване на файловете',ready:'Готов модел',failed:'Неуспешно'}
+async function resultUrl(file:{url?:string;parts?:string[];bytes?:number},signal?:AbortSignal){
+  if(file.url)return file.url
+  const bytes=file.bytes??0
+  if(!file.parts||bytes<=STUDIO_GLB_PART_BYTES||bytes>STUDIO_GLB_LIMIT||file.parts.length!==Math.ceil(bytes/STUDIO_GLB_PART_BYTES))throw new Error('Файлът е недостъпен.')
+  const blobs:Blob[]=[]
+  for(const [index,url] of file.parts.entries()){
+    const response=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'})
+    const expected=Math.min(STUDIO_GLB_PART_BYTES,bytes-index*STUDIO_GLB_PART_BYTES)
+    if(!response.ok||Number(response.headers.get('content-length')??expected)!==expected)throw new Error('Файлът е недостъпен.')
+    const blob=await response.blob()
+    if(blob.size!==expected)throw new Error('Файлът е непълен.')
+    blobs.push(blob)
+  }
+  return URL.createObjectURL(new Blob(blobs,{type:'model/gltf-binary'}))
+}
+function ViewportProgress({generation}:{generation:Generation}){
+  const percentage=typeof generation.progress==='number'?generation.progress:null
+  const processing=['preparing','saving','retry'].includes(generation.stage)
+  const title=stageLabels[generation.stage]??'Обработка'
+  return <div role="status" className="flex min-h-80 flex-col items-center justify-center gap-4 rounded-xl bg-[#f3efff] p-6 text-center text-[#45217f]">
+    {generation.stage!=='failed'&&<div className="relative grid size-32 place-items-center rounded-full" style={{background:'conic-gradient(#7242cf '+(percentage??0)+'%, #e5daf9 0)'}}>
+      <div className="grid size-28 place-items-center rounded-full bg-[#f3efff] text-3xl font-semibold">{percentage===null?<Sparkles aria-hidden="true"/>:percentage+'%'}</div>
+    </div>}
+    <p className="text-lg font-semibold">{processing?'Подготвяме файловете':title}</p>
+    {processing&&generation.stage!=='preparing'&&<p className="text-sm">{title}</p>}
+    {generation.stage==='ready'&&<p className="text-sm">Зареждаме визуализацията.</p>}
+  </div>
+}
 export default function StudioApp(){
   const [config,setConfig]=useState<Config|null>(null),[projects,setProjects]=useState<Project[]>([])
   const [mode,setMode]=useState<'text'|'image'>('text'),[prompt,setPrompt]=useState(''),[file,setFile]=useState<File|null>(null)
@@ -31,7 +61,7 @@ export default function StudioApp(){
   const [selectedId,setSelected]=useState<string|null|undefined>(undefined),[modelUrl,setModelUrl]=useState(''),[legacy,setLegacy]=useState<File|null>(null)
   const [signedIn,setSignedIn]=useState(false),[legacyLink,setLegacyLink]=useState('')
   const purchaseId=config&&typeof window!=='undefined'?new URLSearchParams(window.location.search).get('purchase'):null
-  const selected=selectedId===undefined?(config?.purchases.find(p=>p.id===purchaseId)?.operation??null):selectedId
+  const selected=selectedId===undefined?(config?.purchases.find(p=>p.id===purchaseId)?.operation??config?.generations[0]?.id??null):selectedId
   const pending=useRef<{project:string;key:string}|null>(null)
   const analysis=useCallback(()=>{},[])
   const imageObjectUrl=useRef('')
@@ -96,25 +126,29 @@ export default function StudioApp(){
       }
     }catch(e){setMessage((e as Error).message);await refresh()}finally{setBusy(false)}
   }
-  const poll=useCallback(async(id:string)=>{
+  const poll=useCallback(async(id:string,signal?:AbortSignal)=>{
     try{
-      const {generation:g}=await json('/api/studio/generations/'+id)
-      if(!g)return false
+      const {generation:g}=await json('/api/studio/generations/'+id,{signal})
+      if(!g||signal?.aborted)return false
       setConfig(c=>c?{...c,generations:c.generations.map(x=>x.id===id?g:x)}:c)
       if(g.state==='succeeded'&&g.files.includes('glb')){
-        const f=await json('/api/studio/generations/'+id+'/file?name=glb');setModelUrl(f.url)
+        const f=await json('/api/studio/generations/'+id+'/file?name=glb',{signal})
+        const url=await resultUrl(f,signal)
+        if(signal?.aborted){if(url.startsWith('blob:'))URL.revokeObjectURL(url)}else setModelUrl(url)
       }
-      return g.state==='running'||g.state==='reserved'
-    }catch{setMessage('Статусът временно е недостъпен.');return true}
+      return g.state==='running'||g.state==='reserved'||g.recoverable
+    }catch{if(signal?.aborted)return false;setMessage('Статусът временно е недостъпен.');return true}
   },[])
   useEffect(()=>{
     if(!selected)return
-    let active=true,timer:ReturnType<typeof setTimeout>|undefined
-    const tick=async()=>{const running=await poll(selected);if(active&&running)timer=setTimeout(()=>void tick(),8000)}
-    void tick();return()=>{active=false;if(timer)clearTimeout(timer)}
+    const controller=new AbortController()
+    let timer:ReturnType<typeof setTimeout>|undefined
+    const tick=async()=>{const running=await poll(selected,controller.signal);if(!controller.signal.aborted&&running)timer=setTimeout(()=>void tick(),8000)}
+    void tick();return()=>{controller.abort();if(timer)clearTimeout(timer)}
   },[selected,poll])
+  useEffect(()=>()=>{if(modelUrl.startsWith('blob:'))URL.revokeObjectURL(modelUrl)},[modelUrl])
   async function download(id:string,name:string){
-    try{const f=await json('/api/studio/generations/'+id+'/file?download=1&name='+encodeURIComponent(name));const a=document.createElement('a');a.href=f.url;a.download='model-'+name;a.target='_blank';a.rel='noopener';a.click()}
+    try{const f=await json('/api/studio/generations/'+id+'/file?download=1&name='+encodeURIComponent(name));const url=await resultUrl(f);const a=document.createElement('a');a.href=url;a.download='model.'+name;a.rel='noopener';a.click();if(url.startsWith('blob:'))setTimeout(()=>URL.revokeObjectURL(url),60000)}
     catch{setMessage('Файлът е недостъпен.')}
   }
   async function cancel(id:string){
@@ -185,7 +219,7 @@ export default function StudioApp(){
         {!signedIn&&<Link className={btn} href="/login?redirectTo=/studio">Вход</Link>}
       </section>
       <section className="space-y-3 rounded-xl border border-line p-4"><h2 className="flex items-center gap-2 text-xl font-semibold"><Box size={20} className="text-gold"/> 3D визуализатор</h2>
-        {modelUrl?<MeshViewer key={modelUrl} url={modelUrl}/>:legacy?<LegacyViewer file={legacy} onAnalysis={analysis}/>:<StudioViewportEmpty/>}
+        {modelUrl?<MeshViewer key={modelUrl} url={modelUrl}/>:legacy?<LegacyViewer file={legacy} onAnalysis={analysis}/>:chosen?<ViewportProgress generation={chosen}/>:<StudioViewportEmpty/>}
         {chosen?.files.length? <section className="space-y-3"><h3 className="font-semibold">Изтегли модела</h3>
           {chosen.files.map(f=><div key={f} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-sm">
             <span>{f.startsWith('texture_')?'Текстура':f.toUpperCase()} · {{glb:'Визуализация',obj:'Геометрия',fbx:'3D сцена',stl:'Мрежа',usdz:'AR сцена','3mf':'3D пакет'}[f]??'Материал'}
@@ -211,7 +245,7 @@ export default function StudioApp(){
     <section className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-sm"><h2 className="flex items-center gap-2 text-xl font-semibold"><History size={20} className="text-gold"/> История на генерациите</h2>
       {!config?.generations.length&&<p className="text-sm text-muted">Няма достъпни генерации.</p>}
       {config?.generations.map(g=><article key={g.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3 text-sm">
-        <span className="flex-1">{projects.find(p=>p.id===g.project)?.title??'Проект'} · {({PENDING:'Чака',IN_PROGRESS:'Генерира се',SUCCEEDED:'Готово',FAILED:'Неуспешно',CANCELED:'Прекратено',running:'Генерира се',reserved:'Подготовка',succeeded:'Готово',failed:'Неуспешно'} as Record<string,string>)[g.state==='failed'?'failed':g.status??g.state]??'Обработка'} · {g.progress==null?'—':g.progress+'%'}</span>
+        <span className="flex-1">{projects.find(p=>p.id===g.project)?.title??'Проект'} · {stageLabels[g.stage]??'Обработка'}</span>
         <button className={btn} onClick={()=>{setSelected(g.id);setModelUrl('');setLegacy(null);setLegacyLink('')}}>Преглед</button>
         {['succeeded','failed'].includes(g.state)&&<button className={btn} onClick={()=>void remove(g.project)}>Изтрий проект</button>}
       </article>)}

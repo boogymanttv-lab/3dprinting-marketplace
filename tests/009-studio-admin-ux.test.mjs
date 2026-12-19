@@ -138,13 +138,13 @@ test('stored formats can be downloaded repeatedly only by their owner',async()=>
   const id='00000000-0000-4000-8000-000000000003',owner='00000000-0000-4000-8000-000000000001'
   const formats=['glb','obj','fbx','stl','usdz','3mf'],signed=[]
   const result_files=Object.fromEntries(formats.map(f=>[f,'studio/generated/'+owner+'/'+id+'/model.'+f]))
-  let loggedIn=true,selectedOwner=owner
+  let loggedIn=true,selectedOwner=owner,result_sizes={}
   const query={select(){return this},eq(key,v){if(key==='owner_id')selectedOwner=v;return this},is(){return this},
-    async maybeSingle(){return {data:selectedOwner===owner?{result_files}:null}}}
+    async maybeSingle(){return {data:selectedOwner===owner?{result_files,result_sizes}:null}}}
   const admin={from:()=>query,storage:{from:()=>({createSignedUrl:async(path,ttl,opts)=>{
     signed.push({path,ttl,opts});return {data:{signedUrl:'https://example.test/file'}}
-  }})}}
-  const {GET}=compile(await read('src/app/api/studio/generations/[id]/file/route.ts'),{'@/lib/studio/server':{
+  },createSignedUrls:async paths=>({data:paths.map(path=>({path,signedUrl:'https://example.test/part'}))})})}}
+  const {GET}=compile(await read('src/app/api/studio/generations/[id]/file/route.ts'),{'@/lib/studio/glb':compile(await read('src/lib/studio/glb.ts')),'@/lib/studio/server':{
     studioContext:async()=>loggedIn?{user:{id:owner},admin}:null,UUID:/^[0-9a-f-]{36}$/,
     reply:(body,status=200)=>({body,status})
   }})
@@ -153,6 +153,14 @@ test('stored formats can be downloaded repeatedly only by their owner',async()=>
     assert.equal(r.status,200);assert.equal(signed.at(-1).opts.download,'model.'+name)
   }
   assert.equal((await GET({url:'https://example.test/api?name=exe'},{params:Promise.resolve({id})})).status,404)
+  const base=result_files.glb
+  result_files.glb=result_files['glb.part.0']=base+'.part-0'
+  result_files['glb.part.1']=base+'.part-1'
+  result_sizes={glb:22*1024*1024}
+  const multipart=()=>GET({url:'https://example.test/api?name=glb'},{params:Promise.resolve({id})})
+  assert.equal((await multipart()).body.parts.length,2)
+  result_files['glb.part.1']='studio/generated/another-owner/private.glb.part-1'
+  assert.equal((await multipart()).status,503)
   loggedIn=false
   assert.equal((await GET({url:'https://example.test/api?name=glb'},{params:Promise.resolve({id})})).status,401)
 })

@@ -1,7 +1,10 @@
+export const STUDIO_GLB_LIMIT=96*1024*1024
+export const STUDIO_GLB_PART_BYTES=20*1024*1024
+
 // Reject external resources before handing an untrusted GLB to GLTFLoader.
-export function validateGlb(buffer:ArrayBuffer):void{
+export function validateGlb(buffer:ArrayBufferLike):void{
   const v=new DataView(buffer)
-  if(buffer.byteLength<20||buffer.byteLength>25*1024*1024||v.getUint32(0,true)!==0x46546c67||
+  if(buffer.byteLength<20||buffer.byteLength>STUDIO_GLB_LIMIT||v.getUint32(0,true)!==0x46546c67||
     v.getUint32(4,true)!==2||v.getUint32(8,true)!==buffer.byteLength||v.getUint32(16,true)!==0x4e4f534a)throw new Error('Невалиден GLB файл.')
   const n=v.getUint32(12,true)
   if(n>buffer.byteLength-20)throw new Error('Невалиден GLB файл.')

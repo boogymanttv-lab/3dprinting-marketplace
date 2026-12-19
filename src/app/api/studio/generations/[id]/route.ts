@@ -10,7 +10,10 @@ export async function GET(_r:Request,{params}:Context){
   if(!UUID.test(id))return reply({error:'Not found'},404)
   try{
     const [before]=await generationView(c.user.id,id);if(!before)return reply({error:'Not found'},404)
-    if(before.state==='running'){await syncGeneration(id,c.user.id);await reconcileStudioPurchaseStates()}
+    if(before.state==='running'||before.recoverable){
+      await syncGeneration(id,c.user.id).catch(()=>undefined)
+      await reconcileStudioPurchaseStates().catch(()=>undefined)
+    }
     const [generation]=await generationView(c.user.id,id)
     return reply({generation})
   }catch{return reply({error:'Статусът временно е недостъпен.'},503)}

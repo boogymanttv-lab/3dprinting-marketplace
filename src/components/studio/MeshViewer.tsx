@@ -1,6 +1,6 @@
 'use client'
 import { useEffect,useRef,useState } from 'react'
-import { validateGlb } from '@/lib/studio/glb'
+import { STUDIO_GLB_LIMIT,validateGlb } from '@/lib/studio/glb'
 type View='iso'|'front'|'side'|'top'
 type Controls={update:(view:View,wire:boolean,textures:boolean)=>void;reset:()=>void}
 const button='rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50'
@@ -18,7 +18,7 @@ export default function MeshViewer({url}:{url:string}){
         const response=await fetch(url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'})
         if(disposed)return
         setReady(false);setState('Зареждане на модела…')
-        if(!response.ok||Number(response.headers.get('content-length')??0)>25*1024*1024)throw new Error('Моделът е недостъпен.')
+        if(!response.ok||Number(response.headers.get('content-length')??0)>STUDIO_GLB_LIMIT)throw new Error('Моделът е недостъпен.')
         const buffer=await response.arrayBuffer();validateGlb(buffer)
         const THREE=await import('three')
         const {GLTFLoader}=await import('three/examples/jsm/loaders/GLTFLoader.js')
