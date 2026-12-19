@@ -12,7 +12,7 @@ type Purchase={id:string;project:string;label:string;price:number;state:string;r
 const MeshViewer=dynamic(()=>import('./MeshViewer'),{ssr:false,loading:()=> <p>Зареждане на визуализатора…</p>})
 const LegacyViewer=dynamic(()=>import('./StudioViewer'),{ssr:false})
 type Project={id:string;title:string;description:string;mode:string;ext:string|null;state:string}
-type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];sizes:Record<string,number>;partial:boolean;created:string;stage:string;recoverable:boolean}
+type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];sizes:Record<string,number>;partial:boolean;created:string;stage:string;recoverable:boolean;expiresAt?:number|null}
 type Config={canGenerateDirect:boolean;tiers:Tier[];purchases:Purchase[];generations:Generation[]}
 const field='w-full rounded-xl border border-line bg-white px-3 py-3 text-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20'
 const btn='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium hover:border-gold hover:text-gold disabled:opacity-50'
@@ -23,7 +23,7 @@ async function json(url:string,init?:RequestInit){
   return d
 }
 const post=(body:object):RequestInit=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-const stageLabels:Record<string,string>={queued:'Изчаква старт',generating:'Генерираме модела',preparing:'Подготвяме файловете',saving:'Запазваме модела',retry:'Временно затруднение при получаване на файловете',ready:'Готов модел',failed:'Неуспешно'}
+const stageLabels:Record<string,string>={queued:'Изчаква старт',generating:'Генерираме модела',preparing:'Подготвяме файловете',saving:'Запазваме модела',retry:'Временно затруднение при получаване на файловете',expired:'Срокът за изтегляне е изтекъл',ready:'Готов модел',failed:'Неуспешно'}
 async function resultUrl(file:{url?:string;parts?:string[];bytes?:number},signal?:AbortSignal){
   if(file.url)return file.url
   const bytes=file.bytes??0
@@ -61,7 +61,8 @@ export default function StudioApp(){
   const [selectedId,setSelected]=useState<string|null|undefined>(undefined),[modelUrl,setModelUrl]=useState(''),[legacy,setLegacy]=useState<File|null>(null)
   const [signedIn,setSignedIn]=useState(false),[legacyLink,setLegacyLink]=useState('')
   const purchaseId=config&&typeof window!=='undefined'?new URLSearchParams(window.location.search).get('purchase'):null
-  const selected=selectedId===undefined?(config?.purchases.find(p=>p.id===purchaseId)?.operation??config?.generations[0]?.id??null):selectedId
+  const selected=selectedId===undefined?(config?.purchases.find(p=>p.id===purchaseId)?.operation??config?.generations.find(g=>g.state==='running')?.id??null):selectedId
+  const previewRequested=useRef(false)
   const pending=useRef<{project:string;key:string}|null>(null)
   const analysis=useCallback(()=>{},[])
   const imageObjectUrl=useRef('')
@@ -119,7 +120,7 @@ export default function StudioApp(){
       if(!pending.current)pending.current={project:await createProject(),key:crypto.randomUUID()}
       if(config.canGenerateDirect){
         const g=await json('/api/studio/admin-generate',post({projectId:pending.current.project,requestKey:pending.current.key,tier,externalConsent:true}))
-        setSelected(g.id);setModelUrl('');pending.current=null;await refresh()
+        previewRequested.current=true;setSelected(g.id);setModelUrl('');pending.current=null;await refresh()
       }else{
         const g=await json('/api/studio/checkout',post({projectId:pending.current.project,requestKey:pending.current.key,tier,externalConsent:true}))
         window.location.assign(g.url)
@@ -131,7 +132,7 @@ export default function StudioApp(){
       const {generation:g}=await json('/api/studio/generations/'+id,{signal})
       if(!g||signal?.aborted)return false
       setConfig(c=>c?{...c,generations:c.generations.map(x=>x.id===id?g:x)}:c)
-      if(g.state==='succeeded'&&g.files.includes('glb')){
+      if(previewRequested.current&&g.stage!=='expired'&&g.state==='succeeded'&&g.files.includes('glb')){
         const f=await json('/api/studio/generations/'+id+'/file?name=glb',{signal})
         const url=await resultUrl(f,signal)
         if(signal?.aborted){if(url.startsWith('blob:'))URL.revokeObjectURL(url)}else setModelUrl(url)
@@ -210,6 +211,7 @@ export default function StudioApp(){
             </div>}
           </div>):<p className="rounded-xl bg-subtle p-3 text-sm text-muted">Няма налични тарифи за генериране.</p>}
         </fieldset>
+        <p className="text-sm text-muted">Готовите 3D модели са достъпни за преглед и изтегляне до 72 часа след генерирането. Изтеглете и запазете файловете си преди изтичането на срока.</p>
         <div className="space-y-3 rounded-xl bg-subtle p-3"><p className="flex items-center gap-2 text-sm font-medium"><ShieldCheck size={17} className="text-gold"/> Обработка на съдържанието</p><p className="text-xs leading-5 text-muted">Описанието или изображението се изпраща до външен доставчик за 3D обработка. Не включвай лични или поверителни данни. Използвай само съдържание, за което имаш права. Външният доставчик може да използва съдържанието за подобряване на услугата.</p>
         <label className="flex gap-2 text-sm"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Съгласен съм с външната обработка и имам необходимите права върху съдържанието.</label></div>
         {config?.canGenerateDirect&&<p className="text-sm text-muted">Административна генерация без плащане.</p>}
@@ -217,16 +219,23 @@ export default function StudioApp(){
         {!enabled&&<p className="text-sm text-muted">Генерирането е изключено или не е конфигурирано за този режим.</p>}
         <button type="button" className={primary+' w-full'} disabled={!signedIn||!enabled||!consent||busy||(mode==='text'?!prompt.trim():!file)} onClick={()=>void generate()}>{config?.canGenerateDirect?<Sparkles size={17}/>:<CreditCard size={17}/>} {busy?'Подготовка…':config?.canGenerateDirect?'Генерирай модел':'Продължи към плащане'} {!config?.canGenerateDirect&&<ArrowRight size={16}/>}</button>
         {!signedIn&&<Link className={btn} href="/login?redirectTo=/studio">Вход</Link>}
+    <section className="space-y-3 max-h-[34rem] overflow-y-auto rounded-xl border border-line p-3"><h2 className="flex items-center gap-2 text-base font-semibold"><History size={20} className="text-gold"/> История на генерациите</h2>
+      {!config?.generations.length&&<p className="text-sm text-muted">Няма достъпни генерации.</p>}
+      {config?.generations.map(g=><article key={g.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3 text-sm">
+        <div className="min-w-0 flex-1 space-y-1"><span className="block font-medium">{projects.find(p=>p.id===g.project)?.title??'Проект'} · {stageLabels[g.stage]??'Обработка'}</span><span className="block text-xs text-muted">{new Date(g.created).toLocaleString('bg-BG',{timeZone:'Europe/Sofia'})} {g.expiresAt?' · до '+new Date(g.expiresAt).toLocaleString('bg-BG',{timeZone:'Europe/Sofia'}):''}</span><details><summary className="cursor-pointer text-xs">Описание</summary><p className="text-sm break-words">{projects.find(p=>p.id===g.project)?.description}</p></details></div>
+        <button className={btn} onClick={()=>{previewRequested.current=true;setSelected(g.id);setModelUrl('');setLegacy(null);setLegacyLink('')}}>Преглед</button>
+        {['succeeded','failed'].includes(g.state)&&<button className={btn} onClick={()=>void remove(g.project)}>Изтрий проект</button>}
+      </article>)}
+    </section>
       </section>
       <section className="space-y-3 rounded-xl border border-line p-4"><h2 className="flex items-center gap-2 text-xl font-semibold"><Box size={20} className="text-gold"/> 3D визуализатор</h2>
         {modelUrl?<MeshViewer key={modelUrl} url={modelUrl}/>:legacy?<LegacyViewer file={legacy} onAnalysis={analysis}/>:chosen?<ViewportProgress generation={chosen}/>:<StudioViewportEmpty/>}
-        {chosen?.files.length? <section className="space-y-3"><h3 className="font-semibold">Изтегли модела</h3>
-          {chosen.files.map(f=><div key={f} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-sm">
-            <span>{f.startsWith('texture_')?'Текстура':f.toUpperCase()} · {{glb:'Визуализация',obj:'Геометрия',fbx:'3D сцена',stl:'Мрежа',usdz:'AR сцена','3mf':'3D пакет'}[f]??'Материал'}
-            {chosen.sizes?.[f]? ' · '+(chosen.sizes[f]/1048576).toFixed(1)+' MB':''}</span>
-            <button className={btn} onClick={()=>void download(chosen.id,f)}><Download size={16}/> Изтегли</button>
-          </div>)}
-        </section>:null}
+        {chosen?.stage==='expired'&&<p role="status">Срокът за изтегляне е изтекъл.</p>}
+        {chosen?.expiresAt&&chosen.stage!=='expired'&&<p className="text-xs text-muted">Достъп до {new Date(chosen.expiresAt).toLocaleString('bg-BG',{timeZone:'Europe/Sofia'})}</p>}
+        {chosen?.stage!=='expired'&&!!chosen?.files.length&&<details className="relative"><summary className={btn}><Download size={16}/> Изтегли</summary>
+          <div className="mt-2 space-y-1 rounded-xl border border-line bg-white p-2">
+            {chosen.files.filter(f=>!f.startsWith('texture_')).map(f=><button key={f} className="block w-full rounded-lg p-2 text-left text-sm hover:bg-subtle" onClick={()=>void download(chosen.id,f)}>{f.toUpperCase()} · {{glb:'Визуализация',obj:'Геометрия',fbx:'3D сцена',stl:'Мрежа',usdz:'AR сцена','3mf':'3D пакет'}[f]??'Файл'}{chosen.sizes?.[f]?' · '+(chosen.sizes[f]/1048576).toFixed(1)+' MB':''}</button>)}
+          </div></details>}
         {chosen?.partial&&<p className="text-xs text-muted">Част от файловете надвишават лимита за съхранение и са недостъпни.</p>}
         {chosen?.state==='running'&&chosen.status==='PENDING'&&<button className={btn} onClick={()=>void cancel(chosen.id)}>Отмени чакаща задача</button>}
         {legacyLink&&<a className="text-sm underline" href={legacyLink} target="_blank" rel="noopener noreferrer">Отвори запазения файл</a>}
@@ -240,14 +249,6 @@ export default function StudioApp(){
         {p.label} · {money(p.price)} · {({checkout_pending:'Очаква плащане',expired:'Изтекло',paid:'Платено',dispatching:'Подготовка',running:'Генериране',fulfilled:'Готово',failed:'Неуспешно',review:'Проверка',refund_pending:'Възстановяване',refunded:'Възстановено'} as Record<string,string>)[p.state]??'Проверка'}
         {p.state==='checkout_pending'&&<button className={btn} onClick={async()=>{if(confirm('Да прекратя ли плащането?')){try{await json('/api/studio/checkout/'+p.id,{method:'POST'});await refresh()}catch(e){setMessage((e as Error).message)}}}}>Прекрати</button>}
         {p.refund&&<span> · Възстановяване {p.refund==='succeeded'?'завършено':'в обработка'}</span>}
-      </article>)}
-    </section>
-    <section className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-sm"><h2 className="flex items-center gap-2 text-xl font-semibold"><History size={20} className="text-gold"/> История на генерациите</h2>
-      {!config?.generations.length&&<p className="text-sm text-muted">Няма достъпни генерации.</p>}
-      {config?.generations.map(g=><article key={g.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3 text-sm">
-        <span className="flex-1">{projects.find(p=>p.id===g.project)?.title??'Проект'} · {stageLabels[g.stage]??'Обработка'}</span>
-        <button className={btn} onClick={()=>{setSelected(g.id);setModelUrl('');setLegacy(null);setLegacyLink('')}}>Преглед</button>
-        {['succeeded','failed'].includes(g.state)&&<button className={btn} onClick={()=>void remove(g.project)}>Изтрий проект</button>}
       </article>)}
     </section>
     <details className="space-y-2 border-t border-line pt-4"><summary className="cursor-pointer font-medium">Предишни запазени файлове</summary>

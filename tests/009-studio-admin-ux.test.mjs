@@ -144,7 +144,7 @@ test('stored formats can be downloaded repeatedly only by their owner',async()=>
   const admin={from:()=>query,storage:{from:()=>({createSignedUrl:async(path,ttl,opts)=>{
     signed.push({path,ttl,opts});return {data:{signedUrl:'https://example.test/file'}}
   },createSignedUrls:async paths=>({data:paths.map(path=>({path,signedUrl:'https://example.test/part'}))})})}}
-  const {GET}=compile(await read('src/app/api/studio/generations/[id]/file/route.ts'),{'@/lib/studio/glb':compile(await read('src/lib/studio/glb.ts')),'@/lib/studio/server':{
+  const {GET}=compile(await read('src/app/api/studio/generations/[id]/file/route.ts'),{'@/lib/studio/providers':{meshy:{}},'@/lib/studio/glb':compile(await read('src/lib/studio/glb.ts')),'@/lib/studio/server':{
     studioContext:async()=>loggedIn?{user:{id:owner},admin}:null,UUID:/^[0-9a-f-]{36}$/,
     reply:(body,status=200)=>({body,status})
   }})

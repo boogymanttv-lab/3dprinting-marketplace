@@ -1,3 +1,4 @@
+import { meshy } from '@/lib/studio/providers'
 import { STUDIO_GLB_LIMIT,STUDIO_GLB_PART_BYTES } from '@/lib/studio/glb'
 import { studioContext,UUID,reply } from '@/lib/studio/server'
 export async function GET(request:Request,{params}:{params:Promise<{id:string}>}){
@@ -5,9 +6,28 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
   if(!c)return reply({error:'Необходим е вход.'},401)
   const name=new URL(request.url).searchParams.get('name')??'glb'
   if(!UUID.test(id)||!/^(glb|obj|stl|3mf|fbx|usdz|texture_[0-7]_(base_color|metallic|roughness|normal|metallic_roughness|emission))$/.test(name))return reply({error:'Not found'},404)
-  const {data:p}=await c.admin.from('studio_operations').select('result_files,result_sizes').eq('id',id).eq('owner_id',c.user.id)
+  const {data:p}=await c.admin.from('studio_operations').select('result_files,result_sizes,provider_task').eq('id',id).eq('owner_id',c.user.id)
     .eq('state','succeeded').is('deleted_at',null).maybeSingle()
   const path=p?.result_files?.[name]
+  if(path==='provider:'+name){
+    const expires=p?.result_sizes?.provider_expires_at
+    if(!Number.isSafeInteger(expires)||expires<=Date.now()||!p?.provider_task)return reply({error:'Срокът за изтегляне е изтекъл.'},410)
+    const params=new URL(request.url).searchParams
+    if(!params.has('stream'))return reply({url:'/api/studio/generations/'+id+'/file?name='+name+'&stream=1'+(params.has('download')?'&download=1':'')})
+    try{
+      const task=await meshy.get(p.provider_task)
+      const raw=task.output?.model_urls?.[name]
+      if(task.status!=='SUCCEEDED'||!task.expires_at||task.expires_at<=Date.now()||!raw)return reply({error:'Файлът е недостъпен.'},410)
+      const url=new URL(raw)
+      if(url.origin!=='https://assets.meshy.ai'||url.username||url.password)return reply({error:'Невалиден ресурс.'},502)
+      const response=await fetch(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(55000)})
+      if(!response.ok||!response.body)return reply({error:'Файлът е недостъпен.'},503)
+      const headers=new Headers({'Content-Type':'application/octet-stream','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
+      const length=response.headers.get('content-length');if(length)headers.set('Content-Length',length)
+      if(params.has('download'))headers.set('Content-Disposition','attachment; filename="model.'+name+'"')
+      return new Response(response.body,{headers})
+    }catch{return reply({error:'Файлът временно е недостъпен.'},503)}
+  }
   if(typeof path!=='string'||!path.startsWith('studio/generated/'+c.user.id+'/'+id+'/'))return reply({error:'Not found'},404)
   if(name==='glb'&&p?.result_files?.['glb.part.0']){
     const bytes=p.result_sizes?.glb

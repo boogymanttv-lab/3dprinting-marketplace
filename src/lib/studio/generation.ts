@@ -1,8 +1,7 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { meshy,downloadMeshyAsset,AssetTooLarge,type GenerationInput,type ProviderTask } from './providers'
+import { meshy,type GenerationInput,type ProviderTask } from './providers'
 import { parseMeshyOptions,type MeshyOptions } from './meshy-options'
-import { STUDIO_GLB_LIMIT,STUDIO_GLB_PART_BYTES,validateGlb } from './glb'
 
 export const generationEnabled = () => process.env.MESHY_STUDIO_GENERATION_ENABLED==='true' && process.env.STUDIO_PROVIDER_TERMS_CONFIRMED==='true' && Boolean(process.env.MESHY_API_KEY)
 
@@ -23,22 +22,6 @@ export async function imageInput(path:string,ext:string):Promise<GenerationInput
   return {kind:'image',imageDataUri:'data:image/'+(meta.hasAlpha?'png':'jpeg')+';base64,'+normalized.toString('base64')}
 }
 
-async function persistAsset(admin:ReturnType<typeof createAdminClient>,url:string,path:string,limit:number){
-  const bytes=await downloadMeshyAsset(url,limit)
-  const glb=path.endsWith('.glb')
-  if(glb)validateGlb(bytes.buffer)
-  const partSize=glb?STUDIO_GLB_PART_BYTES:bytes.length
-  const parts:string[]=[]
-  for(let offset=0;offset<bytes.length;offset+=partSize){
-    const target=(!glb||bytes.length<=STUDIO_GLB_PART_BYTES)?path:path+'.part-'+parts.length
-    const data=bytes.subarray(offset,offset+partSize)
-    const {error}=await admin.storage.from(bucket).upload(target,Buffer.from(data),{contentType:'application/octet-stream',upsert:true})
-    if(error)throw new Error('storage')
-    parts.push(target)
-  }
-  if(!parts.length)throw new Error('empty asset')
-  return {bytes:bytes.length,parts}
-}
 // Only provider-fetched task data is trusted. The claim prevents duplicate
 // downloads and terminal states cannot be overwritten by out-of-order events.
 export function recoverableStudioResult(o:{state:string;administrative?:boolean;provider_status?:string|null;provider_progress?:number|null;result_unavailable?:string[]|null}){
@@ -87,57 +70,14 @@ async function applyTask(id:string,owner:string,t:ProviderTask,options:MeshyOpti
     if(error)throw new Error('update')
     return
   }
-  const {data:claim,error}=await admin.from('studio_operations').update({result_claimed:true,result_claimed_at:new Date().toISOString(),provider_status:'SUCCEEDED',provider_progress:100,consumed_credits:credits,...costPatch}).eq('id',id)
-    .eq('state','running').is('deleted_at',null).or('result_claimed.eq.false,result_claimed_at.lt.'+new Date(Date.now()-300000).toISOString()).select('id,result_files').maybeSingle()
-  if(error)throw new Error('claim')
-  if(!claim)return
-  try{
-    const files:Record<string,string>={...((claim.result_files??{}) as Record<string,string>)}
-    const sizes:Record<string,number>={...((costOp?.result_sizes??{}) as Record<string,number>)}
-    const unavailable:string[]=Array.isArray(costOp?.result_unavailable)?costOp.result_unavailable as string[]:[]
-    const assets:{name:string;url:string;path:string;limit:number}[]=[]
-    for(const format of options.formats){
-      const url=t.output?.model_urls?.[format]
-      if(!url){if(format==='glb')throw new Error('Missing model');continue}
-      assets.push({name:format,url,path:'studio/generated/'+owner+'/'+id+'/model.'+format,limit:format==='glb'?STUDIO_GLB_LIMIT:25*1024*1024})
-    }
-    const textures=t.output?.texture_urls??[]
-    for(let i=0;i<Math.min(textures.length,8);i++)for(const key of ['base_color','metallic','roughness','normal','metallic_roughness','emission']){
-      const url=textures[i]?.[key];if(!url)continue
-      const name='texture_'+i+'_'+key
-      assets.push({name,url,path:'studio/generated/'+owner+'/'+id+'/'+name+'.png',limit:8*1024*1024})
-    }
-    // Bound each invocation. Checkpoints make retries and cron recovery safe.
-    const pending=assets.filter(asset=>!files[asset.name]&&!unavailable.includes(asset.name))
-    for(const asset of pending.slice(0,pending[0]?.name==='glb'?1:2)){
-      try{
-        const saved=await persistAsset(admin,asset.url,asset.path,asset.limit)
-        sizes[asset.name]=saved.bytes
-        files[asset.name]=saved.parts[0]
-        if(saved.parts.length>1)saved.parts.forEach((path,index)=>{files[asset.name+'.part.'+index]=path})
-      }catch(e){
-        if(!(e instanceof AssetTooLarge))throw e
-        if(asset.name==='glb'){
-          await admin.from('studio_operations').update({state:'failed',provider_status:'SUCCEEDED',provider_progress:100,consumed_credits:credits,result_unavailable:[...unavailable,'glb'],...costPatch})
-            .eq('id',id).eq('state','running').throwOnError()
-          return
-        }
-        unavailable.push(asset.name)
-      }
-      const {error:e}=await admin.from('studio_operations').update({result_files:files,result_sizes:sizes,result_unavailable:unavailable})
-        .eq('id',id).eq('state','running').eq('result_claimed',true)
-      if(e)throw new Error('checkpoint')
-    }
-    const complete=assets.every(asset=>Boolean(files[asset.name])||unavailable.includes(asset.name))
-    const update=complete
-      ? {state:'succeeded',provider_status:'SUCCEEDED',provider_progress:100,consumed_credits:credits,result_path:files.glb,result_files:files,result_sizes:sizes,result_unavailable:unavailable,...costPatch}
-      : {provider_status:'SUCCEEDED',provider_progress:100,consumed_credits:credits,result_files:files,result_sizes:sizes,result_unavailable:unavailable,...costPatch,result_claimed:false,result_claimed_at:null}
-    const {error:e}=await admin.from('studio_operations').update(update).eq('id',id).eq('state','running')
-    if(e)throw new Error('update')
-  }catch{
-    await admin.from('studio_operations').update({result_claimed:false}).eq('id',id).eq('state','running')
-    throw new Error('Result processing failed')
-  }
+  const expires=t.expires_at
+  if(!Number.isSafeInteger(expires)||!Number.isSafeInteger(t.finished_at)||!t.output?.model_urls?.glb)throw new Error('Missing result metadata')
+  const files:Record<string,string>={}
+  for(const [name,url] of Object.entries(t.output.model_urls))if(url&&/^(glb|obj|stl|3mf|fbx|usdz)$/.test(name))files[name]='provider:'+name
+  const sizes:Record<string,number>={provider_expires_at:expires!,provider_finished_at:t.finished_at!}
+  const {error}=await admin.from('studio_operations').update({state:'succeeded',provider_status:'SUCCEEDED',provider_progress:100,consumed_credits:credits,...costPatch,result_files:files,result_sizes:sizes,result_unavailable:[],result_path:null,result_claimed:false})
+    .eq('id',id).eq('state','running').is('deleted_at',null).eq('result_claimed',false)
+  if(error)throw new Error('update')
 }
 export async function cancelGeneration(id:string,owner:string){
   const admin=createAdminClient()
@@ -159,7 +99,7 @@ export async function generationView(owner:string,id?:string){
   const {data,error}=await q.order('created_at',{ascending:false}).limit(id?1:50)
   if(error)throw new Error('unavailable')
   return (data??[]).map(o=>({id:o.id,project:o.project_id,state:o.state,status:o.provider_status,progress:o.provider_progress,
-    stage:recoverableStudioResult(o)?'retry':o.state==='succeeded'?'ready':o.state==='failed'?'failed':o.provider_status==='SUCCEEDED'?(o.result_claimed&&Date.now()-Date.parse(o.result_claimed_at)<300000?'saving':o.result_claimed_at||!Object.keys(o.result_files??{}).length?'retry':'preparing'):o.state==='reserved'||o.provider_status==='PENDING'?'queued':'generating',
+    expiresAt:o.result_sizes?.provider_expires_at??null,stage:o.state==='succeeded'&&o.result_sizes?.provider_expires_at&&o.result_sizes.provider_expires_at<=Date.now()?'expired':recoverableStudioResult(o)?'retry':o.state==='succeeded'?'ready':o.state==='failed'?'failed':o.provider_status==='SUCCEEDED'?(o.result_claimed&&Date.now()-Date.parse(o.result_claimed_at)<300000?'saving':o.result_claimed_at||!Object.keys(o.result_files??{}).length?'retry':'preparing'):o.state==='reserved'||o.provider_status==='PENDING'?'queued':'generating',
     recoverable:recoverableStudioResult(o),files:o.state==='succeeded'?Object.keys(o.result_files??{}).filter(name=>!name.includes('.part.')):[],sizes:o.result_sizes??{},partial:Boolean(o.result_unavailable?.length),created:o.created_at}))
 }
 

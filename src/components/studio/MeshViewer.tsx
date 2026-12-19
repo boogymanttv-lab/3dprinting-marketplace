@@ -15,7 +15,7 @@ export default function MeshViewer({url}:{url:string}){
     const controller=new AbortController()
     async function load(){
       try{
-        const response=await fetch(url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'})
+        const response=await fetch(url,{signal:controller.signal,credentials:url.startsWith('/api/studio/')?'same-origin':'omit',referrerPolicy:'no-referrer'})
         if(disposed)return
         setReady(false);setState('Зареждане на модела…')
         if(!response.ok||Number(response.headers.get('content-length')??0)>STUDIO_GLB_LIMIT)throw new Error('Моделът е недостъпен.')
