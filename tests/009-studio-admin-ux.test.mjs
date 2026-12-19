@@ -176,11 +176,15 @@ test('stored formats can be downloaded repeatedly only by their owner',async()=>
 })
 test('admin endpoint rejects ordinary users and disabled generation before provider access',async()=>{
   let superAdmin=false
+  let grants=[]
   const {adminGenerate}=compile(await read('src/lib/studio/admin-generation.ts'),{
-    'server-only':{},'./server':{studioContext:async()=>({isSuperAdmin:superAdmin}),reply:(body,status)=>({body,status})},
+    'server-only':{},'./server':{studioContext:async()=>({isSuperAdmin:superAdmin,user:{id:'fixture'},admin:{rpc:async()=>({data:grants,error:null})}}),reply:(body,status)=>({body,status})},
     './generation':{generationEnabled:()=>false},'./providers':{},'./meshy-options':{},'./purchase':{}
   })
   assert.equal((await adminGenerate({})).status,403)
+  grants=[{id:'fixture-grant'}]
+  assert.equal((await adminGenerate({})).status,409)
+  grants=[]
   superAdmin=true
   assert.equal((await adminGenerate({})).status,409)
 })
