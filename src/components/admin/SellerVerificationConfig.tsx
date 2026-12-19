@@ -3,11 +3,12 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 type Version = { id: string; version: number; body: string; active: boolean; created_at: string }
-export function SellerVerificationConfig({ versions, formOn, confirmationOn, draft }: { versions: Version[]; formOn: boolean; confirmationOn: boolean; draft: string }) {
+export function SellerVerificationConfig({ versions, formOn, confirmationOn, onboardingOn, draft }: { versions: Version[]; formOn: boolean; confirmationOn: boolean; onboardingOn: boolean; draft: string }) {
   const router = useRouter()
   const [text, setText] = useState(draft)
   const [form, setForm] = useState(formOn)
   const [confirmation, setConfirmation] = useState(confirmationOn)
+  const [required, setRequired] = useState(onboardingOn)
   const [reviewed, setReviewed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -37,6 +38,10 @@ export function SellerVerificationConfig({ versions, formOn, confirmationOn, dra
       <label className="flex gap-2"><input type="checkbox" checked={confirmation} onChange={e => setConfirmation(e.target.checked)} /> Разреши управление на случаите</label>
       <p className="text-muted">Срокът е 30 дни от потвърдена доставка. Официалното уведомяване изисква отделно действие.</p>
       <button type="button" className={button} disabled={busy} onClick={() => void send({ action: 'settings', form, confirmation, confirm: 'SETTINGS' })}>Запази настройките</button>
+      <label className="flex gap-2"><input type="checkbox" checked={required} onChange={e => setRequired(e.target.checked)} /> Изисквай декларация преди публично активиране на нов магазин</label>
+      <p className="text-muted">Отделно действие след правен преглед и активиране на формата. Съществуващите магазини остават непроменени.</p>
+      <button type="button" className={button} disabled={busy || required === onboardingOn}
+        onClick={() => void send({ action: 'onboarding', required, confirm: 'ONBOARDING' })}>Запази изискването за нови магазини</button>
     </div>
     {message && <p role="status" className="text-sm text-muted">{message}</p>}
   </section>

@@ -22,8 +22,16 @@ export function SellerSetup({ shop, initialPlan, purchasable, returned }: {
   const [plan, setPlan] = useState<string | null>(initialPlan)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [pending, setPending] = useState<boolean | null>(null)
   const [description, setDescription] = useState(shop.description ?? '')
   const [images, setImages] = useState({ logo: shop.logo_url, banner: shop.banner_url })
+  useEffect(() => {
+    let active = true
+    fetch('/api/seller/status', { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+      .then(d => { if (active && d?.shopId === shop.id) setPending(d.onboardingPending === true) })
+      .catch(() => {})
+    return () => { active = false }
+  }, [shop.id])
   useEffect(() => {
     let saved: { step?: number; plan?: string | null } = {}
     try { saved = JSON.parse(localStorage.getItem(key) ?? '{}') } catch { /* start at the first remaining step */ }
@@ -76,6 +84,17 @@ export function SellerSetup({ shop, initialPlan, purchasable, returned }: {
     } catch { setError('Плащането не започна. Можеш да опиташ отново от управлението на абонамента.') }
     finally { setBusy(false) }
   }
+  async function publish() {
+    setBusy(true); setError('')
+    try {
+      const r = await fetch('/api/seller/onboarding/publish', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ shopId: shop.id }) })
+      if (!r.ok) throw new Error()
+      setPending(false)
+      await syncShopCaches()
+    } catch { setError('За публикуване попълни типа, необходимите данни и потвърди актуалната декларация.'); go(0) }
+    finally { setBusy(false) }
+  }
   const primary = buttonClass('primary', 'md'), secondary = buttonClass('secondary', 'md')
   const selected = catalogPlan(plan)
   if (step === null) return <p role="status">Зареждане…</p>
@@ -86,8 +105,9 @@ export function SellerSetup({ shop, initialPlan, purchasable, returned }: {
       {titles.map((title, i) => <li key={title}><button type="button" onClick={() => go(i)} aria-current={step === i ? 'step' : undefined}
         className={'w-full rounded-lg border p-2 text-left text-xs ' + (step === i ? 'border-gold bg-gold-soft text-ink' : 'border-line bg-white text-muted')}>{i + 3}. {title}</button></li>)}
     </ol>
-    {step === 0 && <><SellerStatusPanel /><div className="flex flex-wrap gap-3"><button className={primary} onClick={() => go(1)}>Продължи</button>
-      <button className={secondary} onClick={() => go(1)}>Пропусни засега</button></div></>}
+    {step === 0 && <><SellerStatusPanel />{pending && <p className="text-sm text-muted">Магазинът е чернова до потвърждаване на декларацията.</p>}
+      <div className="flex flex-wrap gap-3"><button className={primary} onClick={() => go(1)}>Продължи</button>
+      {pending === false && <button className={secondary} onClick={() => go(1)}>Пропусни засега</button>}</div></>}
     {step === 1 && <section className="space-y-4 rounded-xl border border-line bg-white p-5">
       <h2 className="font-semibold text-ink">Персонализирай магазина</h2>
       {(['logo', 'banner'] as const).map(kind => <label key={kind} className="block text-sm text-ink">{kind === 'logo' ? 'Лого' : 'Банер'}
@@ -106,7 +126,10 @@ export function SellerSetup({ shop, initialPlan, purchasable, returned }: {
       <h2 className="font-semibold text-ink">Готов за първата обява</h2>
       {selected && selected.priceCents > 0 && <><p className="text-sm text-muted">Избран план {selected.name} · {planPriceLabel(selected)} / месец. Активира се след потвърдено плащане.</p>
         {purchasable.includes(selected.id) && <button className={secondary} disabled={busy} onClick={() => void checkout()}>Към плащане на абонамента</button>}</>}
-      <div className="flex flex-wrap gap-3"><button className={primary} onClick={() => { go(3); router.push('/dashboard/listings/new') }}>Създай първа обява</button>
+      {pending && <><p className="text-sm text-muted">Магазинът още е чернова. Потвърди декларацията, за да го публикуваш.</p>
+        <button className={secondary} onClick={() => go(0)}>Към декларацията</button>
+        <button className={primary} disabled={busy} onClick={() => void publish()}>Публикувай магазина</button></>}
+      <div className="flex flex-wrap gap-3">{pending === false && <button className={primary} onClick={() => { go(3); router.push('/dashboard/listings/new') }}>Създай първа обява</button>}
         <Link className={secondary} href="/dashboard">Към общия преглед</Link></div>
     </section>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}

@@ -6,8 +6,13 @@ export async function POST(request: Request) {
   const gate = await adminGate('super_admin')
   if ('res' in gate) return gate.res
   const b = await body(request)
-  if (!b || !['draft', 'publish', 'settings'].includes(String(b.action))) return reply({ error: 'invalid' }, 400)
+  if (!b || !['draft', 'publish', 'settings', 'onboarding'].includes(String(b.action))) return reply({ error: 'invalid' }, 400)
   const action = String(b.action)
+  if (action === 'onboarding') {
+    if (b.confirm !== 'ONBOARDING' || typeof b.required !== 'boolean') return reply({ error: 'confirmation_required' }, 400)
+    const { error } = await createAdminClient().rpc('seller_onboarding_set_required', { p_actor: gate.user.id, p_required: b.required })
+    return error ? reply({ error: 'configuration_unavailable_or_invalid' }, 409) : reply({ ok: true })
+  }
   if (action === 'draft' && (typeof b.body !== 'string' || b.body.trim().length < 20 || b.body.length > 20000))
     return reply({ error: 'invalid_body' }, 400)
   if (action === 'publish' && (b.confirm !== 'PUBLISH' || !uuid(b.id))) return reply({ error: 'confirmation_required' }, 400)

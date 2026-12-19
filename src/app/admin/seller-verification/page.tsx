@@ -33,7 +33,7 @@ export default async function AdminSellerVerificationPage() {
     <div className="max-w-4xl">
       <DashboardHeader title="Потвърждение на производители" description="Срокът се брои от официалното уведомяване. Изтеклият срок е само сигнал: нищо не се ограничава автоматично. Статутът не се определя само по типа в Stripe." />
       <p className="mb-4 text-sm"><Link href="/admin/sellers" className="font-medium text-ink underline">Производители, типове и декларации</Link></p>
-      {hasMinRole(role, 'super_admin') && <SellerVerificationConfig versions={versions ?? []} formOn={formOn} confirmationOn={enabled} draft={SELLER_DECLARATION_DRAFT} />}
+      {hasMinRole(role, 'super_admin') && <SellerVerificationConfig versions={versions ?? []} formOn={formOn} confirmationOn={enabled} onboardingOn={await ruleEnabled('require_seller_declaration')} draft={SELLER_DECLARATION_DRAFT} />}
       <div className="mb-5 grid gap-3 sm:grid-cols-2"><StatCard label="Заредени отворени случаи" value={enabled?(cases??[]).length:"—"} hint="До 100 случая"/><StatCard label="Просрочени" value={enabled?(cases??[]).filter(c=>c.overdue_at).length:"—"} hint="Сред заредените случаи"/></div>
       {!enabled && <p className="rounded-xl border border-line bg-white p-5 text-sm text-muted">Правилото „seller_confirmation“ е изключено — процедурата не е активна.</p>}
       {enabled && !formOn && <p className="mb-4 rounded-xl border border-line bg-white p-4 text-sm text-muted">Формата за тип производител (правило „seller_type_form“) е изключена: уведомяване не може да се стартира, защото производителят няма къде да отговори.</p>}
