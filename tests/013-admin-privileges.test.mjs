@@ -51,12 +51,15 @@ test('administrative privileges preserve base rights and restrict mutations', as
     assert.equal((await db.query('select cap_value from shop_current_cap($1)',[shop])).rows[0].cap_value,3)
     const id=(await grant(actor,'plan',{plan:'pro'})).rows[0].id
     assert.equal((await db.query('select cap_value from shop_current_cap($1)',[shop])).rows[0].cap_value,25)
+    await db.query('select admin_privilege_manage($1,$2,$3,$4,$5::jsonb,now(),null,$6,$7,false)',
+      [actor,owner,shop,'plan',JSON.stringify({plan:'business'}),'Удължаване',id])
+    assert.equal((await db.query('select cap_value from shop_current_cap($1)',[shop])).rows[0].cap_value,null)
     await grant(actor,'commission',{bps:750})
     assert.equal((await db.query('select admin_shop_commission($1) bps',[shop])).rows[0].bps,750)
     await db.query('select admin_privilege_manage($1,$2,$3,$4,$5::jsonb,now(),null,$6,$7,true)',
       [actor,owner,shop,'plan','{}','Отнемане',id])
     assert.equal((await db.query('select cap_value from shop_current_cap($1)',[shop])).rows[0].cap_value,3)
-    assert.equal((await db.query('select count(*)::int n from admin_privilege_history')).rows[0].n,3)
+    assert.equal((await db.query('select count(*)::int n from admin_privilege_history')).rows[0].n,4)
     await grant(actor,'ai',{count:1,daily:1,monthly:1,budget_cents:100,tiers:['standard']})
     await db.exec(`
       insert into studio_provider_settings values ('meshy',true,1000,1000,1000,3000,array['text'],array['meshy-7.5'],10,10);
