@@ -2,14 +2,14 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { MESHY_MODELS } from '@/lib/studio/meshy-options'
-type Settings={enabled:boolean;budget_cents:number;daily_cents:number;monthly_cents:number;price_cents:number|null;provider_cost_cents:number|null;
+type Settings={credit_unit_cost_micros:number|null;enabled:boolean;budget_cents:number;daily_cents:number;monthly_cents:number;price_cents:number|null;provider_cost_cents:number|null;
   allowed_modes:string[];allowed_models:string[];user_daily_limit:number;max_concurrent:number}
 type Op={id:string;state:string;provider_progress:number|null;price_cents:number|null;cost_cents:number|null;reserved_cents:number|null;
-  consumed_credits:number|null;provider_task:string|null;created_at:string}
+  consumed_credits:number|null;administrative:boolean;actual_cost_micros:number|null;provider_task:string|null;created_at:string}
 type Usage={counts:Record<string,number>;reserved_cents:number;consumed_credits:number;unknown:number}
 const field='mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm focus:border-gold focus:outline-none'
 export default function StudioAdmin({settings,operations,usage,legacy}:{settings:Settings|null;operations:Op[];usage:Usage|null;legacy:{id:string;title:string;moderation:string}[]}){
-  const [s,setS]=useState<Settings>(settings??{enabled:false,budget_cents:0,daily_cents:0,monthly_cents:0,price_cents:null,
+  const [s,setS]=useState<Settings>(settings??{credit_unit_cost_micros:null,enabled:false,budget_cents:0,daily_cents:0,monthly_cents:0,price_cents:null,
     provider_cost_cents:null,allowed_modes:['text','image'],allowed_models:['meshy-7.5'],user_daily_limit:0,max_concurrent:0})
   const [msg,setMsg]=useState(''),router=useRouter()
   async function save(){
@@ -32,7 +32,7 @@ export default function StudioAdmin({settings,operations,usage,legacy}:{settings
       <fieldset><legend className="mb-2 text-sm font-semibold">Доставчически модели</legend><div className="flex flex-wrap gap-3">{MESHY_MODELS.map(m=><label key={m} className="rounded-lg border border-line px-3 py-2 text-sm"><input type="checkbox" className="accent-[#6332ce]" checked={s.allowed_models.includes(m)} onChange={e=>toggle('allowed_models',m,e.target.checked)}/> {m}</label>)}</div></fieldset>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {([['budget_cents','Общ бюджет, евроцентове'],['daily_cents','Дневен бюджет, евроцентове'],['monthly_cents','Месечен бюджет, евроцентове'],
-        ['provider_cost_cents','Максимален прогнозен разход на задача, евроцентове'],['price_cents','Бъдеща цена за потребителя, евроцентове'],
+        ['credit_unit_cost_micros','Потвърдена цена на кредит, микро EUR'],['provider_cost_cents','Максимален прогнозен разход на задача, евроцентове'],['price_cents','Бъдеща цена за потребителя, евроцентове'],
         ['user_daily_limit','Задачи на потребител дневно'],['max_concurrent','Едновременни задачи']] as const).map(([k,l])=><label key={k} className="block text-sm font-medium">{l}
           <input className={field} type="number" min={0} value={s[k]??''} onChange={e=>setS({...s,[k]:e.target.value===''?null:Number(e.target.value)})}/></label>)}
       </div>
@@ -42,10 +42,10 @@ export default function StudioAdmin({settings,operations,usage,legacy}:{settings
     <section className="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-sm"><h2 className="text-xl font-semibold">Използване</h2>
       {usage?<><p className="text-sm">Чакащи {usage.counts.reserved??0} · Активни {usage.counts.running??0} · Успешни {usage.counts.succeeded??0} · Неуспешни/отменени {usage.counts.failed??0}</p>
         <p className="text-sm">Резервиран прогнозен разход {usage.reserved_cents} ct · отчетени Meshy кредити {usage.consumed_credits} · Неясни {usage.unknown}</p>
-        <p className="text-sm text-muted">Реален паричен разход: непотвърден от доставчика. Кредитите не са валутна стойност.</p></>:<p>Агрегатите са недостъпни.</p>}
+        <p className="text-sm text-muted">Разходът по операции се изчислява от отчетените кредити и потвърдената единична цена; при липса остава неизвестен.</p></>:<p>Агрегатите са недостъпни.</p>}
     </section>
     <section className="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-sm"><h2 className="text-xl font-semibold">Последни операции</h2>{operations.map(o=><p key={o.id} className="rounded-lg bg-subtle p-3 text-sm">
-      {o.state} · {o.provider_progress??'—'}% · резерв {o.reserved_cents??'—'} ct · кредити {o.consumed_credits??'—'}{o.state==='running'&&!o.provider_task?' · изисква сверяване':''}
+      {o.administrative?'Административна генерация · ':''}{o.state} · {o.provider_progress??'—'}% · резерв {o.reserved_cents??'—'} ct · кредити {o.consumed_credits??'—'}{o.actual_cost_micros!=null?' · разход '+(o.actual_cost_micros/1000000).toFixed(6)+' EUR':''}{o.state==='running'&&!o.provider_task?' · изисква сверяване':''}
     </p>)}</section>
     <section className="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-sm"><h2 className="text-xl font-semibold">Модерация на запазени проекти</h2>{legacy.map(p=><div key={p.id} className="flex flex-wrap items-center gap-3 rounded-lg bg-subtle p-3 text-sm"><span className="flex-1">{p.title} · {p.moderation}</span>
       {(['approved','rejected'] as const).map(state=><button key={state} className="rounded-lg border border-line bg-white px-3 py-2 hover:border-gold" onClick={()=>void moderate(p.id,state)}>{state==='approved'?'Одобри':'Откажи'}</button>)}</div>)}</section>

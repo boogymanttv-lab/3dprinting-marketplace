@@ -5,16 +5,14 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { Box, Layers3, Type, ImagePlus, Sparkles, Download, History, CreditCard, ShieldCheck, SlidersHorizontal, FileBox, ArrowRight } from 'lucide-react'
 import StudioViewportEmpty from './StudioViewportEmpty'
-import { createClient } from '@/lib/supabase/client'
-const FORMATS=['glb','stl','3mf','fbx'] as const
-type Format=typeof FORMATS[number]
-type Tier={id:string;label:string;price:number}
+import { uploadStudioImage } from '@/lib/studio/resumable-upload'
+type Tier={id:string;label:string;price:number|null;resolution:string;texture:boolean;textureResolution:string|null;pbr:boolean}
 type Purchase={id:string;project:string;label:string;price:number;state:string;refund:string|null;operation:string|null;created:string}
 const MeshViewer=dynamic(()=>import('./MeshViewer'),{ssr:false,loading:()=> <p>Зареждане на визуализатора…</p>})
 const LegacyViewer=dynamic(()=>import('./StudioViewer'),{ssr:false})
 type Project={id:string;title:string;description:string;mode:string;ext:string|null;state:string}
-type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];created:string}
-type Config={tiers:Tier[];purchases:Purchase[];generations:Generation[]}
+type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];sizes:Record<string,number>;partial:boolean;created:string}
+type Config={canGenerateDirect:boolean;tiers:Tier[];purchases:Purchase[];generations:Generation[]}
 const field='w-full rounded-xl border border-line bg-white px-3 py-3 text-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20'
 const btn='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium hover:border-gold hover:text-gold disabled:opacity-50'
 const primary='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
@@ -27,7 +25,8 @@ const post=(body:object):RequestInit=>({method:'POST',headers:{'Content-Type':'a
 export default function StudioApp(){
   const [config,setConfig]=useState<Config|null>(null),[projects,setProjects]=useState<Project[]>([])
   const [mode,setMode]=useState<'text'|'image'>('text'),[prompt,setPrompt]=useState(''),[file,setFile]=useState<File|null>(null)
-  const [imageUrl,setImageUrl]=useState(''),[formats,setFormats]=useState<Format[]>(['glb']),[tier,setTier]=useState('standard')
+  const [imageUrl,setImageUrl]=useState(''),[tier,setTier]=useState('standard'),[uploadProgress,setUploadProgress]=useState<number|null>(null),[dragging,setDragging]=useState(false)
+  const fileInput=useRef<HTMLInputElement>(null)
   const [consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
   const [selectedId,setSelected]=useState<string|null|undefined>(undefined),[modelUrl,setModelUrl]=useState(''),[legacy,setLegacy]=useState<File|null>(null)
   const [signedIn,setSignedIn]=useState(false),[legacyLink,setLegacyLink]=useState('')
@@ -64,8 +63,8 @@ export default function StudioApp(){
   function changed(){pending.current=null;setMessage('');setConsent(false)}
   function choose(f?:File){
     if(!f)return
-    if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size<16||f.size>5*1024*1024){
-      setMessage('Избери PNG, JPEG или WebP до 5 MB.');return
+    if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size<16||f.size>20*1024*1024){
+      setMessage('Избери PNG, JPEG или WebP до 20 MB.');return
     }
     if(imageObjectUrl.current)URL.revokeObjectURL(imageObjectUrl.current)
     imageObjectUrl.current=URL.createObjectURL(f);setImageUrl(imageObjectUrl.current)
@@ -76,8 +75,8 @@ export default function StudioApp(){
     const p=await json('/api/studio/projects',post({title:mode==='text'?prompt.trim().slice(0,80):file?.name.slice(0,100),
       description:mode==='text'?prompt.trim():'',mode,settings:{},ext:mode==='image'?ext:null,bytes:mode==='image'?file?.size:0}))
     if(mode==='image'&&file){
-      const {error}=await createClient().storage.from('request-files').uploadToSignedUrl(p.path,p.token,file)
-      if(error)throw new Error('Качването не успя.')
+      setUploadProgress(0)
+      try{await uploadStudioImage(p.path,p.token,file,setUploadProgress)}finally{setUploadProgress(null)}
       await json('/api/studio/projects/'+p.id,{method:'POST'})
     }
     return p.id as string
@@ -88,8 +87,13 @@ export default function StudioApp(){
     setBusy(true);setMessage('')
     try{
       if(!pending.current)pending.current={project:await createProject(),key:crypto.randomUUID()}
-      const g=await json('/api/studio/checkout',post({projectId:pending.current.project,requestKey:pending.current.key,tier,formats,externalConsent:true}))
-      window.location.assign(g.url)
+      if(config.canGenerateDirect){
+        const g=await json('/api/studio/admin-generate',post({projectId:pending.current.project,requestKey:pending.current.key,tier,externalConsent:true}))
+        setSelected(g.id);setModelUrl('');pending.current=null;await refresh()
+      }else{
+        const g=await json('/api/studio/checkout',post({projectId:pending.current.project,requestKey:pending.current.key,tier,externalConsent:true}))
+        window.location.assign(g.url)
+      }
     }catch(e){setMessage((e as Error).message);await refresh()}finally{setBusy(false)}
   }
   const poll=useCallback(async(id:string)=>{
@@ -110,7 +114,7 @@ export default function StudioApp(){
     void tick();return()=>{active=false;if(timer)clearTimeout(timer)}
   },[selected,poll])
   async function download(id:string,name:string){
-    try{const f=await json('/api/studio/generations/'+id+'/file?name='+encodeURIComponent(name));const a=document.createElement('a');a.href=f.url;a.download='model-'+name;a.target='_blank';a.rel='noopener';a.click()}
+    try{const f=await json('/api/studio/generations/'+id+'/file?download=1&name='+encodeURIComponent(name));const a=document.createElement('a');a.href=f.url;a.download='model-'+name;a.target='_blank';a.rel='noopener';a.click()}
     catch{setMessage('Файлът е недостъпен.')}
   }
   async function cancel(id:string){
@@ -148,26 +152,48 @@ export default function StudioApp(){
           onClick={()=>{changed();setMode(m)}}>{m==='text'?<Type size={17}/>:<ImagePlus size={17}/>} {m==='text'?'Текст към 3D':'Изображение към 3D'}</button>)}</div>
         {mode==='text'?<label className="block space-y-2 text-sm font-medium">Описание<textarea className={field} rows={5} maxLength={800} placeholder="Опиши формата и детайлите на модела…" value={prompt}
           onChange={e=>{changed();setPrompt(e.target.value)}} /></label>:
-          <label className="block space-y-2 text-sm font-medium">Изображение · PNG, JPEG, WebP до 5 MB<input type="file" className={field} accept="image/png,image/jpeg,image/webp"
-            onChange={e=>choose(e.target.files?.[0])} />{imageUrl&&<Image unoptimized width={400} height={192} src={imageUrl} alt="Преглед на избраното изображение" className="mt-2 max-h-48 w-full object-contain"/>}</label>}
+          <div className={'space-y-3 rounded-xl border-2 border-dashed p-4 '+(dragging?'border-gold bg-[#f7f2ff]':'border-line')}
+            onDragOver={e=>{e.preventDefault();setDragging(true)}} onDragLeave={()=>setDragging(false)}
+            onDrop={e=>{e.preventDefault();setDragging(false);choose(e.dataTransfer.files[0])}}>
+            <p className="text-sm font-medium">Изображение · PNG, JPEG, WebP до 20 MB</p>
+            <p className="text-xs text-muted">Плъзни файл тук или го избери от устройството.</p>
+            <input ref={fileInput} type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={e=>{choose(e.target.files?.[0]);e.target.value=''}}/>
+            <button type="button" className={btn} onClick={()=>fileInput.current?.click()}>{file?'Замени изображението':'Избери изображение'}</button>
+            {file&&<p className="truncate text-xs text-muted">{file.name}</p>}
+            {imageUrl&&<Image unoptimized width={400} height={192} src={imageUrl} alt="Преглед на избраното изображение" className="max-h-48 w-full object-contain"/>}
+            {uploadProgress!==null&&<div role="status"><progress className="w-full accent-[#6332ce]" max={100} value={uploadProgress}/> {uploadProgress}%</div>}
+          </div>}
         <fieldset className="space-y-2"><legend className="mb-2 text-sm font-semibold">Качество</legend>
-          {config?.tiers.length?config.tiers.map(t=><label key={t.id} className={'flex cursor-pointer items-center gap-3 rounded-xl border p-3 '+(tier===t.id?'border-gold bg-[#f7f2ff]':'border-line')}>
-            <input type="radio" name="studio-tier" className="accent-[#6332ce]" checked={tier===t.id} onChange={()=>{changed();setTier(t.id)}}/>
-            <span className="flex-1 text-sm font-medium">{t.label}</span><span className="text-sm text-muted">{money(t.price)}</span>
-          </label>):<p className="rounded-xl bg-subtle p-3 text-sm text-muted">Няма налични тарифи за генериране.</p>}
+          {config?.tiers.length?config.tiers.map(t=><div key={t.id} className={'rounded-xl border p-3 '+(tier===t.id?'border-gold bg-[#f7f2ff]':'border-line')}>
+            <label className="flex cursor-pointer items-center gap-3">
+              <input type="radio" name="studio-tier" className="accent-[#6332ce]" checked={tier===t.id} onChange={()=>{changed();setTier(t.id)}}/>
+              <span className="flex-1 text-sm font-medium">{t.label}</span>{t.price!==null&&<span className="text-sm text-muted">{money(t.price)}</span>}
+            </label>
+            {tier===t.id&&<div className="mt-3 space-y-1 border-t border-line pt-3 text-xs leading-5 text-muted">
+              <p>Геометричен детайл: {t.resolution}</p>
+              <p>Текстури: {t.texture?'Да · '+t.textureResolution:'Не'} · PBR: {t.pbr?'Да':'Не'}</p>
+              <p>{t.texture?'Подходящо за визуализации с материали.':'Подходящо за преглед на формата.'}</p>
+            </div>}
+          </div>):<p className="rounded-xl bg-subtle p-3 text-sm text-muted">Няма налични тарифи за генериране.</p>}
         </fieldset>
-        <fieldset><legend className="text-sm">Формати</legend><div className="flex flex-wrap gap-3">{FORMATS.map(f=><label key={f} className="text-sm">
-          <input type="checkbox" disabled={f==='glb'} checked={formats.includes(f)} onChange={e=>{changed();setFormats(v=>e.target.checked?[...v,f]:v.filter(x=>x!==f))}}/> {f.toUpperCase()}</label>)}</div></fieldset>
         <div className="space-y-3 rounded-xl bg-subtle p-3"><p className="flex items-center gap-2 text-sm font-medium"><ShieldCheck size={17} className="text-gold"/> Обработка на съдържанието</p><p className="text-xs leading-5 text-muted">Описанието или изображението се изпраща до външен доставчик за 3D обработка. Не включвай лични или поверителни данни. Използвай само съдържание, за което имаш права. Външният доставчик може да използва съдържанието за подобряване на услугата.</p>
         <label className="flex gap-2 text-sm"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Съгласен съм с външната обработка и имам необходимите права върху съдържанието.</label></div>
-        {price!==undefined&&<p className="text-sm font-medium">Крайна цена {money(price)}</p>}
+        {config?.canGenerateDirect&&<p className="text-sm text-muted">Административна генерация без плащане.</p>}
+        {!config?.canGenerateDirect&&price!=null&&<p className="text-sm font-medium">Крайна цена {money(price)}</p>}
         {!enabled&&<p className="text-sm text-muted">Генерирането е изключено или не е конфигурирано за този режим.</p>}
-        <button type="button" className={primary+' w-full'} disabled={!signedIn||!enabled||!consent||busy||(mode==='text'?!prompt.trim():!file)} onClick={()=>void generate()}><CreditCard size={17}/> {busy?'Подготовка…':'Продължи към плащане'} <ArrowRight size={16}/></button>
+        <button type="button" className={primary+' w-full'} disabled={!signedIn||!enabled||!consent||busy||(mode==='text'?!prompt.trim():!file)} onClick={()=>void generate()}>{config?.canGenerateDirect?<Sparkles size={17}/>:<CreditCard size={17}/>} {busy?'Подготовка…':config?.canGenerateDirect?'Генерирай модел':'Продължи към плащане'} {!config?.canGenerateDirect&&<ArrowRight size={16}/>}</button>
         {!signedIn&&<Link className={btn} href="/login?redirectTo=/studio">Вход</Link>}
       </section>
       <section className="space-y-3 rounded-xl border border-line p-4"><h2 className="flex items-center gap-2 text-xl font-semibold"><Box size={20} className="text-gold"/> 3D визуализатор</h2>
         {modelUrl?<MeshViewer key={modelUrl} url={modelUrl}/>:legacy?<LegacyViewer file={legacy} onAnalysis={analysis}/>:<StudioViewportEmpty/>}
-        {chosen&&<div className="flex flex-wrap gap-2">{chosen.files.map(f=><button key={f} className={btn} onClick={()=>void download(chosen.id,f)}><Download size={16}/> Изтегли {f.startsWith('texture_')?'Текстура':f.toUpperCase()}</button>)}</div>}
+        {chosen?.files.length? <section className="space-y-3"><h3 className="font-semibold">Изтегли модела</h3>
+          {chosen.files.map(f=><div key={f} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-sm">
+            <span>{f.startsWith('texture_')?'Текстура':f.toUpperCase()} · {{glb:'Визуализация',obj:'Геометрия',fbx:'3D сцена',stl:'Мрежа',usdz:'AR сцена','3mf':'3D пакет'}[f]??'Материал'}
+            {chosen.sizes?.[f]? ' · '+(chosen.sizes[f]/1048576).toFixed(1)+' MB':''}</span>
+            <button className={btn} onClick={()=>void download(chosen.id,f)}><Download size={16}/> Изтегли</button>
+          </div>)}
+        </section>:null}
+        {chosen?.partial&&<p className="text-xs text-muted">Част от файловете надвишават лимита за съхранение и са недостъпни.</p>}
         {chosen?.state==='running'&&chosen.status==='PENDING'&&<button className={btn} onClick={()=>void cancel(chosen.id)}>Отмени чакаща задача</button>}
         {legacyLink&&<a className="text-sm underline" href={legacyLink} target="_blank" rel="noopener noreferrer">Отвори запазения файл</a>}
         <p className="text-xs text-muted">AI моделите изискват проверка на геометрията и пригодността за печат.</p>
@@ -185,7 +211,7 @@ export default function StudioApp(){
     <section className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-sm"><h2 className="flex items-center gap-2 text-xl font-semibold"><History size={20} className="text-gold"/> История на генерациите</h2>
       {!config?.generations.length&&<p className="text-sm text-muted">Няма достъпни генерации.</p>}
       {config?.generations.map(g=><article key={g.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3 text-sm">
-        <span className="flex-1">{projects.find(p=>p.id===g.project)?.title??'Проект'} · {({PENDING:'Чака',IN_PROGRESS:'Генерира се',SUCCEEDED:'Готово',FAILED:'Неуспешно',CANCELED:'Прекратено',running:'Генерира се',reserved:'Подготовка',succeeded:'Готово',failed:'Неуспешно'} as Record<string,string>)[g.status??g.state]??'Обработка'} · {g.progress==null?'—':g.progress+'%'}</span>
+        <span className="flex-1">{projects.find(p=>p.id===g.project)?.title??'Проект'} · {({PENDING:'Чака',IN_PROGRESS:'Генерира се',SUCCEEDED:'Готово',FAILED:'Неуспешно',CANCELED:'Прекратено',running:'Генерира се',reserved:'Подготовка',succeeded:'Готово',failed:'Неуспешно'} as Record<string,string>)[g.state==='failed'?'failed':g.status??g.state]??'Обработка'} · {g.progress==null?'—':g.progress+'%'}</span>
         <button className={btn} onClick={()=>{setSelected(g.id);setModelUrl('');setLegacy(null);setLegacyLink('')}}>Преглед</button>
         {['succeeded','failed'].includes(g.state)&&<button className={btn} onClick={()=>void remove(g.project)}>Изтрий проект</button>}
       </article>)}

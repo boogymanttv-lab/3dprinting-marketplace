@@ -10,7 +10,7 @@ export default async function StudioAdminPage(){
   const a=createAdminClient()
   const [settings,ops,usage,legacy,tiers,payments]=await Promise.all([
     a.from('studio_provider_settings').select('*').eq('provider','meshy').maybeSingle(),
-    a.from('studio_operations').select('id,state,provider_progress,price_cents,cost_cents,reserved_cents,consumed_credits,provider_task,created_at').order('created_at',{ascending:false}).limit(50),
+    a.from('studio_operations').select('id,state,provider_progress,price_cents,cost_cents,reserved_cents,consumed_credits,provider_task,administrative,actual_cost_micros,created_at').order('created_at',{ascending:false}).limit(50),
     a.rpc('studio_usage_summary'),
     a.from('studio_projects').select('id,title,moderation').order('updated_at',{ascending:false}).limit(50),
     a.from('studio_price_tiers').select('*').order('tier'),

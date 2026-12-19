@@ -13,11 +13,11 @@ export async function POST(request:Request){
     const {error}=await admin.from('studio_projects').update({moderation:b.state}).eq('id',b.id)
     return error?reply({error:'Unavailable'},503):reply({ok:true})
   }
-  const keys=['budget_cents','daily_cents','monthly_cents','price_cents','provider_cost_cents','user_daily_limit','max_concurrent'] as const
+  const keys=['budget_cents','daily_cents','monthly_cents','price_cents','provider_cost_cents','user_daily_limit','max_concurrent','credit_unit_cost_micros'] as const
   const values:Record<string,number|null>={}
   for(const k of keys){
-    if((k==='price_cents'||k==='provider_cost_cents')&&b[k]==null){values[k]=null;continue}
-    const n=Number(b[k]);if(!Number.isSafeInteger(n)||n<0||n>100000000||(k==='price_cents'&&n===0)||(k==='user_daily_limit'&&n>1000)||(k==='max_concurrent'&&n>100))return reply({error:'Invalid'},400)
+    if((k==='price_cents'||k==='provider_cost_cents'||k==='credit_unit_cost_micros')&&b[k]==null){values[k]=null;continue}
+    const n=Number(b[k]);if(!Number.isSafeInteger(n)||n<0||n>100000000||((k==='price_cents'||k==='credit_unit_cost_micros')&&n===0)||(k==='user_daily_limit'&&n>1000)||(k==='max_concurrent'&&n>100))return reply({error:'Invalid'},400)
     values[k]=n
   }
   if(b.enabled===true && (!values.budget_cents||!values.daily_cents||!values.monthly_cents||!values.provider_cost_cents))return reply({error:'Set budget and pricing first'},400)

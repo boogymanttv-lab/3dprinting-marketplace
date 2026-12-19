@@ -1,14 +1,14 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { meshy,downloadMeshyAsset,type GenerationInput,type ProviderTask } from './providers'
+import { meshy,downloadMeshyAsset,AssetTooLarge,type GenerationInput,type ProviderTask } from './providers'
 import { parseMeshyOptions,type MeshyOptions } from './meshy-options'
 
-export const generationEnabled = () => process.env.MESHY_STUDIO_GENERATION_ENABLED==='true' && process.env.STUDIO_BILLING_ENABLED==='true' && process.env.STUDIO_PRICING_APPROVED==='true' && process.env.STUDIO_PROVIDER_TERMS_CONFIRMED==='true' && Boolean(process.env.MESHY_API_KEY)
+export const generationEnabled = () => process.env.MESHY_STUDIO_GENERATION_ENABLED==='true' && process.env.STUDIO_PROVIDER_TERMS_CONFIRMED==='true' && Boolean(process.env.MESHY_API_KEY)
 const bucket='request-files'
 export async function imageInput(path:string,ext:string):Promise<GenerationInput>{
   const admin=createAdminClient()
   const {data,error}=await admin.storage.from(bucket).download(path)
-  if(error||!data||data.size>5*1024*1024)throw new Error('Invalid image')
+  if(error||!data||data.size>20*1024*1024)throw new Error('Invalid image')
   const bytes=Buffer.from(await data.arrayBuffer())
   const {default:sharp}=await import('sharp')
   const image=sharp(bytes,{limitInputPixels:40000000,failOn:'error'})
@@ -25,6 +25,7 @@ async function persistAsset(admin:ReturnType<typeof createAdminClient>,url:strin
   const bytes=await downloadMeshyAsset(url,limit)
   const {error}=await admin.storage.from(bucket).upload(path,Buffer.from(bytes),{contentType:'application/octet-stream',upsert:true})
   if(error)throw new Error('storage')
+  return bytes.length
 }
 // Only provider-fetched task data is trusted. The claim prevents duplicate
 // downloads and terminal states cannot be overwritten by out-of-order events.
@@ -47,15 +48,18 @@ export async function syncGeneration(id:string,owner?:string,force=false):Promis
 async function applyTask(id:string,owner:string,t:ProviderTask,options:MeshyOptions|null){
   const admin=createAdminClient()
   if(!options)throw new Error('options')
+  const {data:costOp}=await admin.from('studio_operations').select('credit_unit_cost_micros,result_sizes,result_unavailable').eq('id',id).maybeSingle()
   const credits=Number.isSafeInteger(t.consumed_credits)&&Number(t.consumed_credits)>=0?Number(t.consumed_credits):null
+  const cost=credits!==null&&costOp?.credit_unit_cost_micros?credits*costOp.credit_unit_cost_micros:null
+  const costPatch=cost!==null?{actual_cost_micros:cost}:{}
   if(t.status==='FAILED'||t.status==='CANCELED'){
-    const {error}=await admin.from('studio_operations').update({state:'failed',provider_status:t.status,provider_progress:t.progress,consumed_credits:credits})
+    const {error}=await admin.from('studio_operations').update({state:'failed',provider_status:t.status,provider_progress:t.progress,consumed_credits:credits,...costPatch})
       .eq('id',id).eq('state','running').eq('result_claimed',false)
     if(error)throw new Error('update')
     return
   }
   if(t.status!=='SUCCEEDED'){
-    let update=admin.from('studio_operations').update({provider_status:t.status,provider_progress:t.progress,consumed_credits:credits})
+    let update=admin.from('studio_operations').update({provider_status:t.status,provider_progress:t.progress,consumed_credits:credits,...costPatch})
       .eq('id',id).eq('state','running').eq('result_claimed',false)
     if(t.status==='PENDING')update=update.or('provider_status.is.null,provider_status.eq.PENDING')
     const {error}=await update
@@ -68,6 +72,8 @@ async function applyTask(id:string,owner:string,t:ProviderTask,options:MeshyOpti
   if(!claim)return
   try{
     const files:Record<string,string>={...((claim.result_files??{}) as Record<string,string>)}
+    const sizes:Record<string,number>={...((costOp?.result_sizes??{}) as Record<string,number>)}
+    const unavailable:string[]=Array.isArray(costOp?.result_unavailable)?costOp.result_unavailable as string[]:[]
     const assets:{name:string;url:string;path:string;limit:number}[]=[]
     for(const format of options.formats){
       const url=t.output?.model_urls?.[format]
@@ -81,18 +87,28 @@ async function applyTask(id:string,owner:string,t:ProviderTask,options:MeshyOpti
       assets.push({name,url,path:'studio/generated/'+owner+'/'+id+'/'+name+'.png',limit:8*1024*1024})
     }
     // Bound each invocation. Checkpoints make retries and cron recovery safe.
-    const pending=assets.filter(asset=>!files[asset.name])
+    const pending=assets.filter(asset=>!files[asset.name]&&!unavailable.includes(asset.name))
     for(const asset of pending.slice(0,3)){
-      await persistAsset(admin,asset.url,asset.path,asset.limit)
-      files[asset.name]=asset.path
-      const {error:e}=await admin.from('studio_operations').update({result_files:files})
+      try{
+        sizes[asset.name]=await persistAsset(admin,asset.url,asset.path,asset.limit)
+        files[asset.name]=asset.path
+      }catch(e){
+        if(!(e instanceof AssetTooLarge))throw e
+        if(asset.name==='glb'){
+          await admin.from('studio_operations').update({state:'failed',provider_status:'SUCCEEDED',consumed_credits:credits,result_unavailable:[...unavailable,'glb'],...costPatch})
+            .eq('id',id).eq('state','running').throwOnError()
+          return
+        }
+        unavailable.push(asset.name)
+      }
+      const {error:e}=await admin.from('studio_operations').update({result_files:files,result_sizes:sizes,result_unavailable:unavailable})
         .eq('id',id).eq('state','running').eq('result_claimed',true)
       if(e)throw new Error('checkpoint')
     }
-    const complete=assets.every(asset=>Boolean(files[asset.name]))
+    const complete=assets.every(asset=>Boolean(files[asset.name])||unavailable.includes(asset.name))
     const update=complete
-      ? {state:'succeeded',provider_status:'SUCCEEDED',provider_progress:100,consumed_credits:credits,result_path:files.glb,result_files:files}
-      : {provider_status:'SUCCEEDED',provider_progress:100,consumed_credits:credits,result_files:files,result_claimed:false,result_claimed_at:null}
+      ? {state:'succeeded',provider_status:'SUCCEEDED',provider_progress:100,consumed_credits:credits,result_path:files.glb,result_files:files,result_sizes:sizes,result_unavailable:unavailable,...costPatch}
+      : {provider_status:'SUCCEEDED',provider_progress:100,consumed_credits:credits,result_files:files,result_sizes:sizes,result_unavailable:unavailable,...costPatch,result_claimed:false,result_claimed_at:null}
     const {error:e}=await admin.from('studio_operations').update(update).eq('id',id).eq('state','running')
     if(e)throw new Error('update')
   }catch{
@@ -114,13 +130,13 @@ export async function cancelGeneration(id:string,owner:string){
 }
 export async function generationView(owner:string,id?:string){
   const admin=createAdminClient()
-  let q=admin.from('studio_operations').select('id,project_id,state,provider_status,provider_progress,result_files,consumed_credits,created_at,generation_options')
+  let q=admin.from('studio_operations').select('id,project_id,state,provider_status,provider_progress,result_files,result_sizes,result_unavailable,consumed_credits,created_at,generation_options')
     .eq('owner_id',owner).not('generation_options','is',null).is('deleted_at',null)
   if(id)q=q.eq('id',id)
   const {data,error}=await q.order('created_at',{ascending:false}).limit(id?1:50)
   if(error)throw new Error('unavailable')
   return (data??[]).map(o=>({id:o.id,project:o.project_id,state:o.state,status:o.provider_status,progress:o.provider_progress,
-    files:o.state==='succeeded'?Object.keys(o.result_files??{}):[],created:o.created_at}))
+    files:o.state==='succeeded'?Object.keys(o.result_files??{}):[],sizes:o.result_sizes??{},partial:Boolean(o.result_unavailable?.length),created:o.created_at}))
 }
 
 /** Resume completed provider tasks even when the owner has closed the Studio. */

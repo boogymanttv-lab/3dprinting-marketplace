@@ -13,9 +13,9 @@ export async function studioContext() {
   const {data:{user}}=await client.auth.getUser()
   if(!user)return null
   const admin=createAdminClient()
-  const {data:profile,error}=await admin.from('profiles').select('is_deactivated').eq('id',user.id).maybeSingle()
+  const {data:profile,error}=await admin.from('profiles').select('is_deactivated,role').eq('id',user.id).maybeSingle()
   if(error||!profile||profile.is_deactivated)return null
-  return {user,admin}
+  return {user,admin,isSuperAdmin:profile.role==='super_admin'}
 }
 export function parseProject(input:unknown) {
   if(!input || typeof input!=='object')return null
@@ -24,7 +24,7 @@ export function parseProject(input:unknown) {
   const mode=String(b.mode??'draft'), ext=b.ext==null?null:String(b.ext).toLowerCase()
   const bytes=ext?Number(b.bytes):0
   if(!title||title.length>120||description.length>2000||!['draft','upload','parametric','text','image'].includes(mode))return null
-  if(ext && (!( [...MODEL,...IMAGE] as readonly string[]).includes(ext) || !Number.isInteger(bytes) || bytes<16 || bytes>((IMAGE as readonly string[]).includes(ext)?5242880:26214400)))return null
+  if(ext && (!( [...MODEL,...IMAGE] as readonly string[]).includes(ext) || !Number.isInteger(bytes) || bytes<16 || bytes>((IMAGE as readonly string[]).includes(ext)?(mode==='image'?20971520:5242880):26214400)))return null
   const raw=(b.settings && typeof b.settings==='object'?b.settings:{}) as Record<string,unknown>
   const settings:Record<string,unknown>={}
   for(const key of ['style','detail','material','technology'] as const) {

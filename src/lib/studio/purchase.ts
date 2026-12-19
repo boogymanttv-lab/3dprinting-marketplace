@@ -15,16 +15,23 @@ export const FORMATS=['glb','stl','3mf','fbx'] as const
 export function estimatedCredits(texture:boolean,resolution:string,textureResolution='2k'){
   return 20+(texture?10+(textureResolution==='8k'?5:0):0)+(resolution==='standard'?0:5)
 }
-export async function publicTiers(){
-  if(!studioPaymentsEnabled())return []
+export async function publicTiers(administrative=false){
+  if(administrative ? !(process.env.MESHY_STUDIO_GENERATION_ENABLED==='true' && process.env.STUDIO_PROVIDER_TERMS_CONFIRMED==='true' && process.env.MESHY_API_KEY) : !studioPaymentsEnabled())return []
   const a=createAdminClient()
   const [{data:cfg},{data:tiers,error}]=await Promise.all([
-    a.from('studio_provider_settings').select('enabled,budget_cents,daily_cents,monthly_cents,user_daily_limit,max_concurrent,allowed_models').eq('provider','meshy').maybeSingle(),
+    a.from('studio_provider_settings').select('enabled,budget_cents,daily_cents,monthly_cents,user_daily_limit,max_concurrent,allowed_models,allowed_modes,credit_unit_cost_micros').eq('provider','meshy').maybeSingle(),
     a.from('studio_price_tiers').select('tier,label,price_cents,model,cost_cents,max_credits,texture,resolution,texture_resolution').eq('enabled',true)
   ])
-  if(error||!cfg?.enabled||!cfg.budget_cents||!cfg.daily_cents||!cfg.monthly_cents||!cfg.user_daily_limit||!cfg.max_concurrent)return []
-  return (tiers??[]).filter(t=>t.price_cents>0&&t.cost_cents>0&&t.max_credits>=estimatedCredits(t.texture,t.resolution,t.texture_resolution)&&cfg.allowed_models.includes(t.model)).map(t=>({id:t.tier,label:t.label,price:t.price_cents}))
+  if(error||!cfg?.enabled||!cfg.budget_cents||!cfg.daily_cents||!cfg.monthly_cents||!cfg.user_daily_limit||!cfg.max_concurrent
+    ||(administrative&&!cfg.credit_unit_cost_micros))return []
+  return (tiers??[]).filter(t=>(administrative||t.price_cents>0)&&t.cost_cents>0&&
+    t.max_credits>=estimatedCredits(t.texture,t.resolution,t.texture_resolution)&&cfg.allowed_models.includes(t.model)&&
+    (!administrative||t.max_credits*cfg.credit_unit_cost_micros<=t.cost_cents*10000))
+    .sort((a,b)=>TIERS.indexOf(a.tier)-TIERS.indexOf(b.tier))
+    .map(t=>({id:t.tier as typeof TIERS[number],label:t.label,price:t.price_cents as number|null,
+      resolution:t.resolution as string,texture:t.texture as boolean,textureResolution:t.texture?t.texture_resolution:null,pbr:t.texture as boolean}))
 }
+
 export async function beginStudioCheckout(owner:string,project:string,key:string,tier:string,formats:string[]){
   check(studioPaymentsEnabled(),409,'Услугата не е активирана.')
   const ctx=await billing()
