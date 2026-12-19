@@ -1,42 +1,57 @@
 import { NextResponse } from 'next/server'
-import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
+import { getCurrentUserAndRole } from '@/lib/admin-auth'
+import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
-  const { user, role } = await getCurrentUserAndRole()
+import { syncPublicShops } from '@/lib/cache-sync'
+import { removeUnlinkedStudioInputs, stopAccountRenewals } from '@/lib/admin/account-closure'
 
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (!hasMinRole(role, 'super_admin')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  if (id === user.id) return NextResponse.json({ error: 'Не можеш да изтриеш собствения си акаунт оттук.' }, { status: 400 })
+export const maxDuration=60
 
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Потребителят не е намерен.' }, { status: 404 })
+function response(body:object,status=200) {
+  return NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}})
+}
 
-  const admin = createAdminClient()
+export async function POST(request:Request,{params}:{params:Promise<{id:string}>}) {
+  if (request.headers.get('origin')!==new URL(request.url).origin || request.headers.get('sec-fetch-site')==='cross-site')
+    return response({error:'Заявката трябва да идва от административния панел.'},403)
+  const {user,role}=await getCurrentUserAndRole()
+  if (!user || role!=='super_admin') return response({error:'Необходими са права на super_admin.'},403)
+  const session=await createClient()
+  const assurance=await session.auth.mfa.getAuthenticatorAssuranceLevel()
+  if (assurance.error || (assurance.data.nextLevel==='aal2' && assurance.data.currentLevel!=='aal2'))
+    return response({error:'Потвърди административната сесия с втория фактор.'},403)
+  const {id}=await params
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || id===user.id)
+    return response({error:'Този акаунт не може да бъде закрит.'},403)
 
-  try {
-    const existing = await admin.auth.admin.getUserById(id)
-    if (existing.error || !existing.data?.user) return NextResponse.json({ error: 'Потребителят не е намерен.' }, { status: 404 })
+  const body=await request.json().catch(()=>null)
+  const reason=typeof body?.reason==='string'?body.reason.trim():''
+  if (body?.confirmation!=='DELETE' || body?.acknowledged!==true || reason.length<10 || reason.length>500)
+    return response({error:'Необходими са DELETE, основание от 10 до 500 знака и повторно потвърждение.'},400)
 
-    const { data: shop } = await admin
-      .from('shops')
-      .select('*')
-      .eq('owner_id', id)
-      .maybeSingle().throwOnError()
+  const db=createAdminClient()
+  const started=await db.rpc('admin_account_close_begin',{p_actor:user.id,p_subject:id,p_reason:reason})
+  if (started.error) return response({error:started.error.code==='42501'
+    ?'Акаунтът е защитен или недостъпен.':'Закриването не беше започнато.'},started.error.code==='42501'?403:503)
+  // Revalidation may be retried independently of Auth and billing.
+  syncPublicShops()
+  const {data:closure,error}=await db.from('admin_account_closures').select('auth_deleted_at,billing_checked_at,storage_checked_at,finished_at')
+    .eq('subject_id',id).single()
+  if (error || !closure) return response({error:'Достъпът е блокиран. Повтори за сверяване на състоянието.'},503)
+  if (closure.finished_at) return response({complete:true,pending:[]})
 
-    if (shop?.stripe_subscription_id || shop?.stripe_customer_id || shop?.stripe_connect_account_id ||
-        shop?.stripe_live_subscription_id || shop?.stripe_live_customer_id || shop?.stripe_live_connect_account_id) {
-      return NextResponse.json({ error: 'Акаунтът има Stripe връзка. Необходима е ръчна проверка.' }, { status: 409 })
-    }
-
-    const { error } = await admin.auth.admin.deleteUser(id)
-    if (error) {
-      console.error('[admin/users/delete] failed to delete user', error)
-      return NextResponse.json({ error: 'Грешка при изтриване на акаунта.' }, { status: 500 })
-    }
-
-    return NextResponse.json({ success: true })
-  } catch (err) {
-    console.error('[admin/users/delete] unexpected error', err)
-    return NextResponse.json({ error: 'Грешка при изтриване на акаунта.' }, { status: 500 })
+  const pending:string[]=[]
+  const run=async (step:string,action:()=>Promise<boolean>)=>{
+    let ok=false
+    try { ok=await action() } catch { /* Persist a retryable result without provider data. */ }
+    const saved=await db.rpc('admin_account_close_step',{p_actor:user.id,p_subject:id,p_step:step,p_ok:ok})
+    if (!ok || saved.error) pending.push(step)
   }
+  if (!closure.auth_deleted_at) await run('auth',async()=>{
+    const result=await db.auth.admin.deleteUser(id,true)
+    return !result.error || result.error.code==='user_not_found'
+  })
+  if (!closure.billing_checked_at) await run('billing',()=>stopAccountRenewals(db,id))
+  if (!closure.storage_checked_at) await run('storage',()=>removeUnlinkedStudioInputs(db,id))
+  return response({complete:pending.length===0,pending},pending.length?202:200)
 }

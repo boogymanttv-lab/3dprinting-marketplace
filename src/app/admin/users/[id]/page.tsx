@@ -1,3 +1,4 @@
+import AccountClosure from './AccountClosure'
 import Link from 'next/link'
 import { redirect, notFound } from 'next/navigation'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
@@ -13,7 +14,7 @@ export default async function UserDetail({params}:{params:Promise<{id:string}>})
   const db=createAdminClient()
   const [{data:profile},{data:account},{data:shops, error:shopError},{data:grants,error:grantError},
     {count:ai,error:aiError},{count:referrals,error:refError},{count:orders,error:orderError},
-    {data:history,error:historyError},{data:plans}]=await Promise.all([
+    {data:history,error:historyError},{data:plans},{data:preview,error:previewError}]=await Promise.all([
     db.from('profiles').select('id,full_name,email,role,is_deactivated,created_at').eq('id',id).maybeSingle(),
     db.auth.admin.getUserById(id),
     db.from('shops').select('id,name,plan_id,plan_starts_at,plan_expires_at,billing_live_plan_id,billing_live_plan_until,stripe_live_subscription_id').eq('owner_id',id),
@@ -23,9 +24,11 @@ export default async function UserDetail({params}:{params:Promise<{id:string}>})
     db.from('orders').select('id',{count:'exact',head:true}).eq('buyer_id',id),
     db.from('admin_privilege_history').select('id,actor,action,created_at,privilege_id,admin_privileges!inner(owner_id)')
       .eq('admin_privileges.owner_id',id).order('id',{ascending:false}).limit(100),
-    db.from('plans').select('id,max_listings')
+    db.from('plans').select('id,max_listings'),
+    db.rpc('admin_account_closure_preview',{p_subject:id})
   ])
-  if(!profile||!account?.user)notFound()
+  if(!profile||(!account?.user&&!preview?.closure))notFound()
+  const identity=preview?.closure?'Изтрит потребител':account?.user?.email??profile.full_name??'Потребител'
   await recordAudit({actorId:user.id,actorRole:role,action:'admin.read.user',entityType:'users',entityId:id})
   const details=await Promise.all((shops??[]).map(async s=>{
     const [{data:cap,error:ce},{data:seller},{count:ads}]=await Promise.all([
@@ -48,7 +51,7 @@ export default async function UserDetail({params}:{params:Promise<{id:string}>})
   return <div className="space-y-5"><Link href="/admin/users" className="underline">Към потребителите</Link>
     <h1 className="text-2xl font-semibold">{profile.full_name||'Потребител'}</h1>
     <section className="space-y-1 rounded-lg border border-line bg-white p-4 text-sm">
-      <p>{account.user.email} · {id}</p><p>Роля {profile.role} · {profile.is_deactivated?'Деактивиран':'Активен'}</p>
+      <p>{identity} · {id}</p><p>Роля {profile.role} · {profile.is_deactivated?'Деактивиран':'Активен'}</p>
       <p>Поръчки като купувач {orderError?'Недостъпно':orders??0} · AI операции {aiError?'Недостъпно':ai??0} · Препоръки {refError?'Недостъпно':referrals??0}</p>
     </section>
     <section className="space-y-2"><h2 className="font-semibold">Магазини и ефективни права</h2>
@@ -64,5 +67,6 @@ export default async function UserDetail({params}:{params:Promise<{id:string}>})
       <Link href={'/admin/privileges?owner='+id} className="underline">Управление на привилегии</Link>
     </section>
     <section><h2 className="font-semibold">История</h2>{historyError?<p>Недостъпна</p>:(history??[]).map(h=><p key={h.id} className="border-b border-line py-2 text-sm">{new Date(h.created_at).toLocaleString('bg-BG')} · {h.action} · {h.actor}</p>)}</section>
+    {user.id!==id&&preview&&!previewError&&<AccountClosure id={id} identity={identity} preview={preview}/>}
   </div>
 }

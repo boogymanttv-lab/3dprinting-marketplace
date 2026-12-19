@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ROLE_LABELS, type UserRole } from '@/types'
-import { CheckCircle2, XCircle, PauseCircle, Trash2 } from 'lucide-react'
+import { CheckCircle2, XCircle, PauseCircle } from 'lucide-react'
 
 export interface AdminUserRow {
   id: string
@@ -12,6 +12,7 @@ export interface AdminUserRow {
   full_name: string | null
   role: UserRole
   is_deactivated: boolean
+  is_closed?: boolean
   email_confirmed: boolean
   created_at: string
   has_shop: boolean
@@ -41,19 +42,6 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
     router.refresh()
   }
 
-  async function deleteUser(userId: string, email: string) {
-    if (!confirm(`Изтриваш ЗАВИНАГИ акаунта на ${email} — профил, магазин, обяви, поръчки, съобщения. Това е необратимо. Продължи ли?`)) return
-    if (!confirm('Последно потвърждение — наистина ли искаш да изтриеш този акаунт необратимо?')) return
-    setLoadingId(userId)
-    const res = await fetch(`/api/admin/users/${userId}/delete`, { method: 'POST' })
-    setLoadingId(null)
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}))
-      alert(data.error ?? 'Грешка при изтриване на акаунта.')
-      return
-    }
-    router.refresh()
-  }
 
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-white">
@@ -82,7 +70,7 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
                   </div>
                 </td>
                 <td data-label="Статус" className="px-4 py-3">
-                  {u.is_deactivated ? (
+                  {u.is_closed ? <span className="text-xs font-semibold text-muted">Закрит</span> : u.is_deactivated ? (
                     <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full" style={{ background: 'rgba(234,179,8,0.12)', color: 'var(--warning)' }}>
                       <PauseCircle size={12} /> Деактивиран
                     </span>
@@ -93,7 +81,7 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
                   )}
                 </td>
                 <td data-label="Роля" className="px-4 py-3">
-                  {isSuperAdmin ? (
+                  {isSuperAdmin && !u.is_closed ? (
                     <select
                       value={u.role}
                       disabled={loadingId === u.id || u.id === viewerId}
@@ -112,7 +100,7 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
                   {new Date(u.created_at).toLocaleDateString('bg-BG')}
                 </td>
                 <td data-label="Действия" className="px-4 py-3">
-                  {u.id !== viewerId && (
+                  {u.id !== viewerId && !u.is_closed && (
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => toggleDeactivate(u.id)}
@@ -126,16 +114,7 @@ export function UsersTable({ users, viewerRole, viewerId }: { users: AdminUserRo
                       >
                         {u.is_deactivated ? 'Активирай' : 'Деактивирай'}
                       </button>
-                      {isSuperAdmin && (
-                        <button
-                          onClick={() => deleteUser(u.id, u.email)}
-                          disabled={loadingId === u.id}
-                          title="Изтрий завинаги"
-                          className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-danger-soft text-danger"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      )}
+
                     </div>
                   )}
                 </td>

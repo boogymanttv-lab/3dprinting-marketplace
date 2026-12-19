@@ -9,6 +9,11 @@ export async function POST() {
 
   const admin = createAdminClient()
 
+  const profile = await admin.from('profiles').select('role').eq('id',user.id).maybeSingle()
+  if (profile.error || !profile.data) return NextResponse.json({error:'Account role unavailable'},{status:503})
+  if (profile.data.role==='super_admin' || user.app_metadata?.system_account===true || user.app_metadata?.protected_account===true)
+    return NextResponse.json({error:'Protected account'},{status:403})
+
   // G4: with the privacy flow on, deletion is a verified, guarded request (open orders, subscriptions and finance records are checked by staff);
   // the account is never hard-deleted from here. With the flow off the previous behaviour is unchanged.
   if (await ruleEnabled('privacy_requests')) {
