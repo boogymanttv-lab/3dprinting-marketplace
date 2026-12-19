@@ -45,7 +45,7 @@ export const revalidate = 60
 
 const metadata: Metadata = {
   title: 'Онлайн магазини',
-  description: 'Разгледай всички магазини за 3D принтиране, филамент и принтери в 3DPrintingBG.',
+  description: 'Открий магазини за 3D принтери, филамент, готови изделия и 3D печат по поръчка в България. Разгледай профили и обяви в 3DPrintingBG.',
   alternates: { canonical: '/stores' },
 }
 

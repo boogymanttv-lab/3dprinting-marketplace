@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { syncPublicListings } from '@/lib/cache-sync'
+import { notifyIndexNow } from '@/lib/indexnow'
+import { publicListingPath } from '@/lib/indexnow-public'
 
 // 005F: окончателно почистване на потвърдена ТЕСТОВА обява и тестовите ѝ зависимости. Само super_admin
 // (проверява се тук и повторно в базата). GET = преглед на всичко засегнато и на блокерите, нищо не се изтрива.
@@ -39,6 +41,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = await authorize(id)
   if (auth.error) return auth.error
   const body = await request.json().catch(() => null)
+  const previouslyPublic = await publicListingPath(id)
   const confirm = typeof body?.confirm === 'string' ? body.confirm : ''
   const { data, error } = await createAdminClient().rpc('admin_listing_purge', { p_actor: auth.user.id, p_listing: id, p_confirm: confirm, p_test_accounts: ids(body?.testAccounts) })
   if (error) {
@@ -48,5 +51,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: blocked ? error.message : 'Изтриването не беше изпълнено.' }, { status: blocked ? 409 : 500 })
   }
   syncPublicListings({ listingId: id })
+  if (data?.deleted === true) notifyIndexNow(previouslyPublic)
   return NextResponse.json({ success: true, deleted: data?.deleted === true })
 }

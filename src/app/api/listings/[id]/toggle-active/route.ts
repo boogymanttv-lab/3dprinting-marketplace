@@ -2,6 +2,8 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { syncPublicListings } from '@/lib/cache-sync'
+import { notifyIndexNow } from '@/lib/indexnow'
+import { publicListingPath } from '@/lib/indexnow-public'
 
 // Archive / restore a listing of the caller's own shop.
 //  - archive: is_active=false + archived_at (hidden, history kept; frees an active slot). Moderation columns are never touched.
@@ -36,6 +38,7 @@ export async function POST(
 
   const base0 = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
   const admin = createAdminClient()
+  const previouslyPublic = await publicListingPath(id)
 
   if (!listing.is_active && listing.moderation_status === 'flagged') {
     if (listing.archived_at) {
@@ -57,6 +60,7 @@ export async function POST(
   }
 
   syncPublicListings({ listingId: id })
+  notifyIndexNow([...previouslyPublic, ...await publicListingPath(id)])
   const referer = req.headers.get('referer') || `${base0}/dashboard/listings`
   return NextResponse.redirect(new URL(referer, base0), { status: 303 })
 }

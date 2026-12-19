@@ -1,6 +1,6 @@
 import { SUPPORT_EMAIL } from '@/lib/support'
 import { findCityByName } from '@/lib/cities'
-import { metaDescription } from '@/lib/seo'
+import { shopMetaDescription } from '@/lib/seo'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { notFound } from 'next/navigation'
@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!shop) return { title: 'Магазинът не е намерен', robots: { index: false, follow: false } }
 
   const title = shop.name
-  const description = shop.description?.trim() ? metaDescription(shop.description) : `${shop.name}${shop.city ? ` — ${shop.city}` : ''}. Разгледай обявите на магазина в 3DPrintingBG.`
+  const description = shopMetaDescription(shop.name, shop.description, shop.city)
   const image = shop.banner_url ?? shop.logo_url
 
   return {
@@ -153,8 +153,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         <ReferralVisit code={ref} shop={slug} />
         <Link className="underline" href={'/register?ref=' + ref}>Регистрирай се с поканата</Link>
       </div>}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }} />
 
       {/* Identity */}
       <header className="border-b border-line">

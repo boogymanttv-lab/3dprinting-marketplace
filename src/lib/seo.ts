@@ -33,3 +33,16 @@ export function metaDescription(text: string, limit = 155): string {
   const excerpt = normalized.slice(0, limit - 1)
   return `${(excerpt.includes(' ') ? excerpt.replace(/\s+\S*$/, '') : excerpt).trimEnd()}…`
 }
+
+export function shopMetaDescription(name: string, description?: string | null, city?: string | null): string {
+  const detail = (description ?? '').trim().replace(/\s+/g, ' ')
+  const identity = `${name}${city ? `, ${city}` : ''}`
+  if (detail.length >= 120) return metaDescription(detail.toLowerCase().includes(name.toLowerCase()) ? detail : `${identity} — ${detail}`)
+  const intro = detail ? `${identity} — ${detail.replace(/[.!?…]+$/, '')}.` : `${identity} е магазин в 3DPrintingBG.`
+  return metaDescription(`${intro} Разгледай публичния профил и актуалните обяви на магазина в платформата.`)
+}
+
+export function editorialDescription(title: string, excerpt?: string | null): string {
+  const text = (excerpt ?? '').trim().replace(/\s+/g, ' ')
+  return metaDescription(text.length >= 120 ? text : `${title}. ${text} Прочети материала в блога на 3DPrintingBG.`)
+}

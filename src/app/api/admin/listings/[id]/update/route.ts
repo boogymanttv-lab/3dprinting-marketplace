@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { syncPublicListings } from '@/lib/cache-sync'
+import { notifyIndexNow } from '@/lib/indexnow'
+import { publicListingPath } from '@/lib/indexnow-public'
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -13,6 +15,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!body) return NextResponse.json({ error: 'Invalid body' }, { status: 400 })
 
   const admin = createAdminClient()
+  const previouslyPublic = await publicListingPath(id)
 
   const update: Record<string, unknown> = {}
   const allowed = ['title', 'description', 'price', 'currency', 'quantity', 'condition', 'material', 'city', 'category_id', 'is_active'] as const
@@ -30,5 +33,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   syncPublicListings({ listingId: id })
+  notifyIndexNow([...previouslyPublic, ...await publicListingPath(id)])
   return NextResponse.json({ success: true })
 }

@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { getCurrentUserAndRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { notifyIndexNow } from '@/lib/indexnow'
+
+function publicBlogPath(post: { slug: string; is_published: boolean; published_at: string } | null) {
+  return post?.is_published && new Date(post.published_at).getTime() <= Date.now() ? [`/blog/${post.slug}`] : []
+}
 
 async function requireSuperAdmin() {
   const { user, role } = await getCurrentUserAndRole()
@@ -61,6 +66,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.code === '23505' ? 'Вече има статия с този адрес (slug).' : error.message }, { status: 400 })
   }
   refresh(d.slug)
+  notifyIndexNow(publicBlogPath(d))
   return NextResponse.json({ ok: true, id: data.id })
 }
 
@@ -76,13 +82,14 @@ export async function PATCH(request: Request) {
   }
 
   const admin = createAdminClient()
-  const { data: old } = await admin.from('blog_posts').select('slug').eq('id', b.id).maybeSingle()
+  const { data: old } = await admin.from('blog_posts').select('slug,is_published,published_at').eq('id', b.id).maybeSingle()
   const { error } = await admin.from('blog_posts').update({ ...d, updated_at: new Date().toISOString() }).eq('id', b.id)
   if (error) {
     return NextResponse.json({ error: error.code === '23505' ? 'Вече има статия с този адрес (slug).' : error.message }, { status: 400 })
   }
   if (old?.slug && old.slug !== d.slug) revalidatePath(`/blog/${old.slug}`)
   refresh(d.slug)
+  if (old) notifyIndexNow([...publicBlogPath(old), ...publicBlogPath(d)])
   return NextResponse.json({ ok: true })
 }
 
@@ -94,9 +101,10 @@ export async function DELETE(request: Request) {
   if (!b?.id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
 
   const admin = createAdminClient()
-  const { data: old } = await admin.from('blog_posts').select('slug').eq('id', b.id).maybeSingle()
+  const { data: old } = await admin.from('blog_posts').select('slug,is_published,published_at').eq('id', b.id).maybeSingle()
   const { error } = await admin.from('blog_posts').delete().eq('id', b.id)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   refresh(old?.slug)
+  if (old) notifyIndexNow(publicBlogPath(old))
   return NextResponse.json({ ok: true })
 }

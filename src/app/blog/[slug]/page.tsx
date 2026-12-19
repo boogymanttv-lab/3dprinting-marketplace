@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { getPublishedPost, getPublishedPosts, readMinutes } from '@/lib/blog'
 import { RichText } from '@/components/blog/RichText'
+import { editorialDescription } from '@/lib/seo'
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
 
@@ -15,20 +16,21 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!post) return { title: 'Статията не е намерена', robots: { index: false, follow: false } }
 
   const image = post.cover_url ?? '/og-image.png?v=1'
+  const description = editorialDescription(post.title, post.excerpt)
   return {
     title: post.title,
-    description: post.excerpt,
+    description,
     alternates: { canonical: `${SITE_URL}/blog/${slug}` },
     openGraph: {
       title: post.title,
-      description: post.excerpt,
+      description,
       url: `${SITE_URL}/blog/${slug}`,
       type: 'article',
       publishedTime: post.published_at,
       modifiedTime: post.updated_at,
       images: [{ url: image, width: 1200, height: 630, alt: post.title }],
     },
-    twitter: { card: 'summary_large_image', title: post.title, description: post.excerpt, images: [image] },
+    twitter: { card: 'summary_large_image', title: post.title, description, images: [image] },
   }
 }
 
@@ -51,10 +53,20 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     publisher: { '@type': 'Organization', name: '3DPrintingBG' },
     mainEntityOfPage: `${SITE_URL}/blog/${slug}`,
   }
+  const breadcrumbs = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Начало', item: SITE_URL },
+      { '@type': 'ListItem', position: 2, name: 'Блог', item: `${SITE_URL}/blog` },
+      { '@type': 'ListItem', position: 3, name: post.title, item: `${SITE_URL}/blog/${slug}` },
+    ],
+  }
 
   return (
     <article className="max-w-3xl mx-auto px-4 py-12">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbs).replace(/</g, '\\u003c') }} />
 
       <p className="text-xs mb-4 text-muted">
         <Link href="/" className="hover:underline">Начало</Link> / <Link href="/blog" className="hover:underline">Блог</Link>

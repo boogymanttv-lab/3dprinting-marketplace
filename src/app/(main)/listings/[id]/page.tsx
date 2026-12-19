@@ -67,8 +67,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const cleanTitle = listing.title.replace(/\s+/g, ' ').trim()
   const shortTitle = cleanTitle.length > 55 ? `${cleanTitle.slice(0, 54).replace(/[\s,.;:—-]+\S*$/, '')}…` : cleanTitle
   const title = `${shortTitle} — ${priceLabel}`
-  const description = (listing.description?.trim() ? metaDescription(listing.description) : undefined)
-    ?? `${listing.title} — ${priceLabel}${listing.city ? ` в ${listing.city}` : ''}. Купи от ${shop?.name ?? 'магазин'} в 3DPrintingBG.`
+  const detail = listing.description?.trim() ?? ''
+  const description = metaDescription(detail.length >= 120 ? detail :
+    `${listing.title} — ${priceLabel}${listing.city ? ` в ${listing.city}` : ''}. ${detail} Виж обявата от ${shop?.name ?? 'магазин'} в 3DPrintingBG.`)
   const image = listing.images?.[0]
 
   return {

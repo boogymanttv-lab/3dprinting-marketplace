@@ -8,6 +8,7 @@ import { CatalogListImpression } from '@/components/analytics/CatalogAnalytics'
 import { BULGARIAN_CITIES, cityLocation, findCityBySlug } from '@/lib/cities'
 import type { Listing } from '@/types'
 import type { Metadata } from 'next'
+import { MATERIAL_LABELS, type MaterialType } from '@/types'
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.3dprintingbg.com'
 
@@ -83,6 +84,9 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
   if (listingError || shopError) throw new Error('Unable to load public city inventory', { cause: listingError ?? shopError })
   if ((!listings || listings.length === 0) && (!shops || shops.length === 0)) notFound()
 
+  const materials = (Object.keys(MATERIAL_LABELS) as MaterialType[])
+    .filter(material => (listings ?? []).some(listing => listing.material === material))
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -110,8 +114,8 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
 
   return (
     <div>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }} />
 
       <section className="border-b border-line bg-subtle px-4 py-10 md:py-14">
         <div className="mx-auto max-w-5xl">
@@ -125,7 +129,14 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
             <Link href="/category/uslugi" className="font-medium text-ink underline underline-offset-4">Услуги за 3D печат</Link>
             {' · '}
             <Link href="/requests" className="font-medium text-ink underline underline-offset-4">Индивидуални заявки</Link>
+            {' · '}
+            <Link href="/requests/new" className="font-medium text-ink underline underline-offset-4">Заяви изработка</Link>
           </p>
+          {materials.length > 0 && <p className="mt-3 text-sm text-muted">
+            Материали в показаните обяви: {materials.map((material, index) => <span key={material}>
+              {index > 0 && ', '}{MATERIAL_LABELS[material]}
+            </span>)}
+          </p>}
         </div>
       </section>
 

@@ -3,6 +3,8 @@ import { getCurrentUserAndRole, hasMinRole } from '@/lib/admin-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sendListingFlagged } from '@/lib/email'
 import { syncPublicListings } from '@/lib/cache-sync'
+import { notifyIndexNow } from '@/lib/indexnow'
+import { publicListingPath } from '@/lib/indexnow-public'
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -24,6 +26,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (!listing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
+  const previouslyPublic = await publicListingPath(id)
   const { error } = await admin.from('listings').update({
     is_active: false,
     moderation_status: 'flagged',
@@ -34,6 +37,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   syncPublicListings({ listingId: id })
+  notifyIndexNow(previouslyPublic)
 
   const shop = Array.isArray(listing.shop) ? listing.shop[0] : listing.shop
   const owner = shop ? (Array.isArray(shop.owner) ? shop.owner[0] : shop.owner) : null

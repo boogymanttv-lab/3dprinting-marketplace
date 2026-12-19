@@ -3,6 +3,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { removeListing } from '@/lib/listing-removal'
 import { NextResponse } from 'next/server'
 import { syncPublicListings } from '@/lib/cache-sync'
+import { notifyIndexNow } from '@/lib/indexnow'
+import { publicListingPath } from '@/lib/indexnow-public'
 
 export async function POST(
   _req: Request,
@@ -23,6 +25,7 @@ export async function POST(
     .maybeSingle()
 
   if (!shop) return NextResponse.redirect(new URL('/dashboard', base))
+  const previouslyPublic = await publicListingPath(id)
 
   // Delete when nothing refers to the listing, otherwise archive it. Scoped to the owner's shop.
   let outcome: string
@@ -34,6 +37,7 @@ export async function POST(
   }
 
   syncPublicListings({ listingId: id })
+  if (outcome === 'deleted' || outcome === 'archived') notifyIndexNow(previouslyPublic)
   const target = new URL('/dashboard/listings', base)
   target.searchParams.set('removed', outcome)
   return NextResponse.redirect(target, { status: 303 })
