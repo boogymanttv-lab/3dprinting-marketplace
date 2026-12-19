@@ -13,14 +13,14 @@ test('administrative privileges preserve base rights and restrict mutations', as
       create table public.shops(id uuid primary key,owner_id uuid,plan_id text,plan_expires_at timestamptz,
         plan_starts_at timestamptz,billing_live_plan_until timestamptz,stripe_live_subscription_id text,billing_live_plan_id text);
       create table public.plans(id text primary key,max_listings integer);
-      create table public.billing_live_offers(id text primary key,max_listings integer);
+      create table public.billing_live_offers(id text primary key,max_listings integer,amount integer);
       create table public.studio_operations(id uuid primary key default gen_random_uuid(),owner_id uuid,project_id uuid,
         provider text,request_key uuid,state text,provider_status text,consumed_credits integer,cost_cents integer,reserved_cents integer,actual_cost_micros bigint,
         generation_options jsonb,administrative boolean,credit_unit_cost_micros integer,created_at timestamptz default now());
       create table public.studio_provider_settings(provider text,enabled boolean,budget_cents integer,daily_cents integer,
         monthly_cents integer,credit_unit_cost_micros integer,allowed_modes text[],allowed_models text[],user_daily_limit integer,max_concurrent integer);
       create table public.studio_price_tiers(tier text,enabled boolean,cost_cents integer,max_credits integer,texture boolean,
-        texture_resolution text,resolution text,model text);
+        texture_resolution text,resolution text,model text,price_cents integer);
       create table public.studio_projects(id uuid primary key,owner_id uuid,archived_at timestamptz,moderation text,
         mode text,description text,state text,ext text);
       create table public.studio_purchases(owner_id uuid,request_key uuid,state text,reserved_cents integer,created_at timestamptz,operation_id uuid);
@@ -38,6 +38,7 @@ test('administrative privileges preserve base rights and restrict mutations', as
       insert into auth.users values ('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002');
       insert into profiles values ('00000000-0000-4000-8000-000000000001','super_admin',false),('00000000-0000-4000-8000-000000000002','user',false);
       insert into plans values ('free',3),('build',10),('pro',25),('business',null);
+      insert into billing_live_offers values ('free',3,0),('build',10,499),('pro',25,990),('business',null,2490);
       insert into shops(id,owner_id,plan_id) values ('00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000002','free');
     `)
     const actor='00000000-0000-4000-8000-000000000001'
@@ -59,7 +60,7 @@ test('administrative privileges preserve base rights and restrict mutations', as
     await grant(actor,'ai',{count:1,daily:1,monthly:1,budget_cents:100,tiers:['standard']})
     await db.exec(`
       insert into studio_provider_settings values ('meshy',true,1000,1000,1000,3000,array['text'],array['meshy-7.5'],10,10);
-      insert into studio_price_tiers values ('standard',true,50,40,true,'2k','standard','meshy-7.5');
+      insert into studio_price_tiers values ('standard',true,50,40,true,'2k','standard','meshy-7.5',199);
       insert into studio_projects values ('00000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000002',null,'approved','text','Synthetic model','draft',null);
     `)
     const project='00000000-0000-4000-8000-000000000004'

@@ -26,11 +26,14 @@ export default async function FinancialCenter({ searchParams }: { searchParams: 
     const db=createAdminClient()
     const [{data:grants,error},{data:ops,error:opError}]=await Promise.all([
       db.from('admin_privileges').select('id,kind,config,starts_at,ends_at,revoked_at').order('created_at',{ascending:false}).limit(1000),
-      db.from('studio_operations').select('admin_privilege_id,actual_cost_micros,consumed_credits').not('admin_privilege_id','is',null).limit(1000)
+      db.from('studio_operations').select('admin_privilege_id,admin_nominal_cents,actual_cost_micros,consumed_credits').not('admin_privilege_id','is',null).limit(1000)
     ])
     const knownCosts=(ops??[]).filter(o=>o.actual_cost_micros!=null)
     const costs=ops==null||((ops.length>0)&&knownCosts.length===0)?null:knownCosts.reduce((sum,o)=>sum+Number(o.actual_cost_micros),0)
     const incompleteCosts=knownCosts.length<(ops??[]).length
+    const aiNominal=(ops??[]).filter(o=>typeof o.admin_nominal_cents==='number').reduce((n,o)=>n+Number(o.admin_nominal_cents),0)
+    const monthlyPlans=(grants??[]).filter(g=>g.kind==='plan'&&!g.revoked_at&&Date.parse(g.starts_at)<=new Date().getTime()&&(!g.ends_at||Date.parse(g.ends_at)>new Date().getTime()))
+      .reduce((n,g)=>n+(typeof g.config?.monthly_nominal_cents==='number'?g.config.monthly_nominal_cents:0),0)
     const adNominal=(grants??[]).filter(g=>g.kind==='ad'&&typeof g.config?.nominal_cents==='number')
       .reduce((sum,g)=>sum+Number(g.config.nominal_cents),0)
     const unknownAds=(grants??[]).filter(g=>g.kind==='ad'&&typeof g.config?.nominal_cents!=='number').length
@@ -40,7 +43,9 @@ export default async function FinancialCenter({ searchParams }: { searchParams: 
         <p>Показани привилегии до 1000 · {(grants??[]).length}</p>
         {['plan','ad','ai','commission','listing_limit'].map(kind=><p key={kind}>{({plan:'Планове',ad:'Реклами',ai:'AI права',commission:'Комисиони',listing_limit:'Лимити'} as Record<string,string>)[kind]} · {(grants??[]).filter(g=>g.kind===kind).length}</p>)}
         <p>Номинална рекламна стойност · {unknownAds===(grants??[]).filter(g=>g.kind==='ad').length&&unknownAds>0?'Очаква тарифа':money(adNominal)}{unknownAds?' · частично':''} · Административна отстъпка · {money(adNominal)}</p>
-        <p>Получен приход от предоставените кампании · 0 €</p>
+        <p>Месечна номинална тарифа на активните предоставени планове · {money(monthlyPlans)}</p>
+        <p>Номинална стойност на AI операциите с тарифа · {money(aiNominal)}</p>
+        <p>Получен приход от предоставените услуги · 0 €</p>
         <p>Потвърдена AI себестойност за показаните операции · {money(costs==null?null:costs/10000)}{incompleteCosts?' · частично':''}</p>
         <p className="text-sm text-muted">Номиналните стойности на предоставените услуги не участват в платените приходи и MRR. При 1000 записа е необходима допълнителна проверка на регистъра.</p>
         <Link href="/admin/privileges" className="underline">Регистър на привилегиите</Link>

@@ -64,6 +64,11 @@ begin
    if p_start is null or (p_end is not null and p_end<=p_start) or p_config is null then raise exception 'dates'; end if;
    if p_kind='plan' then
      if p_shop is null or not exists(select 1 from public.plans where id=p_config->>'plan' and id in ('free','build','pro','business')) then raise exception 'plan'; end if;
+     -- Monthly reference tariff only, never booked as a payment or MRR.
+     p_config:=p_config || jsonb_build_object('monthly_nominal_cents',(
+       select amount from public.billing_live_offers where id=p_config->>'plan'
+     ),'collected_cents',0);
+
    elsif p_kind='listing_limit' then
      if p_shop is null or coalesce(p_config->>'limit','') !~ '^[0-9]{1,6}$' then raise exception 'limit'; end if;
    elsif p_kind='commission' then
@@ -161,7 +166,8 @@ language sql stable security definer set search_path=public,pg_temp as $$
 $$;
 revoke all on function public.admin_shop_commission(uuid) from public,anon,authenticated;
 grant execute on function public.admin_shop_commission(uuid) to service_role;
-alter table public.studio_operations add column admin_privilege_id uuid references public.admin_privileges(id);
+alter table public.studio_operations add column admin_privilege_id uuid references public.admin_privileges(id),
+  add column admin_nominal_cents integer check(admin_nominal_cents>=0);
 
 create function public.studio_privilege_reserve(p_owner uuid,p_project uuid,p_key uuid,p_tier text,p_formats text[])
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
@@ -217,8 +223,8 @@ begin
     or active>=cfg.max_concurrent or n>=cfg.user_daily_limit then raise exception 'studio_budget'; end if;
   if (select coalesce(sum(case when state='failed' and provider_status in ('FAILED','CANCELED') and consumed_credits=0 then 0 else reserved_cents end),0) from public.studio_operations where admin_privilege_id=privilege.id)+t.cost_cents>(privilege.config->>'budget_cents')::bigint then raise exception 'studio_privilege_limit'; end if;
   opts:=jsonb_build_object('tier',t.tier,'model',t.model,'texture',t.texture,'textureResolution',t.texture_resolution,'resolution',t.resolution,'formats',to_jsonb(p_formats));
-  insert into public.studio_operations(owner_id,project_id,provider,request_key,state,cost_cents,reserved_cents,generation_options,administrative,credit_unit_cost_micros,admin_privilege_id)
-    values(p_owner,p_project,'meshy',p_key,'reserved',t.cost_cents,t.cost_cents,opts,true,cfg.credit_unit_cost_micros,privilege.id) returning * into op;
+  insert into public.studio_operations(owner_id,project_id,provider,request_key,state,cost_cents,reserved_cents,generation_options,administrative,credit_unit_cost_micros,admin_privilege_id,admin_nominal_cents)
+    values(p_owner,p_project,'meshy',p_key,'reserved',t.cost_cents,t.cost_cents,opts,true,cfg.credit_unit_cost_micros,privilege.id,t.price_cents) returning * into op;
   return jsonb_build_object('id',op.id,'created',true);
 end $$;
 
