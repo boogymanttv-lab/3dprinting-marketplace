@@ -4,6 +4,12 @@ import { liveSettings } from './src/lib/billing/policy'
 import { verifyHostedSandbox } from './src/lib/billing/sandbox-db'
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ['sharp'],
+  outputFileTracingIncludes: {
+    '/api/studio/**': ['./node_modules/@img/sharp-linux-x64/**/*','./node_modules/@img/sharp-libvips-linux-x64/**/*','./node_modules/**/node_modules/@img/sharp-libvips-linux-x64/**/*'],
+    '/api/stripe/**': ['./node_modules/@img/sharp-linux-x64/**/*','./node_modules/@img/sharp-libvips-linux-x64/**/*','./node_modules/**/node_modules/@img/sharp-libvips-linux-x64/**/*'],
+    '/api/cron/**': ['./node_modules/@img/sharp-linux-x64/**/*','./node_modules/@img/sharp-libvips-linux-x64/**/*','./node_modules/**/node_modules/@img/sharp-libvips-linux-x64/**/*']
+  },
   // 006: one switch (PRINTINGBG_MANUFACTURING=on) for the server and, inlined at build time, for the browser notification feed.
   env: { NEXT_PUBLIC_PRINTINGBG_MANUFACTURING: process.env.PRINTINGBG_MANUFACTURING ?? '' },
   images: {

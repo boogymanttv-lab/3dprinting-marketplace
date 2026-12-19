@@ -1,5 +1,4 @@
 import 'server-only'
-import sharp from 'sharp'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { meshy,downloadMeshyAsset,type GenerationInput,type ProviderTask } from './providers'
 import { parseMeshyOptions,type MeshyOptions } from './meshy-options'
@@ -11,6 +10,7 @@ export async function imageInput(path:string,ext:string):Promise<GenerationInput
   const {data,error}=await admin.storage.from(bucket).download(path)
   if(error||!data||data.size>5*1024*1024)throw new Error('Invalid image')
   const bytes=Buffer.from(await data.arrayBuffer())
+  const {default:sharp}=await import('sharp')
   const image=sharp(bytes,{limitInputPixels:40000000,failOn:'error'})
   const meta=await image.metadata()
   const format=ext==='jpg'?'jpeg':ext
