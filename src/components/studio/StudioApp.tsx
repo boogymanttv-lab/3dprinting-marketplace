@@ -63,6 +63,7 @@ export default function StudioApp(){
   const purchaseId=config&&typeof window!=='undefined'?new URLSearchParams(window.location.search).get('purchase'):null
   const selected=selectedId===undefined?(config?.purchases.find(p=>p.id===purchaseId)?.operation??config?.generations.find(g=>g.state==='running')?.id??null):selectedId
   const previewRequested=useRef(false)
+  const [previewRevision,setPreviewRevision]=useState(0)
   const pending=useRef<{project:string;key:string}|null>(null)
   const analysis=useCallback(()=>{},[])
   const imageObjectUrl=useRef('')
@@ -146,7 +147,7 @@ export default function StudioApp(){
     let timer:ReturnType<typeof setTimeout>|undefined
     const tick=async()=>{const running=await poll(selected,controller.signal);if(!controller.signal.aborted&&running)timer=setTimeout(()=>void tick(),8000)}
     void tick();return()=>{controller.abort();if(timer)clearTimeout(timer)}
-  },[selected,poll])
+  },[selected,poll,previewRevision])
   useEffect(()=>()=>{if(modelUrl.startsWith('blob:'))URL.revokeObjectURL(modelUrl)},[modelUrl])
   async function download(id:string,name:string){
     try{const f=await json('/api/studio/generations/'+id+'/file?download=1&name='+encodeURIComponent(name));const url=await resultUrl(f);const a=document.createElement('a');a.href=url;a.download='model.'+name;a.rel='noopener';a.click();if(url.startsWith('blob:'))setTimeout(()=>URL.revokeObjectURL(url),60000)}
@@ -223,7 +224,8 @@ export default function StudioApp(){
       {!config?.generations.length&&<p className="text-sm text-muted">Няма достъпни генерации.</p>}
       {config?.generations.map(g=><article key={g.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3 text-sm">
         <div className="min-w-0 flex-1 space-y-1"><span className="block font-medium">{projects.find(p=>p.id===g.project)?.title??'Проект'} · {stageLabels[g.stage]??'Обработка'}</span><span className="block text-xs text-muted">{new Date(g.created).toLocaleString('bg-BG',{timeZone:'Europe/Sofia'})} {g.expiresAt?' · до '+new Date(g.expiresAt).toLocaleString('bg-BG',{timeZone:'Europe/Sofia'}):''}</span><details><summary className="cursor-pointer text-xs">Описание</summary><p className="text-sm break-words">{projects.find(p=>p.id===g.project)?.description}</p></details></div>
-        <button className={btn} onClick={()=>{previewRequested.current=true;setSelected(g.id);setModelUrl('');setLegacy(null);setLegacyLink('')}}>Преглед</button>
+        <button className={btn} onClick={()=>{previewRequested.current=true;setSelected(g.id);setPreviewRevision(n=>n+1);setModelUrl('');setLegacy(null);setLegacyLink('')}}>Преглед</button>
+        {g.stage!=='expired'&&!!g.files.length&&<details><summary className={btn}><Download size={16}/> Изтегли</summary><div className="space-y-1 p-2">{g.files.filter(f=>!f.startsWith('texture_')).map(f=><button key={f} className="block rounded-lg px-3 py-1 text-sm hover:bg-subtle" onClick={()=>void download(g.id,f)}>{f.toUpperCase()}</button>)}</div></details>}
         {['succeeded','failed'].includes(g.state)&&<button className={btn} onClick={()=>void remove(g.project)}>Изтрий проект</button>}
       </article>)}
     </section>
