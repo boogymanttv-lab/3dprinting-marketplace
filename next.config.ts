@@ -47,11 +47,51 @@ export async function verifyLiveRuntimeAccount(env: NodeJS.ProcessEnv, request: 
   console.log('Stripe Live runtime account verified: ' + platform)
 }
 
+// Read-only launch checks. No checkout or other payment objects are created.
+async function verifyPublicLaunch(env: NodeJS.ProcessEnv) {
+  for (const capability of ['CONNECT', 'CARD', 'SUBSCRIPTIONS', 'ADS']) {
+    if (env['PRINTINGBG_ENABLE_PUBLIC_' + capability] === 'true' &&
+        env['PRINTINGBG_ENABLE_LIVE_' + capability] !== 'true') {
+      throw new Error('Public payment capability lacks Live permission: ' + capability)
+    }
+  }
+  if (env.PRINTINGBG_ENABLE_PUBLIC_SUBSCRIPTIONS === 'true') {
+    const { key } = liveSettings(env)
+    const ids = new Set<string>()
+    for (const [plan, amount] of Object.entries({ BUILD: 499, PRO: 990, BUSINESS: 2490 })) {
+      const id = env['PRINTINGBG_LIVE_' + plan + '_PRICE']
+      if (!id || !/^price_[a-zA-Z0-9]+$/.test(id) || ids.has(id)) throw new Error('Invalid Live price configuration: ' + plan)
+      ids.add(id)
+      const r = await fetch('https://api.stripe.com/v1/prices/' + id, {
+        headers: { Authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(15000),
+      })
+      const price = await r.json()
+      if (!r.ok || !price.livemode || !price.active || price.currency !== 'eur' ||
+          price.unit_amount !== amount || price.recurring?.interval !== 'month' ||
+          price.recurring?.interval_count !== 1) throw new Error('Live price verification failed: ' + plan)
+    }
+    if (!env.PRINTINGBG_LIVE_PORTAL || !env.PRINTINGBG_LIVE_WEBHOOK_SECRET ||
+        !env.PRINTINGBG_LIVE_CONNECT_WEBHOOK_SECRET) throw new Error('Live billing configuration incomplete')
+  }
+  if (env.STUDIO_PUBLIC_WHITE_LABEL_APPROVED === 'true' &&
+      (!env.MESHY_API_KEY || env.STUDIO_PROVIDER_TERMS_CONFIRMED !== 'true' ||
+       env.STUDIO_PRICING_APPROVED !== 'true' || env.STUDIO_BILLING_ENABLED !== 'true' ||
+       env.MESHY_STUDIO_GENERATION_ENABLED !== 'true')) throw new Error('Studio public configuration incomplete')
+  if (env.PRINTINGBG_PLAN_ENFORCEMENT_READY === 'true' || env.PRINTINGBG_PLAN_TRANSITION === 'true' ||
+      env.PRINTINGBG_PLAN_NOTIFICATIONS === 'true') throw new Error('Unapproved plan transition enabled during launch')
+  console.log('Public launch configuration verified without payment creation.')
+}
+
 export default async function configureNext() {
   if (process.env.STRIPE_MODE === 'live') {
     // Single-account platform (005E): the 3DPrintingBG Live account is the only Stripe account; no old account is configured.
     liveSettings(process.env)
-    if (process.env.VERCEL === '1') await verifyLiveRuntimeAccount(process.env)
+    if (process.env.VERCEL === '1') {
+      await verifyLiveRuntimeAccount(process.env)
+      if (process.env.VERCEL_ENV === 'production' && process.env.PRINTINGBG_ENABLE_PUBLIC_SUBSCRIPTIONS === 'true') {
+        await verifyPublicLaunch(process.env)
+      }
+    }
   } else if (!await verifyHostedSandbox(process.env)) {
     throw new Error('Stripe Sandbox database verification failed. See docs/stripe-connect-fix.md.')
   }
