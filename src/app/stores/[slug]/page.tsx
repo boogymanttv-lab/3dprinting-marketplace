@@ -159,8 +159,8 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       {/* Identity */}
       <header className="border-b border-line">
         {shop.banner_url && (
-          <div className="relative h-36 bg-sand md:h-56">
-            <Image src={shop.banner_url} alt="" fill priority sizes="100vw" className="object-cover" />
+          <div className="relative aspect-[4/1] w-full overflow-hidden bg-sand">
+            <Image src={shop.banner_url} alt="" fill priority sizes="100vw" className="object-contain" />
           </div>
         )}
         <Container className={shop.banner_url ? 'pb-8' : 'py-8 md:py-10'}>

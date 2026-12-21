@@ -326,11 +326,11 @@ export default function SettingsPage() {
                 Банер <span style={{ fontSize: '11px' }}>(препоръчан размер: 1200 × 300 px)</span>
               </label>
               <div
-                className="relative flex h-[120px] w-full items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-line bg-subtle"
+                className="relative flex aspect-[4/1] w-full items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-line bg-subtle"
               >
                 {bannerUrl ? (
                   <>
-                    <Image src={bannerUrl} alt="Banner" fill className="object-cover" />
+                    <Image src={bannerUrl} alt="Банер на магазина" fill sizes="(max-width: 768px) 100vw, 768px" className="object-contain" />
                     <div className="absolute inset-0 flex items-center justify-center gap-2 bg-ink/50 opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100">
                       <button type="button" onClick={() => bannerInputRef.current?.click()}
                         disabled={bannerUploading}
