@@ -19,6 +19,7 @@ export function CourierOfficePicker({ courier, value, onChange }: {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [widgetOpen, setWidgetOpen] = useState(false)
+  const [manual, setManual] = useState(false)
   const [retry, setRetry] = useState(0)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -70,14 +71,15 @@ export function CourierOfficePicker({ courier, value, onChange }: {
   const term = query.trim().toLocaleLowerCase('bg-BG')
   const filtered = offices.filter(o => !term || `${o.code} ${o.name} ${o.city} ${o.address}`.toLocaleLowerCase('bg-BG').includes(term))
   const selected = offices.find(o => officeValue(courier, o) === value)
+  const manualPrefix = `${label} — `
 
   return (
     <div ref={root} className="min-w-0 space-y-1.5" onKeyDown={e => {
       if (e.key === 'Escape' && open) { setOpen(false); trigger.current?.focus() }
     }}>
       <p className="text-sm font-medium text-ink">Офис на {label}</p>
-      {status === 'loading' && <p role="status" className="text-sm text-muted">Зареждане на офисите…</p>}
-      {status === 'ready' && <>
+      {!manual && status === 'loading' && <p role="status" className="text-sm text-muted">Зареждане на офисите…</p>}
+      {!manual && status === 'ready' && <>
         <button ref={trigger} type="button" aria-expanded={open}
           className="flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-line-strong bg-white px-3 text-left text-sm text-ink"
           onClick={() => { setOpen(v => !v); setQuery('') }}>
@@ -99,7 +101,7 @@ export function CourierOfficePicker({ courier, value, onChange }: {
           </ul>
         </div>}
       </>}
-      {status === 'unavailable' && (courier === 'speedy'
+      {!manual && status === 'unavailable' && (courier === 'speedy'
         ? <>
           {value && <p className="truncate text-sm text-ink" role="status">{value}</p>}
           <button type="button" className="h-11 w-full rounded-lg border border-line-strong bg-white px-3 text-left text-sm text-ink"
@@ -108,6 +110,14 @@ export function CourierOfficePicker({ courier, value, onChange }: {
         : <p role="alert" className="text-sm text-muted">Списъкът е недостъпен.{' '}
           <button type="button" className="underline" onClick={() => { setStatus('loading'); setRetry(n => n + 1) }}>Опитай отново</button>
         </p>)}
+      {manual && <Input aria-label={`Ръчно въведен офис на ${label}`} maxLength={450}
+        placeholder="Град, име/код на офис и адрес"
+        value={value.startsWith(manualPrefix) ? value.slice(manualPrefix.length) : ''}
+        onChange={e => onChange(e.target.value.trim() ? manualPrefix + e.target.value : '')} />}
+      <button type="button" className="text-xs font-medium text-ink underline underline-offset-2"
+        onClick={() => { setManual(v => !v); setOpen(false); onChange('') }}>
+        {manual ? 'Към избора от списъка' : 'Няма моя офис — въведи ръчно'}
+      </button>
       <dialog ref={dialog} onClose={() => setWidgetOpen(false)}
         className="m-auto w-[min(94vw,48rem)] rounded-xl border border-line bg-white p-3 text-ink backdrop:bg-black/40">
         {widgetOpen && <>

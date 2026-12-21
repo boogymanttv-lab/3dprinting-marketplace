@@ -14,10 +14,17 @@ import { hasAnalyticsConsent, trackAnalytics } from '@/lib/analytics'
 
 interface Message {
   id: string
+  conversation_id: string
   content: string
   sender_id: string
   created_at: string
   sender?: { full_name: string | null }
+}
+
+function mergeMessages(current: Message[], incoming: Message[]) {
+  const byId = new Map(current.map(message => [message.id, message]))
+  incoming.forEach(message => byId.set(message.id, message))
+  return [...byId.values()].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
 }
 
 interface Conversation {
@@ -58,6 +65,7 @@ function MessagesContent() {
   const [query, setQuery] = useState('')
   const [onlyUnread, setOnlyUnread] = useState(false)
   const [readError, setReadError] = useState(false)
+  const [sendError, setSendError] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   async function loadConversations(uid: string, sid?: string) {
@@ -144,7 +152,8 @@ function MessagesContent() {
         const { data, error } = await supabase.from('messages').select('*, sender:profiles(full_name)')
           .eq('conversation_id', id).order('created_at')
         if (cancelled || error || !data) return
-        setMessages(data)
+        // A refresh started before a successful send must not remove that message.
+        setMessages(current => mergeMessages(current.filter(m => m.conversation_id === id), data))
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
         if (snapshot && activeConv && document.visibilityState === 'visible') await markRead({ ...activeConv, ...snapshot }, true)
       } finally {
@@ -179,38 +188,47 @@ function MessagesContent() {
     e.preventDefault()
     if (sending || !newMsg.trim() || !activeConv || !user) return
     setSending(true)
+    setSendError(false)
 
-    const { error } = await supabase.from('messages').insert({
+    const { data: sent, error } = await supabase.from('messages').insert({
       conversation_id: activeConv.id,
       sender_id: user.id,
       content: newMsg.trim(),
-    })
+    }).select('id,conversation_id,content,sender_id,created_at').single()
 
-    if (error) {
+    if (error || !sent) {
+      setSendError(true)
       setSending(false)
       return
     }
 
-    const sentAt = new Date().toISOString()
+    // Display the confirmed insert immediately, even if Realtime is delayed.
+    setMessages(current => mergeMessages(current, [sent as Message]))
+    setNewMsg('')
+    requestAnimationFrame(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }))
+    const sentAt = sent.created_at
+    setActiveConv(current => current?.id === activeConv.id ? { ...current, last_message: sent.content, last_message_at: sentAt } : current)
+    setConversations(current => current.map(conv => conv.id === activeConv.id ? { ...conv, last_message: sent.content, last_message_at: sentAt } : conv))
     const updateConversation = () => supabase.from('conversations').update({
       last_message: newMsg.trim(),
       last_message_at: sentAt,
     }).eq('id', activeConv.id)
     const firstBuyerMessage = activeConv.buyer_id === user.id && shopId !== activeConv.shop_id && !activeConv.last_message_at
-    if (firstBuyerMessage && hasAnalyticsConsent()) {
-      // Only the sender that moves the conversation from empty to active records the contact.
-      const { data: firstContact, error: contactError } = await updateConversation().is('last_message_at', null).select('id').maybeSingle()
-      if (firstContact) trackAnalytics('contact_seller', { method: 'message' })
-      else if (contactError) await updateConversation()
-      else await updateConversation().lt('last_message_at', sentAt)
-    } else {
-      await updateConversation()
+    try {
+      if (firstBuyerMessage && hasAnalyticsConsent()) {
+        // Only the sender that moves the conversation from empty to active records the contact.
+        const { data: firstContact, error: contactError } = await updateConversation().is('last_message_at', null).select('id').maybeSingle()
+        if (firstContact) trackAnalytics('contact_seller', { method: 'message' })
+        else if (contactError) await updateConversation()
+        else await updateConversation().lt('last_message_at', sentAt)
+      } else {
+        await updateConversation()
+      }
+    } catch {
+      // The message is already saved; do not prompt a duplicate send.
+    } finally {
+      setSending(false)
     }
-
-    setActiveConv(current => current?.id === activeConv.id ? { ...current, last_message_at: sentAt } : current)
-    setConversations(current => current.map(conv => conv.id === activeConv.id ? { ...conv, last_message_at: sentAt } : conv))
-    setNewMsg('')
-    setSending(false)
   }
 
   const isSeller = (conv: Conversation) => conv.buyer_id !== user?.id && shopId === conv.shop_id
@@ -223,6 +241,7 @@ function MessagesContent() {
     return !needle || `${nameOf(c)} ${c.listing?.title ?? ''} ${c.last_message ?? ''}`.toLowerCase().includes(needle)
   })
   const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('') || '?'
+  const visibleMessages = messages.filter(message => message.conversation_id === activeConv?.id)
 
   return (
     <div className="mx-auto flex h-[min(70dvh,720px)] min-h-[380px] max-w-6xl flex-col">
@@ -312,8 +331,8 @@ function MessagesContent() {
             </header>
 
             <div className="flex-1 space-y-3 overflow-y-auto bg-subtle/50 p-4">
-              {messages.length === 0 && <p className="py-10 text-center text-sm text-muted">Напиши първото съобщение.</p>}
-              {messages.map(msg => {
+              {visibleMessages.length === 0 && <p className="py-10 text-center text-sm text-muted">Напиши първото съобщение.</p>}
+              {visibleMessages.map(msg => {
                 const isMe = msg.sender_id === user?.id
                 return (
                   <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
@@ -327,6 +346,7 @@ function MessagesContent() {
               <div ref={messagesEndRef} />
             </div>
 
+            {sendError && <p role="alert" className="px-3 pt-2 text-sm text-danger">Съобщението не беше изпратено. Опитай отново.</p>}
             <form onSubmit={sendMessage} className="flex items-end gap-2 border-t border-line p-3">
               <textarea value={newMsg} onChange={e => setNewMsg(e.target.value)} rows={1} aria-label="Съобщение" placeholder="Напиши съобщение…"
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}

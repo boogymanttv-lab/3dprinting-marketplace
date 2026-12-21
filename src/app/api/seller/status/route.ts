@@ -12,7 +12,7 @@ export async function GET() {
   const { data: shop } = await supabase.from('my_shop').select('id, company_name, company_address, eik').eq('owner_id', user.id).maybeSingle()
   if (!shop) return NextResponse.json({ enabled: false })
   const [{ data: profile }, { data: priv }, { data: decl }, { data: onboarding }] = await Promise.all([
-    supabase.from('seller_profiles').select('seller_type, verification_status, declared_trader, declared_at').eq('shop_id', shop.id).maybeSingle(),
+    supabase.from('seller_profiles').select('seller_type, verification_status, declared_trader, declared_at, declaration_id').eq('shop_id', shop.id).maybeSingle(),
     supabase.from('shop_private').select('legal_name, legal_address, tin, contact_email').eq('shop_id', shop.id).maybeSingle(),
     formOn ? createAdminClient().from('legal_declarations').select('id, version, body, effective_from').eq('kind', 'seller_type').eq('active', true).eq('locale', 'bg')
       .order('version', { ascending: false }).limit(1).maybeSingle()
