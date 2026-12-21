@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { NotificationFeed } from '@/lib/notifications'
 import { NOTIFICATION_REFRESH } from './NotificationActions'
+import { useMessageActivity } from './useMessageActivity'
 
 const POLL_MS = 180_000
 const MIN_GAP_MS = 15_000
@@ -36,6 +37,8 @@ export function useNotificationFeed(userId: string | null, pathname: string) {
     }
   }, [userId])
   useEffect(() => { refreshRef.current = refresh }, [refresh])
+  const refreshMessages = useCallback(() => { void refreshRef.current(true) }, [])
+  useMessageActivity(userId, refreshMessages)
   const replace = useCallback((data: NotificationFeed) => {
     if (!userId) return
     invalidate()

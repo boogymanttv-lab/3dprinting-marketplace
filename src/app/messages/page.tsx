@@ -11,6 +11,8 @@ import { Send, ArrowLeft, Flag, Search } from 'lucide-react'
 import type { User } from '@supabase/supabase-js'
 import { Suspense } from 'react'
 import { hasAnalyticsConsent, trackAnalytics } from '@/lib/analytics'
+import { MESSAGE_ACTIVITY } from '@/lib/message-events'
+import { isMessageRead, type MessageReceipt } from '@/lib/message-receipts'
 
 interface Message {
   id: string
@@ -66,9 +68,10 @@ function MessagesContent() {
   const [onlyUnread, setOnlyUnread] = useState(false)
   const [readError, setReadError] = useState(false)
   const [sendError, setSendError] = useState(false)
+  const [receipt, setReceipt] = useState<MessageReceipt | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
-  async function loadConversations(uid: string, sid?: string) {
+  async function loadConversations(uid: string, sid?: string, autoOpen = true) {
     let q = supabase
       .from('conversations')
       .select('*, shop:shops(name, slug), listing:listings(title), buyer:profiles(id, full_name, created_at)')
@@ -83,7 +86,7 @@ function MessagesContent() {
     const { data } = await q
     setConversations(data ?? [])
 
-    if (requestedConversation) return
+    if (!autoOpen || requestedConversation) return
 
     // Auto-open from URL params
     const paramShopId = searchParams.get('shop')
@@ -126,6 +129,14 @@ function MessagesContent() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, [])
 
+  useEffect(() => {
+    if (!user?.id) return
+    const changed = () => { void loadConversations(user.id, shopId ?? undefined, false) }
+    window.addEventListener(MESSAGE_ACTIVITY, changed)
+    return () => window.removeEventListener(MESSAGE_ACTIVITY, changed)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload for the current participant
+  }, [user?.id, shopId])
+
   async function markRead(conversation: Conversation, retry = false) {
     const field = conversation.buyer_id === user?.id ? 'buyer_unread' : conversation.shop_id === shopId ? 'seller_unread' : null
     if (!field || conversation[field] === 0) return
@@ -141,17 +152,26 @@ function MessagesContent() {
   useEffect(() => {
     if (!activeConv || !user) return
     const id = activeConv.id
+    const uid = user.id
     let cancelled = false
     let running = false
     let queued = false
+    let lastSnapshot = ''
     async function readVisible() {
       if (running) { queued = true; return }
       running = true
       try {
-        const { data: snapshot } = await supabase.from('conversations').select('buyer_unread,seller_unread').eq('id', id).maybeSingle()
+        const { data: snapshot } = await supabase.from('conversations').select('buyer_unread,seller_unread,last_message_at').eq('id', id).maybeSingle()
+        const snapshotKey = snapshot ? JSON.stringify(snapshot) : ''
+        if (snapshotKey && snapshotKey === lastSnapshot) return
         const { data, error } = await supabase.from('messages').select('*, sender:profiles(full_name)')
           .eq('conversation_id', id).order('created_at')
         if (cancelled || error || !data) return
+        lastSnapshot = snapshotKey
+        if (snapshot && activeConv) {
+          setReceipt({ conversationId: id, unread: activeConv.buyer_id === uid ? snapshot.seller_unread : snapshot.buyer_unread,
+            through: snapshot.last_message_at })
+        }
         // A refresh started before a successful send must not remove that message.
         setMessages(current => mergeMessages(current.filter(m => m.conversation_id === id), data))
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -172,12 +192,18 @@ function MessagesContent() {
         if (item.sender_id !== user.id) setConversations(current => current.map(c => c.id === id ? { ...c, [field]: c[field] + 1 } : c))
         window.dispatchEvent(new Event(NOTIFICATION_REFRESH))
       }
-    }).subscribe()
+    }).on('postgres_changes', {
+      event: 'UPDATE', schema: 'public', table: 'conversations', filter: `id=eq.${id}`,
+    }, () => { if (document.visibilityState === 'visible') void readVisible() }).subscribe()
     const onVisible = () => { if (document.visibilityState === 'visible') void readVisible() }
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener(MESSAGE_ACTIVITY, onVisible)
+    const timer = setInterval(onVisible, 30000)
     return () => {
       cancelled = true
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener(MESSAGE_ACTIVITY, onVisible)
+      clearInterval(timer)
       void supabase.removeChannel(channel)
     }
   // The participant is resolved when the conversation opens. The server verifies ownership on each update.
@@ -204,6 +230,7 @@ function MessagesContent() {
 
     // Display the confirmed insert immediately, even if Realtime is delayed.
     setMessages(current => mergeMessages(current, [sent as Message]))
+    setReceipt(null)
     setNewMsg('')
     requestAnimationFrame(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }))
     const sentAt = sent.created_at
@@ -228,6 +255,7 @@ function MessagesContent() {
       // The message is already saved; do not prompt a duplicate send.
     } finally {
       setSending(false)
+      window.dispatchEvent(new Event(MESSAGE_ACTIVITY))
     }
   }
 
@@ -242,6 +270,11 @@ function MessagesContent() {
   })
   const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('') || '?'
   const visibleMessages = messages.filter(message => message.conversation_id === activeConv?.id)
+  const outgoingFromEnd = new Map<string, number>()
+  let outgoingCount = 0
+  for (let i = visibleMessages.length - 1; i >= 0; i--) {
+    if (visibleMessages[i].sender_id === user?.id) outgoingFromEnd.set(visibleMessages[i].id, ++outgoingCount)
+  }
 
   return (
     <div className="mx-auto flex h-[min(70dvh,720px)] min-h-[380px] max-w-6xl flex-col">
@@ -334,11 +367,12 @@ function MessagesContent() {
               {visibleMessages.length === 0 && <p className="py-10 text-center text-sm text-muted">Напиши първото съобщение.</p>}
               {visibleMessages.map(msg => {
                 const isMe = msg.sender_id === user?.id
+                const read = isMe && isMessageRead(activeConv.id, msg.created_at, outgoingFromEnd.get(msg.id) ?? 0, receipt)
                 return (
                   <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
                     <div className={`flex max-w-[80%] flex-col gap-1 sm:max-w-[70%] ${isMe ? 'items-end' : 'items-start'}`}>
                       <p className={`whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${isMe ? 'rounded-br-md bg-gold text-white' : 'rounded-bl-md border border-line bg-white text-ink'}`}>{msg.content}</p>
-                      <time className="px-1 text-[11px] text-muted">{formatRelativeTime(msg.created_at)}</time>
+                      <span className="px-1 text-[11px] text-muted"><time>{formatRelativeTime(msg.created_at)}</time>{isMe && <> · {read ? 'Прочетено' : 'Изпратено'}</>}</span>
                     </div>
                   </div>
                 )
