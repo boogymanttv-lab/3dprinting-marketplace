@@ -20,9 +20,17 @@ const field='w-full rounded-xl border border-line bg-white px-3 py-3 text-sm foc
 const btn='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium hover:border-gold hover:text-gold disabled:opacity-50'
 const primary='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
 async function json(url:string,init?:RequestInit){
-  const r=await fetch(url,{...init,cache:'no-store'}), d=await r.json()
+  const r=await fetch(url,{...init,cache:'no-store'}), d=await r.json().catch(()=>({}))
   if(!r.ok)throw new Error(d.error??'Действието не успя.')
   return d
+}
+async function imageJson(url:string,init?:RequestInit){
+  try{return await json(url,{...init,signal:AbortSignal.timeout(75000)})}
+  catch(error){
+    if(error instanceof Error&&(error.name==='TimeoutError'||error.name==='AbortError'||error instanceof TypeError))
+      throw new Error('Връзката прекъсна. Провери историята, преди да опиташ отново.')
+    throw error
+  }
 }
 const post=(body:object):RequestInit=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
 const stageLabels:Record<string,string>={queued:'Изчаква старт',generating:'Генерираме модела',preparing:'Подготвяме файловете',saving:'Запазваме модела',retry:'Временно затруднение при получаване на файловете',expired:'Срокът за изтегляне е изтекъл',ready:'Готов модел',failed:'Неуспешно'}
@@ -47,6 +55,7 @@ export default function StudioApp(){
   const [imageUrl,setImageUrl]=useState(''),[tier,setTier]=useState('standard'),[uploadProgress,setUploadProgress]=useState<number|null>(null),[dragging,setDragging]=useState(false)
   const fileInput=useRef<HTMLInputElement>(null)
   const [consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
+  const [imageStage,setImageStage]=useState('')
   const [selectedId,setSelected]=useState<string|null|undefined>(undefined),[legacy,setLegacy]=useState<File|null>(null)
   const [signedIn,setSignedIn]=useState(false),[legacyLink,setLegacyLink]=useState('')
   const purchaseId=config&&typeof window!=='undefined'?new URLSearchParams(window.location.search).get('purchase'):null
@@ -109,12 +118,16 @@ export default function StudioApp(){
   }
   async function createProject(){
     const ext=file?(file.type==='image/jpeg'?'jpg':file.type==='image/png'?'png':'webp'):null
-    const p=await json('/api/studio/projects',post({title:mode==='text'?prompt.trim().slice(0,80):file?.name.slice(0,100),
+    const request=mode==='image'?imageJson:json
+    if(mode==='image')setImageStage('Създаваме проект')
+    const p=await request('/api/studio/projects',post({title:mode==='text'?prompt.trim().slice(0,80):file?.name.slice(0,100),
       description:mode==='text'?prompt.trim():'',mode,settings:{},ext:mode==='image'?ext:null,bytes:mode==='image'?file?.size:0}))
     if(mode==='image'&&file){
+      setImageStage('Качваме изображението')
       setUploadProgress(0)
       try{await uploadStudioImage(p.path,p.token,file,setUploadProgress)}finally{setUploadProgress(null)}
-      await json('/api/studio/projects/'+p.id,{method:'POST'})
+      setImageStage('Потвърждаваме изображението')
+      await request('/api/studio/projects/'+p.id,{method:'POST'})
     }
     return p.id as string
   }
@@ -124,14 +137,16 @@ export default function StudioApp(){
     setBusy(true);setMessage('')
     try{
       if(!pending.current)pending.current={project:await createProject(),key:crypto.randomUUID()}
+      if(mode==='image')setImageStage(config.canGenerateDirect?'Подготвяме заявката за генерация':'Подготвяме плащането')
+      const request=mode==='image'?imageJson:json
       if(config.canGenerateDirect){
-        const g=await json('/api/studio/admin-generate',post({projectId:pending.current.project,requestKey:pending.current.key,tier,externalConsent:true}))
-        pending.current=null;await refresh();selectGeneration(g.id)
+        const g=await request('/api/studio/admin-generate',post({projectId:pending.current.project,requestKey:pending.current.key,tier,externalConsent:true}))
+        pending.current=null;selectGeneration(g.id);void refresh()
       }else{
-        const g=await json('/api/studio/checkout',post({projectId:pending.current.project,requestKey:pending.current.key,tier,externalConsent:true}))
+        const g=await request('/api/studio/checkout',post({projectId:pending.current.project,requestKey:pending.current.key,tier,externalConsent:true}))
         window.location.assign(g.url)
       }
-    }catch(e){setMessage((e as Error).message);await refresh()}finally{setBusy(false)}
+    }catch(e){setMessage((e as Error).message);void refresh()}finally{setBusy(false);setImageStage('')}
   }
   useEffect(()=>{
     if(!selected)return
@@ -267,7 +282,7 @@ export default function StudioApp(){
         {config?.privilege&&<p className="text-sm text-muted">Разрешени тарифи: {config.privilege.tiers.join(', ')} · Без плащане с предоставеното право</p>}
           {!config?.canGenerateDirect&&price!=null&&<p className="text-sm font-medium">Крайна цена {money(price)}</p>}
         {!enabled&&<p className="text-sm text-muted">Генерирането е изключено или не е конфигурирано за този режим.</p>}
-        <button type="button" className={primary+' w-full'} disabled={!signedIn||!enabled||!consent||busy||(mode==='text'?!prompt.trim():!file)} onClick={()=>void generate()}>{config?.canGenerateDirect?<Sparkles size={17}/>:<CreditCard size={17}/>} {busy?'Подготовка…':config?.canGenerateDirect?'Генерирай модел':'Продължи към плащане'} {!config?.canGenerateDirect&&<ArrowRight size={16}/>}</button>
+        <button type="button" className={primary+' w-full'} disabled={!signedIn||!enabled||!consent||busy||(mode==='text'?!prompt.trim():!file)} onClick={()=>void generate()}>{config?.canGenerateDirect?<Sparkles size={17}/>:<CreditCard size={17}/>} {busy?(imageStage||'Подготовка…'):config?.canGenerateDirect?'Генерирай модел':'Продължи към плащане'} {!config?.canGenerateDirect&&<ArrowRight size={16}/>}</button>
         {!signedIn&&<Link className={btn} href="/login?redirectTo=/studio">Вход</Link>}
     <section className="min-w-0 space-y-3 rounded-xl border border-line p-3"><h2 className="flex items-center gap-2 text-base font-semibold"><History size={20} className="text-gold"/> История на генерациите</h2>
       {!config?.generations.length&&<p className="text-sm text-muted">Няма достъпни генерации.</p>}

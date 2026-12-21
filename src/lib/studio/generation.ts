@@ -3,24 +3,13 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { meshy,type GenerationInput,type ProviderTask } from './providers'
 import { parseMeshyOptions,type MeshyOptions } from './meshy-options'
 import { studioUsage } from './finance'
+import { loadStudioImage } from './image-storage'
 
 export const generationEnabled = () => process.env.MESHY_STUDIO_GENERATION_ENABLED==='true' && process.env.STUDIO_PROVIDER_TERMS_CONFIRMED==='true' && Boolean(process.env.MESHY_API_KEY)
 
-const bucket='request-files'
 export async function imageInput(path:string,ext:string):Promise<GenerationInput>{
-  const admin=createAdminClient()
-  const {data,error}=await admin.storage.from(bucket).download(path)
-  if(error||!data||data.size>20*1024*1024)throw new Error('Invalid image')
-  const bytes=Buffer.from(await data.arrayBuffer())
-  const {default:sharp}=await import('sharp')
-  const image=sharp(bytes,{limitInputPixels:40000000,failOn:'error'})
-  const meta=await image.metadata()
-  const format=ext==='jpg'?'jpeg':ext
-  if(!['png','jpeg','webp'].includes(format)||meta.format!==format||!meta.width||!meta.height||meta.width<32||meta.height<32||meta.pages&&meta.pages>1)throw new Error('Invalid image')
-  const normalized=await image.rotate().resize({width:2048,height:2048,fit:'inside',withoutEnlargement:true})
-    .toFormat(meta.hasAlpha?'png':'jpeg',meta.hasAlpha?{}:{quality:90}).toBuffer()
-  if(normalized.length>5*1024*1024)throw new Error('Invalid image')
-  return {kind:'image',imageDataUri:'data:image/'+(meta.hasAlpha?'png':'jpeg')+';base64,'+normalized.toString('base64')}
+  const image=await loadStudioImage(path,ext)
+  return {kind:'image',imageDataUri:'data:image/'+image.format+';base64,'+image.bytes.toString('base64')}
 }
 
 // Only provider-fetched task data is trusted. The claim prevents duplicate

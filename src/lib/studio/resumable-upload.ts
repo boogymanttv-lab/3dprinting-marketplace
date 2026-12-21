@@ -23,7 +23,7 @@ export async function uploadStudioImage(path:string,token:string,file:File,onPro
     .map(([k,v])=>k+' '+btoa(v)).join(',')
   let created:Response
   try{
-    created=await fetch(endpoint,{method:'POST',headers:{...headers,'Upload-Length':String(file.size),'Upload-Metadata':metadata},redirect:'error'})
+    created=await fetch(endpoint,{method:'POST',headers:{...headers,'Upload-Length':String(file.size),'Upload-Metadata':metadata},redirect:'error',signal:AbortSignal.timeout(20000)})
   }catch{throw new Error('Няма връзка с хранилището. Опитай отново.')}
   if(!created.ok)throw uploadError(created.status,await created.text().catch(()=>''))
   const location=created.headers.get('Location')
@@ -37,9 +37,12 @@ export async function uploadStudioImage(path:string,token:string,file:File,onPro
       const next=await new Promise<number>((resolve,reject)=>{
         const xhr=new XMLHttpRequest()
         xhr.open('PATCH',url.toString())
+        xhr.timeout=90000
         for(const [k,v] of Object.entries({...headers,'Upload-Offset':String(offset),'Content-Type':'application/offset+octet-stream'}))xhr.setRequestHeader(k,v)
         xhr.upload.onprogress=e=>onProgress(Math.min(99,Math.floor((offset+e.loaded)/file.size*100)))
         xhr.onerror=()=>reject(new Error())
+        xhr.ontimeout=()=>reject(new Error('Качването прекъсна. Опитай отново.'))
+        xhr.onabort=()=>reject(new Error('Качването прекъсна.'))
         xhr.onload=()=>{const n=Number(xhr.getResponseHeader('Upload-Offset'));if(xhr.status===204&&Number.isSafeInteger(n)&&n===offset+chunk.size)resolve(n);else reject(uploadError(xhr.status,xhr.responseText))}
         xhr.send(chunk)
       })
@@ -47,7 +50,7 @@ export async function uploadStudioImage(path:string,token:string,file:File,onPro
     }catch(error){
       if(++failures>3)throw new Error('Качването прекъсна. Опитай отново.')
       await new Promise(resolve=>setTimeout(resolve,500*failures))
-      const head=await fetch(url,{method:'HEAD',headers,redirect:'error'}).catch(()=>null)
+      const head=await fetch(url,{method:'HEAD',headers,redirect:'error',signal:AbortSignal.timeout(15000)}).catch(()=>null)
       const raw=head?.headers.get('Upload-Offset')
       const n=raw==null?NaN:Number(raw)
       if(head?.status===404||head?.status===410||head?.status===401||head?.status===403)

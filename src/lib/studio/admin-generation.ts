@@ -4,6 +4,7 @@ import { generationEnabled,imageInput } from './generation'
 import { meshy,ProviderRejected } from './providers'
 import { parseMeshyOptions } from './meshy-options'
 import { FORMATS,TIERS } from './purchase'
+import { StudioImageError } from './image-storage'
 
 export async function adminGenerate(request:Request){
   const c=await studioContext()
@@ -23,7 +24,13 @@ export async function adminGenerate(request:Request){
     if(project.mode==='text'&&project.description.trim())input={kind:'text',prompt:project.description}
     else if(project.mode==='image'&&project.state==='ready'&&project.path&&project.ext)input=await imageInput(project.path,project.ext)
     else throw new Error()
-  }catch{return reply({error:'Входните данни са невалидни.'},400)}
+  }catch(error){
+    if(error instanceof StudioImageError){
+      console.warn('[studio] image preparation',error.reason)
+      return reply({error:error.message},error.reason==='invalid'?400:503)
+    }
+    return reply({error:'Входните данни са невалидни.'},400)
+  }
   const {data:r,error}=await c.admin.rpc(delegated?'studio_privilege_reserve':'studio_admin_reserve',{p_owner:c.user.id,p_project:b.projectId,p_key:b.requestKey,p_tier:b.tier,p_formats:[...FORMATS]})
   if(error||!r?.id)return reply({error:'Тарифата или бюджетът са недостъпни. Провери настройките в администрацията.'},409)
   // Retries return the existing operation. Only the atomic claimant may call the provider.

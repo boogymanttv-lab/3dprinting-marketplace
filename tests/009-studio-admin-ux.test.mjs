@@ -114,7 +114,7 @@ test('20 MiB direct upload uses signed chunks and rejects untrusted locations',a
   }
   const fetch=async(url,init)=>{
     calls.push({method:init.method,url:String(url),headers:init.headers})
-    return {ok:true,headers:{get:()=>badLocation?'https://evil.example/upload':'https://abc.storage.supabase.co/storage/v1/upload/resumable/id'}}
+    return {ok:true,headers:{get:()=>badLocation?'https://evil.example/upload':'https://abc.storage.supabase.co/storage/v1/upload/resumable/sign/id'}}
   }
   const {uploadStudioImage}=compile(await read('src/lib/studio/resumable-upload.ts'),{},
     {NEXT_PUBLIC_SUPABASE_URL:'https://abc.supabase.co'},{fetch,XMLHttpRequest:Xhr,btoa,Math})
@@ -179,7 +179,7 @@ test('admin endpoint rejects ordinary users and disabled generation before provi
   let grants=[]
   const {adminGenerate}=compile(await read('src/lib/studio/admin-generation.ts'),{
     'server-only':{},'./server':{studioContext:async()=>({isSuperAdmin:superAdmin,user:{id:'fixture'},admin:{rpc:async()=>({data:grants,error:null})}}),reply:(body,status)=>({body,status})},
-    './generation':{generationEnabled:()=>false},'./providers':{},'./meshy-options':{},'./purchase':{}
+    './generation':{generationEnabled:()=>false},'./providers':{},'./meshy-options':{},'./purchase':{},'./image-storage':{StudioImageError:Error}
   })
   assert.equal((await adminGenerate({})).status,403)
   grants=[{id:'fixture-grant'}]
