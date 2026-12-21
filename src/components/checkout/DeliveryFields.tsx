@@ -2,13 +2,14 @@
 
 import { cn } from '@/lib/utils'
 import { Field, Input } from '@/components/ui/Input'
+import { CourierOfficePicker } from '@/components/checkout/CourierOfficePicker'
 
 export type Courier = 'econt' | 'speedy' | 'pigeon'
 export type DeliveryType = 'office' | 'address' | 'in_person'
 
 export const COURIERS: { key: Courier; label: string }[] = [
   { key: 'econt', label: 'Еконт' },
-  { key: 'speedy', label: 'Speedy' },
+  { key: 'speedy', label: 'Спиди' },
   { key: 'pigeon', label: 'Pigeon Express' },
 ]
 
@@ -57,12 +58,17 @@ export function DeliveryFields(p: Props) {
         <>
           <div>
             <p className="mb-2 text-sm font-medium text-ink">Куриер</p>
-            <Choice label="Куриерска фирма" value={p.courier} options={COURIERS} onChange={p.onCourier} />
+            <Choice label="Куриерска фирма" value={p.courier} options={COURIERS} onChange={courier => {
+              if (courier !== p.courier) p.onAddress('')
+              p.onCourier(courier)
+            }} />
           </div>
-          <Field label={p.deliveryType === 'office' ? 'Офис за доставка' : 'Адрес за доставка'} required>
+          {p.deliveryType === 'office' && p.courier !== 'pigeon'
+            ? <CourierOfficePicker key={p.courier} courier={p.courier} value={p.address} onChange={p.onAddress} />
+            : <Field label={p.deliveryType === 'office' ? 'Офис за доставка' : 'Адрес за доставка'} required>
             {f => <Input {...f} type="text" value={p.address} onChange={e => p.onAddress(e.target.value)}
               placeholder={p.deliveryType === 'office' ? `Офис на ${courierLabel}, напр. „Ленин 5, София“` : 'ул. Витоша 12, ет. 3, София 1000'} />}
-          </Field>
+          </Field>}
         </>
       )}
       {p.deliveryType === 'in_person' && <p className="rounded-lg bg-subtle px-3.5 py-3 text-sm text-muted">{p.inPersonNote}</p>}

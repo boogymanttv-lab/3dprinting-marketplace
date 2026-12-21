@@ -212,12 +212,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         <div className="space-y-10">
           <ImageGallery images={l.images ?? []} title={l.title} />
 
-          <section aria-labelledby="listing-details">
-            <h2 id="listing-details" className="mb-4 border-b border-line pb-3 text-lg font-semibold text-ink">Описание</h2>
-            <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted">{l.description ?? 'Без описание.'}</p>
-            <div className="mt-4"><GpsrInfo listingId={l.id} /></div>
-            <div className="mt-4"><PersonalisedNotice listingId={l.id} /></div>
-            <SafetyReport listingId={l.id} />
+          <section aria-label="Характеристики на обявата">
             {l.tags && l.tags.length > 0 && (
               <ul className="mt-4 flex flex-wrap gap-2">
                 {l.tags.map(tag => <li key={tag} className="rounded-md border border-line bg-subtle px-2.5 py-1 text-xs text-muted">{tag}</li>)}
@@ -230,6 +225,14 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               {l.city && <div><dt className="text-muted">Град</dt><dd className="mt-0.5 font-medium text-ink">{l.city}</dd></div>}
               <div><dt className="text-muted">Публикувана</dt><dd className="mt-0.5 font-medium text-ink">{formatRelativeTime(l.created_at)}</dd></div>
             </dl>
+          </section>
+
+          <section aria-labelledby="listing-details">
+            <h2 id="listing-details" className="mb-4 border-b border-line pb-3 text-lg font-semibold text-ink">Описание</h2>
+            <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted">{l.description ?? 'Без описание.'}</p>
+            <div className="mt-4"><GpsrInfo listingId={l.id} /></div>
+            <div className="mt-4"><PersonalisedNotice listingId={l.id} /></div>
+            <SafetyReport listingId={l.id} />
           </section>
 
           <ReviewsList reviews={reviews ?? []} />
