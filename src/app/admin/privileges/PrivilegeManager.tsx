@@ -12,8 +12,8 @@ const tierNames:Record<string,string>={standard:'Standard',premium:'Premium',ult
 function localInput(date:Date){
  return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)
 }
-export default function PrivilegeManager({privileges,history,initialOwner,timestamp,usage,names}:{
- privileges:Grant[];history:History[];initialOwner:string;timestamp:number;usage:Record<string,number>;names:Record<string,string>
+export default function PrivilegeManager({privileges,history,initialOwner,timestamp,usage,names,shopNames}:{
+ privileges:Grant[];history:History[];initialOwner:string;timestamp:number;usage:Record<string,number>;names:Record<string,string>;shopNames:Record<string,string>
 }){
  const router=useRouter()
  const [query,setQuery]=useState(''),[results,setResults]=useState<Account[]>([]),[account,setAccount]=useState<Account|null>(null)
@@ -152,12 +152,32 @@ export default function PrivilegeManager({privileges,history,initialOwner,timest
  </form>
  {message&&<p role="status">{message}</p>}
  <input className={field} placeholder="Филтрирай по получател или тип" value={filter} onChange={e=>setFilter(e.target.value)}/>
- <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{['Получател','Тип','Период','Статус','Действия'].map(x=><th key={x} className="border-b p-2">{x}</th>)}</tr></thead>
+ <div className="overflow-x-auto rounded-lg border border-line"><table className="w-full text-left text-xs"><thead className="bg-subtle"><tr>{['Получател','Тип / подробности','Период','Статус','Действия'].map(x=><th key={x} className="whitespace-nowrap border-b border-line px-2 py-1.5 font-semibold">{x}</th>)}</tr></thead>
  <tbody>{privileges.filter(g=>(names[g.owner_id]??g.owner_id).toLowerCase().includes(filter.toLowerCase())||labels[g.kind]?.toLowerCase().includes(filter.toLowerCase())).map(g=>{
  const status=g.revoked_at?'Отнета':Date.parse(g.starts_at)>timestamp?'Предстояща':g.ends_at&&Date.parse(g.ends_at)<=timestamp?'Изтекла':g.kind==='ai'&&typeof g.config.count==='number'&&usage[g.id]!=null&&usage[g.id]>=g.config.count?'Изчерпана':'Активна'
- return <tr key={g.id} className="border-b border-line"><td className="p-2">{names[g.owner_id]??'Получател'}</td><td className="p-2">{labels[g.kind]}</td>
- <td className="p-2">{new Date(g.starts_at).toLocaleDateString('bg-BG')} – {g.ends_at?new Date(g.ends_at).toLocaleDateString('bg-BG'):'Безсрочно'}</td><td className="p-2">{status}</td>
- <td className="p-2">{!g.revoked_at&&<><button className={button} onClick={()=>void edit(g)}>Редакция</button> <button className={button} onClick={()=>void submit(g)}>Отнеми</button></>}</td></tr>
+ const used=usage[g.id],limit=typeof g.config.count==='number'?g.config.count:null
+ const tiers=Array.isArray(g.config.tiers)?g.config.tiers.map(t=>tierNames[String(t)]??String(t)).join(', '):''
+ const detail=g.kind==='plan'?String(g.config.plan??''):g.kind==='listing_limit'?String(g.config.limit??'')+' обяви':
+   g.kind==='commission'&&typeof g.config.bps==='number'?String(g.config.bps/100)+'%':g.kind==='ad'?'Рекламна кампания':''
+ return <tr key={g.id} className="border-b border-line align-top last:border-0"><td className="px-2 py-1.5 font-medium">{names[g.owner_id]??'Получател'}
+ {g.shop_id&&<span className="block font-normal text-muted">{shopNames[g.shop_id]??'Магазин'}</span>}</td>
+ <td className="px-2 py-1.5">{labels[g.kind]}
+ {g.kind==='ai'?<>
+ <strong className="block" title="Броят включва текущите резервации">{used==null?'—':used} / {limit??'∞'} използвани</strong>
+ <span className="block text-muted">{limit==null?'Без общ лимит':used==null?'Остатъкът е недостъпен':'Остават '+Math.max(0,limit-used)}</span>
+ <span className="block text-muted">{tiers}</span>
+ {g.config.limit_mode==null&&<span className="block text-muted">
+ {typeof g.config.daily==='number'?'Дневно '+g.config.daily+' · ':''}
+ {typeof g.config.monthly==='number'?'Месечно '+g.config.monthly:''}
+ {typeof g.config.budget_cents==='number'?' · Бюджет '+(g.config.budget_cents/100).toFixed(2)+' €':''}</span>}
+ </>:detail&&<span className="block text-muted">{detail}</span>}
+ <span className="block max-w-64 truncate text-muted" title={g.reason}>{g.reason}</span></td>
+ <td className="whitespace-nowrap px-2 py-1.5" title={new Date(g.starts_at).toLocaleString('bg-BG')+' – '+(g.ends_at?new Date(g.ends_at).toLocaleString('bg-BG'):'Безсрочно')}>
+ {new Date(g.starts_at).toLocaleDateString('bg-BG')}<span className="block text-muted">{g.ends_at?'до '+new Date(g.ends_at).toLocaleDateString('bg-BG'):'Безсрочно'}</span></td>
+ <td className="whitespace-nowrap px-2 py-1.5">{status}</td>
+ <td className="whitespace-nowrap px-2 py-1.5">{!g.revoked_at&&<div className="flex gap-1">
+ <button className="rounded border border-line px-2 py-1 hover:bg-subtle" onClick={()=>void edit(g)}>Редакция</button>
+ <button className="rounded border border-line px-2 py-1 hover:bg-subtle" onClick={()=>void submit(g)}>Отнеми</button></div>}</td></tr>
  })}</tbody></table></div>
  <details><summary className="cursor-pointer font-semibold">История на промените</summary>{history.map(h=><p key={h.id} className="border-b py-2 text-sm">{new Date(h.created_at).toLocaleString('bg-BG')} · {h.action} · {h.actor} · {h.privilege_id} · {h.reason}</p>)}</details>
  </>
