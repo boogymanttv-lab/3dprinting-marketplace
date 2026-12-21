@@ -1,6 +1,21 @@
 import { studioContext,UUID,reply,readHead } from '@/lib/studio/server'
 import { binaryStlSizeOk,sniffUpload } from '@/lib/manufacturing/spec'
 import { loadStudioImage, StudioImageError } from '@/lib/studio/image-storage'
+export async function PATCH(request:Request,{params}:{params:Promise<{id:string}>}){
+  const c=await studioContext();if(!c)return reply({error:'Необходим е вход.'},401)
+  const {id}=await params;if(!UUID.test(id))return reply({error:'Недостъпно.'},404)
+  const body=await request.json().catch(()=>null)
+  if(!body||typeof body!=='object'||Array.isArray(body)||(!('title' in body)&&!('favorite' in body))||
+    ('title' in body&&(typeof body.title!=='string'||!body.title.trim()||body.title.trim().length>120))||
+    ('favorite' in body&&typeof body.favorite!=='boolean'))return reply({error:'Невалидни данни.'},400)
+  const {data:p}=await c.admin.from('studio_projects').select('settings').eq('id',id).eq('owner_id',c.user.id).is('archived_at',null).maybeSingle()
+  if(!p)return reply({error:'Недостъпно.'},404)
+  const patch:Record<string,unknown>={updated_at:new Date().toISOString()}
+  if('title' in body)patch.title=body.title.trim()
+  if('favorite' in body)patch.settings={...(p.settings??{}),studio_favorite:body.favorite}
+  const {error}=await c.admin.from('studio_projects').update(patch).eq('id',id).eq('owner_id',c.user.id).is('archived_at',null)
+  return error?reply({error:'Промяната не е запазена.'},503):reply({ok:true})
+}
 export const maxDuration=60
 export async function POST(_request:Request,{params}:{params:Promise<{id:string}>}) {
   const c=await studioContext();if(!c)return reply({error:'Необходим е вход.'},401)

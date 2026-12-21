@@ -12,6 +12,7 @@ import { ServicesMenu } from './ServicesMenu'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { ButtonLink } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
+import studioStyles from '@/components/studio/studio-workspace.module.css'
 import { newListingHref } from '@/lib/safe-redirect'
 import { useNotificationFeed } from './useNotificationFeed'
 import { NotificationBell, CountBadge } from './NotificationBell'
@@ -151,10 +152,10 @@ export function Navbar() {
 
   return (
     <>
-      <header className="site-header sticky top-0 z-50 border-b border-line bg-white/95 supports-[backdrop-filter]:bg-white/90 supports-[backdrop-filter]:backdrop-blur-sm">
+      <header className={'site-header sticky top-0 z-50 border-b border-line bg-white/95 supports-[backdrop-filter]:bg-white/90 supports-[backdrop-filter]:backdrop-blur-sm '+(pathname==='/studio'?studioStyles.nav:'')}>
         <div className="site-header-inner mx-auto flex h-16 w-full max-w-[1640px] items-center gap-3 px-4 sm:px-8 lg:px-10">
           <Link prefetch={false} href="/" aria-label="3DPrintingBG, начало" className="mr-2 shrink-0 rounded-md">
-            <Logo />
+            <Logo dark={pathname==='/studio'} />
           </Link>
 
           <nav aria-label="Основна навигация" className="hidden min-w-0 flex-1 items-center lg:flex">
@@ -164,7 +165,7 @@ export function Navbar() {
                 { href: '/listings', label: 'Обяви' },
                 { href: '/studio', label: '3D Studio' },
                 PRIMARY_LINKS.find(link => link.href === '/stores')!,
-              ].map(link => <li key={link.href}><Link prefetch={false} href={link.href} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-medium text-ink hover:bg-subtle">{link.label}</Link></li>)}
+              ].map(link => <li key={link.href}><Link prefetch={false} href={link.href} className={'inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-medium text-ink hover:bg-subtle '+(pathname==='/studio'&&link.href==='/studio'?studioStyles.activeNav:'')}>{link.label}</Link></li>)}
             </ul>
           </nav>
 
@@ -364,7 +365,7 @@ export function Navbar() {
 
       {/* Mobile bottom navigation with the central "order" action */}
       <nav aria-label="Бърза навигация"
-        className="pb-safe fixed inset-x-0 bottom-0 z-50 border-t border-line bg-white/95 backdrop-blur-sm md:hidden">
+        className={'pb-safe fixed inset-x-0 bottom-0 z-50 border-t border-line bg-white/95 backdrop-blur-sm md:hidden '+(pathname==='/studio'?studioStyles.studioBottom:'')}>
         <ul className="mx-auto grid h-16 max-w-md grid-cols-5 items-stretch">
           {[
             { href: '/', icon: Home, label: 'Начало', active: pathname === '/' },

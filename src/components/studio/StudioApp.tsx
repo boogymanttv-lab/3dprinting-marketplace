@@ -3,23 +3,24 @@ import { useCallback,useEffect,useRef,useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Box, Layers3, Type, ImagePlus, Sparkles, History, CreditCard, ShieldCheck, SlidersHorizontal, FileBox, ArrowRight, MoreHorizontal, X } from 'lucide-react'
+import { Box, Layers3, Type, ImagePlus, Sparkles, History, CreditCard, FileBox, MoreHorizontal, X, Zap, Clock, Download, Heart, Pencil, Eye, ChevronDown } from 'lucide-react'
 import HolographicStage from './HolographicStage'
 import StudioViewportEmpty from './StudioViewportEmpty'
 import StudioDownloadMenu from './StudioDownloadMenu'
 import { STUDIO_GLB_LIMIT,STUDIO_GLB_PART_BYTES,STUDIO_PREVIEW_LIMIT } from '@/lib/studio/glb'
 import { uploadStudioImage } from '@/lib/studio/resumable-upload'
 import { STUDIO_PROMPT_LIMIT,validStudioPrompt } from '@/lib/studio/prompt'
+import styles from './studio-workspace.module.css'
+import type { ViewerInfo } from './MeshViewer'
 type Tier={id:string;label:string;price:number|null;resolution:string;texture:boolean;textureResolution:string|null;pbr:boolean}
 type Purchase={id:string;project:string;label:string;price:number;state:string;refund:string|null;operation:string|null;created:string}
 const MeshViewer=dynamic(()=>import('./MeshViewer'),{ssr:false,loading:()=> <HolographicStage title="Зареждаме GLB модела"/>})
 const LegacyViewer=dynamic(()=>import('./StudioViewer'),{ssr:false})
 type Project={id:string;title:string;description:string;mode:string;ext:string|null;state:string}
-type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];sizes:Record<string,number>;partial:boolean;created:string;stage:string;recoverable:boolean;expiresAt?:number|null;tier?:string|null}
+type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];sizes:Record<string,number>;partial:boolean;created:string;stage:string;recoverable:boolean;expiresAt?:number|null;tier?:string|null;title?:string|null;mode?:string|null;favorite?:boolean;geometry?:string|null;textureResolution?:string|null;pbr?:boolean;finishedAt?:number|null}
 type Config={privilege?:{remaining:number|null;expires:string|null;tiers:string[]}|null;canGenerateDirect:boolean;tiers:Tier[];purchases:Purchase[];generations:Generation[]}
 const field='w-full rounded-xl border border-line bg-white px-3 py-3 text-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20'
 const btn='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium hover:border-gold hover:text-gold disabled:opacity-50'
-const primary='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
 async function json(url:string,init?:RequestInit){
   const r=await fetch(url,{...init,cache:'no-store'}), d=await r.json().catch(()=>({}))
   if(!r.ok)throw new Error(d.error??'Действието не успя.')
@@ -57,6 +58,11 @@ export default function StudioApp(){
   const fileInput=useRef<HTMLInputElement>(null)
   const [consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
   const [imageStage,setImageStage]=useState('')
+  const [mobilePanel,setMobilePanel]=useState<'create'|'model'|'history'>('create')
+  const [historyFilter,setHistoryFilter]=useState<'all'|'text'|'image'|'favorite'>('all')
+  const [viewerInfo,setViewerInfo]=useState<ViewerInfo|null>(null)
+  const [thumbs,setThumbs]=useState<Record<string,string>>({})
+  const [moreHistory,setMoreHistory]=useState(true),[loadingHistory,setLoadingHistory]=useState(false)
   const [selectedId,setSelected]=useState<string|null|undefined>(undefined),[legacy,setLegacy]=useState<File|null>(null)
   const [signedIn,setSignedIn]=useState(false),[legacyLink,setLegacyLink]=useState('')
   const purchaseId=config&&typeof window!=='undefined'?new URLSearchParams(window.location.search).get('purchase'):null
@@ -66,11 +72,33 @@ export default function StudioApp(){
   const navigation=useRef(0)
   function selectGeneration(id:string|null){
     navigation.current++
+    setViewerInfo(null)
+    if(id)setMobilePanel('model')
     setSelected(id);setLegacy(null);setLegacyLink('')
     try{if(id)sessionStorage.setItem('studio-preview',id);else sessionStorage.removeItem('studio-preview')}catch{/* optional restore */}
   }
-  const [now,setNow]=useState(()=>Date.now())
-  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(timer)},[])
+  const onViewerInfo=useCallback((info:ViewerInfo)=>{
+    setViewerInfo(info)
+    if(selected&&info.views.iso)setThumbs(t=>({...t,[selected]:info.views.iso!}))
+  },[selected])
+  async function updateHistory(g:Generation,patch:{title?:string;favorite?:boolean}){
+    try{
+      await json('/api/studio/projects/'+g.project,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)})
+      setConfig(c=>c?{...c,generations:c.generations.map(x=>x.project===g.project?{...x,...('title' in patch?{title:patch.title}:{}),...('favorite' in patch?{favorite:patch.favorite}:{})}:x)}:c)
+      setMessage('')
+    }catch{setMessage('Промяната не е запазена. Опитай отново.')}
+  }
+  async function loadMore(){
+    const last=config?.generations.at(-1)
+    if(!last||loadingHistory)return
+    setLoadingHistory(true)
+    try{
+      const d=await json('/api/studio/generations?history=1&before='+encodeURIComponent(last.created))
+      setConfig(c=>c?{...c,generations:[...c.generations,...(d.generations as Generation[]).filter(g=>!c.generations.some(x=>x.id===g.id))]}:c)
+      setMoreHistory(Boolean(d.next))
+    }catch{setMessage('Историята временно е недостъпна.')}finally{setLoadingHistory(false)}
+  }
+  const [collapsed,setCollapsed]=useState({create:false,history:false})
   const pending=useRef<{project:string;key:string}|null>(null)
   const analysis=useCallback(()=>{},[])
   const imageObjectUrl=useRef('')
@@ -250,113 +278,129 @@ export default function StudioApp(){
   const status=missingPreview?'Няма GLB файл за интерактивен преглед.':previewError??(stage?stageLabels[stage]:'Изчакваме задача')
   const preparing=stage==='preparing'||stage==='saving'||stage==='retry'
   const enabled=Boolean(config?.tiers.some(t=>t.id===tier))
-  const price=config?.tiers.find(t=>t.id===tier)?.price
   const money=(c:number)=>new Intl.NumberFormat('bg-BG',{style:'currency',currency:'EUR'}).format(c/100)
-  return <div className="studio-container mx-auto max-w-[1440px] space-y-6 px-4 py-8 text-ink sm:px-6 lg:py-12">
-    <header className="rounded-3xl border border-[#ded4f4] bg-gradient-to-br from-[#f6f1ff] via-white to-[#ede5ff] px-6 py-8 sm:px-9"><span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold tracking-wide text-gold"><Sparkles size={14}/> AI WORKSPACE</span><h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">3DPrintingBG AI Studio</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">Създавай 3D модели от описание или изображение, разглеждай ги интерактивно и управлявай генерациите си.</p></header>
-    <div className="studio-workspace grid min-w-0 items-start gap-5 ">
-      <section className="min-w-0 space-y-5 rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5">
-        <div className="flex items-center gap-2"><SlidersHorizontal size={19} className="text-gold"/><h2 className="text-xl font-semibold">Настройки</h2></div>
-        <div className="grid grid-cols-2 gap-2 rounded-xl bg-subtle p-1">{(['text','image'] as const).map(m=><button type="button" key={m} aria-pressed={mode===m} className={'flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium '+(mode===m?'bg-white text-gold shadow-sm':'text-muted hover:text-ink')}
-          onClick={()=>{changed();setMode(m)}}>{m==='text'?<Type size={17}/>:<ImagePlus size={17}/>} {m==='text'?'Текст към 3D':'Изображение към 3D'}</button>)}</div>
-        {mode==='text'?<label className="block space-y-2 text-sm font-medium">Описание<textarea className={field} rows={5} aria-invalid={prompt.length>STUDIO_PROMPT_LIMIT} placeholder="Опиши формата и детайлите на модела…" value={prompt}
-          onChange={e=>{changed();setPrompt(e.target.value)}} />
-          <span className={prompt.length>STUDIO_PROMPT_LIMIT?'block text-red-700':'block text-muted'} aria-live="polite">
-            {prompt.length} / {STUDIO_PROMPT_LIMIT} символа{prompt.length>STUDIO_PROMPT_LIMIT?' · Съкрати описанието, за да продължиш.':''}</span></label>:
-          <div className={'space-y-3 rounded-xl border-2 border-dashed p-4 '+(dragging?'border-gold bg-[#f7f2ff]':'border-line')}
-            onDragOver={e=>{e.preventDefault();setDragging(true)}} onDragLeave={()=>setDragging(false)}
-            onDrop={e=>{e.preventDefault();setDragging(false);choose(e.dataTransfer.files[0])}}>
-            <p className="text-sm font-medium">Изображение · PNG, JPEG, WebP до 20 MB</p>
-            <p className="text-xs text-muted">Плъзни файл тук или го избери от устройството.</p>
-            <input ref={fileInput} type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={e=>{choose(e.target.files?.[0]);e.target.value=''}}/>
-            <button type="button" className={btn} onClick={()=>fileInput.current?.click()}>{file?'Замени изображението':'Избери изображение'}</button>
-            {file&&<p className="truncate text-xs text-muted">{file.name}</p>}
-            {imageUrl&&<Image unoptimized width={400} height={192} src={imageUrl} alt="Преглед на избраното изображение" className="max-h-48 w-full object-contain"/>}
-            {uploadProgress!==null&&<div role="status"><progress className="w-full accent-[#6332ce]" max={100} value={uploadProgress}/> {uploadProgress}%</div>}
-          </div>}
-        <fieldset className="space-y-2"><legend className="mb-2 text-sm font-semibold">Качество</legend>
-          {config?.tiers.length?config.tiers.map(t=><div key={t.id} className={'rounded-xl border p-3 '+(tier===t.id?'border-gold bg-[#f7f2ff]':'border-line')}>
-            <label className="flex cursor-pointer items-center gap-3">
-              <input type="radio" name="studio-tier" className="accent-[#6332ce]" checked={tier===t.id} onChange={()=>{changed();setTier(t.id)}}/>
-              <span className="flex-1 text-sm font-medium">{t.label}</span>{t.price!==null&&<span className="text-sm text-muted">{money(t.price)}</span>}
-            </label>
-            {tier===t.id&&<div className="mt-3 space-y-1 border-t border-line pt-3 text-xs leading-5 text-muted">
-              <p>Геометричен детайл: {t.resolution}</p>
-              <p>Текстури: {t.texture?'Да · '+t.textureResolution:'Не'} · PBR: {t.pbr?'Да':'Не'}</p>
-              <p>{t.texture?'Подходящо за визуализации с материали.':'Подходящо за преглед на формата.'}</p>
-            </div>}
-          </div>):<p className="rounded-xl bg-subtle p-3 text-sm text-muted">Няма налични тарифи за генериране.</p>}
-        </fieldset>
-        <p className="text-sm text-muted">Готовите 3D модели са достъпни за преглед и изтегляне до 72 часа след генерирането. Изтеглете и запазете файловете си преди изтичането на срока.</p>
-        <div className="space-y-3 rounded-xl bg-subtle p-3"><p className="flex items-center gap-2 text-sm font-medium"><ShieldCheck size={17} className="text-gold"/> Обработка на съдържанието</p><p className="text-xs leading-5 text-muted">Описанието или изображението се изпраща до външен доставчик за 3D обработка. Не включвай лични или поверителни данни. Използвай само съдържание, за което имаш права. Външният доставчик може да използва съдържанието за подобряване на услугата.</p>
-        <label className="flex gap-2 text-sm"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Съгласен съм с външната обработка и имам необходимите права върху съдържанието.</label></div>
-        {config?.canGenerateDirect&&<p className="text-sm text-muted">{config.privilege?"Предоставено право · Оставащи генерации "+(config.privilege.remaining??"неограничени")+(config.privilege.expires?" · До "+new Date(config.privilege.expires).toLocaleDateString("bg-BG"):""):"Административна генерация без плащане."}</p>}
-        {config?.privilege&&<p className="text-sm text-muted">Разрешени тарифи: {config.privilege.tiers.join(', ')} · Без плащане с предоставеното право</p>}
-          {!config?.canGenerateDirect&&price!=null&&<p className="text-sm font-medium">Крайна цена {money(price)}</p>}
-        {!enabled&&<p className="text-sm text-muted">Генерирането е изключено или не е конфигурирано за този режим.</p>}
-        <button type="button" className={primary+' w-full'} disabled={!signedIn||!enabled||!consent||busy||(mode==='text'?!validStudioPrompt(prompt):!file)} onClick={()=>void generate()}>{config?.canGenerateDirect?<Sparkles size={17}/>:<CreditCard size={17}/>} {busy?(imageStage||'Подготовка…'):config?.canGenerateDirect?'Генерирай модел':'Продължи към плащане'} {!config?.canGenerateDirect&&<ArrowRight size={16}/>}</button>
-        {!signedIn&&<Link className={btn} href="/login?redirectTo=/studio">Вход</Link>}
-    <section className="min-w-0 space-y-3 rounded-xl border border-line p-3"><h2 className="flex items-center gap-2 text-base font-semibold"><History size={20} className="text-gold"/> История на генерациите</h2>
-      {!config?.generations.length&&<p className="text-sm text-muted">Няма достъпни генерации.</p>}
-      {config?.generations.map(g=>{
-        const project=projects.find(p=>p.id===g.project)
-        const expired=g.stage==='expired'
-        const remaining=g.expiresAt?Math.max(0,Math.ceil((g.expiresAt-now)/3600000)):null
-        const quality=({standard:'Standard',premium:'Premium',ultra:'Ultra'} as Record<string,string>)[g.tier??'']
-        return <article key={g.id} className="min-w-0 space-y-3 rounded-xl border border-line bg-white p-3 text-sm shadow-sm">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#f0e9ff] text-[#6332ce]"><Box size={20}/></span>
-            <div className="min-w-0 flex-1">
-              <h3 className="line-clamp-2 break-words font-semibold leading-5" title={project?.title}>{project?.title??'Проект'}</h3>
-              <p className="mt-1 text-xs text-muted">{quality??'Качество не е записано'}</p>
+  const mobileClass=(panel:'create'|'model'|'history')=>mobilePanel===panel?'':' '+styles.mobileHidden
+  const filtered=(config?.generations??[]).filter(g=>historyFilter==='all'||(historyFilter==='favorite'?g.favorite:g.mode===historyFilter))
+  return <div className={styles.workspace}>
+    <header className={styles.banner}>
+      <svg className={styles.bannerArt} viewBox="0 0 360 70" preserveAspectRatio="none" aria-hidden="true">
+        {Array.from({length:14},(_,i)=><path key={i} d={'M '+(i*9)+' 70 Q '+(125+i*3)+' '+(i*4-18)+' '+(230+i*9)+' 70'} fill="none" stroke="#a56afa" strokeWidth=".7"/>)}
+        {Array.from({length:8},(_,i)=><path key={i} d={'M 0 '+(48+i*4)+' Q 140 '+(i*6-10)+' 360 '+(48+i*4)} fill="none" stroke="#a56afa" strokeWidth=".6"/>)}
+      </svg>
+      <h1 aria-label="3DPrintingBG AI Studio" className="flex shrink-0 items-center gap-2 text-xl font-bold sm:text-2xl"><Sparkles className="text-gold" size={23}/> 3D Studio</h1>
+      <p className="hidden max-w-xs text-xs text-muted md:block">Създавай и разглеждай професионални 3D модели от текст или изображение.</p>
+      <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
+        <span className="flex items-center gap-1"><Zap size={15} className="text-gold"/> Ориентир до 2 минути</span>
+        <span className="hidden items-center gap-1 sm:flex"><Layers3 size={15} className="text-gold"/> 2K · 4K · 8K</span>
+        <span className="hidden items-center gap-1 lg:flex"><Clock size={15} className="text-gold"/> Файлове до 72 ч.</span>
+      </div>
+    </header>
+    <div className={styles.mobileNav+' '+styles.tabs}>
+      {(['create','model','history'] as const).map(p=><button type="button" key={p} className={styles.tab+(mobilePanel===p?' '+styles.active:'')} onClick={()=>setMobilePanel(p)}>{({create:'Създаване',model:'Модел',history:'История'})[p]}</button>)}
+    </div>
+    <div className={styles.grid}>
+      <section className={styles.panel+' '+styles.side+mobileClass('create')}>
+        <button type="button" className={styles.tabletToggle} aria-expanded={!collapsed.create} onClick={()=>setCollapsed(c=>({...c,create:!c.create}))}>Настройки <ChevronDown size={15}/></button>
+        <div className={styles.scroll+' space-y-3 '+(collapsed.create?styles.tabletCollapsed:'')}>
+          <div className={styles.tabs}>
+            {(['text','image'] as const).map(m=><button type="button" key={m} aria-pressed={mode===m} className={styles.tab+(mode===m?' '+styles.active:'')} onClick={()=>{changed();setMode(m)}}>{m==='text'?<Type size={15} className="mx-auto mb-1"/>:<ImagePlus size={15} className="mx-auto mb-1"/>}{m==='text'?'Текст към 3D':'Изображение към 3D'}</button>)}
+          </div>
+          {mode==='text'?<label className="block space-y-1 text-xs font-medium">Описание
+            <textarea className={field} rows={5} value={prompt} aria-invalid={prompt.length>STUDIO_PROMPT_LIMIT} placeholder="Опиши желания модел…" onChange={e=>{changed();setPrompt(e.target.value)}}/>
+            <span className={prompt.length>STUDIO_PROMPT_LIMIT?'block text-red-400':'block text-muted'}>{prompt.length} / {STUDIO_PROMPT_LIMIT} символа{prompt.length>STUDIO_PROMPT_LIMIT?' · Съкрати текста.':''}</span>
+          </label>:<div className="space-y-2">
+            <p className="text-xs font-semibold">Качи изображение</p>
+            <div className={styles.card+' space-y-2 border-dashed text-center '+(dragging?styles.selected:'')} onDragOver={e=>{e.preventDefault();setDragging(true)}} onDragLeave={()=>setDragging(false)} onDrop={e=>{e.preventDefault();setDragging(false);choose(e.dataTransfer.files[0])}}>
+              <ImagePlus className="mx-auto text-gold" size={22}/><p className="text-xs">Плъзни изображение тук</p>
+              <input ref={fileInput} type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={e=>{choose(e.target.files?.[0]);e.target.value=''}}/>
+              <button type="button" className={btn} onClick={()=>fileInput.current?.click()}>{file?'Замени файл':'Избери файл'}</button>
+              <p className="text-[11px] text-muted">PNG, JPEG, WebP · до 20 MiB</p>
+              {uploadProgress!==null&&<div role="status"><progress className="w-full" max={100} value={uploadProgress}/> {uploadProgress}%</div>}
             </div>
-            {['succeeded','failed'].includes(g.state)&&<details className="shrink-0">
-              <summary aria-label="Още действия" className="grid size-11 cursor-pointer list-none place-items-center rounded-lg border border-line"><MoreHorizontal size={19}/></summary>
-              <button type="button" className="mt-1 min-h-11 rounded-lg border border-line px-2 text-xs text-red-700" onClick={()=>void remove(g.project)}>Изтрий проект</button>
-            </details>}
-          </div>
-          <div className="space-y-1">
-            <p className="text-xs text-muted">{new Date(g.created).toLocaleString('bg-BG',{timeZone:'Europe/Sofia'})}</p>
-            <p className="font-medium">{expired?'Срокът за изтегляне е изтекъл':stageLabels[g.stage]??'Обработка'}</p>
-            {!expired&&remaining!==null&&<p className="text-xs text-muted">Временни файлове: до {remaining} ч.</p>}
-          </div>
-          <div className="flex min-w-0 flex-wrap items-start gap-2">
-            <button type="button" className={btn} disabled={expired||g.state==='failed'} onClick={()=>{if(selected!==g.id)selectGeneration(g.id)}}>Преглед</button>
-          {!expired&&<StudioDownloadMenu files={g.files} sizes={g.sizes} onDownload={f=>void download(g.id,f)}/>}
-          </div>
-          <details className="min-w-0"><summary className="cursor-pointer text-xs text-muted">Оригинално описание</summary><p className="mt-2 whitespace-pre-wrap break-words text-sm">{project?.description||'Няма текстово описание.'}</p></details>
-        </article>
-      })}
-    </section>
+            {file&&<div className={styles.card+' flex items-center gap-2'}>
+              {imageUrl&&<Image unoptimized width={44} height={44} src={imageUrl} alt="Преглед" className="size-11 rounded object-cover"/>}
+              <div className="min-w-0 flex-1 text-xs"><p className="truncate">{file.name}</p><p className="text-muted">{(file.size/1048576).toFixed(2)} MiB</p></div>
+              <button type="button" aria-label="Премахни изображението" onClick={()=>{if(imageObjectUrl.current)URL.revokeObjectURL(imageObjectUrl.current);imageObjectUrl.current='';setImageUrl('');setFile(null);changed()}}><X size={16}/></button>
+            </div>}
+          </div>}
+          <fieldset className="space-y-2"><legend className="mb-2 text-xs font-semibold">Качество на генерацията</legend>
+            {config?.tiers.length?config.tiers.map(t=><label key={t.id} className={styles.card+' flex cursor-pointer items-start gap-2 '+(tier===t.id?styles.selected:'')}>
+              <input type="radio" name="studio-tier" className="mt-1" checked={tier===t.id} onChange={()=>{changed();setTier(t.id)}}/>
+              <span className="min-w-0 flex-1"><span className="flex justify-between gap-2 text-sm font-semibold"><span>{t.label}</span><span>{config.canGenerateDirect?money(0):t.price!==null?money(t.price):'—'}</span></span>
+                <span className="block text-[11px] text-muted">{t.resolution} геометрия · {t.texture?t.textureResolution+' текстури':'Без текстури'}{t.pbr?' · PBR':''}</span></span>
+            </label>):<p className="text-xs text-muted">Няма налични тарифи за генериране.</p>}
+          </fieldset>
+          {config?.canGenerateDirect&&<p className="text-xs text-gold">{config.privilege?'Привилегия · Остават '+(config.privilege.remaining??'неограничени')+' генерации':'Административно право'}</p>}
+          <label className="flex items-start gap-2 text-xs leading-5 text-muted"><input className="mt-1" type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Съгласен съм с външната обработка и имам правата върху съдържанието.</label>
+          <details className="text-xs text-muted"><summary className="cursor-pointer">За обработката</summary>Описанието или изображението се изпраща до външен доставчик, който може да го използва за подобряване на услугата. Не включвай поверителни данни.</details>
+        </div>
+        <div className={styles.stickyAction+' '+(collapsed.create?styles.tabletCollapsed:'')}>
+          <button type="button" className={styles.primary} disabled={!signedIn||!enabled||!consent||busy||(mode==='text'?!validStudioPrompt(prompt):!file)} onClick={()=>void generate()}>
+            {config?.canGenerateDirect?<Sparkles size={17}/>:<CreditCard size={17}/>} {busy?(imageStage||'Подготовка…'):config?.canGenerateDirect?'Генерирай модел':'Продължи към плащане'}
+          </button>
+          {!signedIn&&<Link className={btn+' mt-2 w-full'} href="/login?redirectTo=/studio">Вход</Link>}
+        </div>
       </section>
-      <section className="min-w-0 space-y-3 rounded-xl border border-line p-4"><h2 className="flex items-center gap-2 text-xl font-semibold"><Box size={20} className="text-gold"/> 3D визуализатор</h2>
-        {canPreview?<MeshViewer key={selected} loadPreview={loadPreview}/>:legacy?<LegacyViewer file={legacy} onAnalysis={analysis}/>:selected?
+      <section className={styles.panel+' '+styles.center+mobileClass('model')}>
+        {canPreview?<MeshViewer key={selected} loadPreview={loadPreview} onInfo={onViewerInfo}/>:legacy?<LegacyViewer file={legacy} onAnalysis={analysis}/>:selected?
           <HolographicStage title={status} progress={chosen?.stage==='generating'&&stage==='generating'?chosen.progress:null}
             detail={preparing&&!previewError&&chosen?.status==='SUCCEEDED'?'Генерацията приключи успешно.':undefined}
             quiet={Boolean(previewError||missingPreview||stage==='failed'||stage==='expired')}
             onRetry={previewError?()=>setPreviewRevision(n=>n+1):undefined}/>:<StudioViewportEmpty/>}
-        {chosen?.expiresAt&&chosen.stage!=='expired'&&<p className="text-xs text-muted">Временни файлове до {new Date(chosen.expiresAt).toLocaleString('bg-BG',{timeZone:'Europe/Sofia'})}</p>}
-        {chosen?.stage!=='expired'&&chosen&&<StudioDownloadMenu files={chosen.files} sizes={chosen.sizes} onDownload={f=>void download(chosen.id,f)}/>}
-        {selected&&<button type="button" className={btn} onClick={()=>selectGeneration(null)}><X size={16}/> Затвори модела</button>}
-        {chosen?.partial&&<p className="text-xs text-muted">Част от файловете надвишават лимита за съхранение и са недостъпни.</p>}
+        {chosen&&<div className={styles.info}>
+          {viewerInfo&&<div><small>Полигони</small>{viewerInfo.polygons.toLocaleString('bg-BG')}</div>}
+          {chosen.geometry&&<div><small>Геометрия</small>{chosen.geometry}</div>}
+          {chosen.textureResolution&&<div><small>Текстури</small>{chosen.textureResolution}{chosen.pbr?' · PBR':''}</div>}
+          <div><small>Формати</small>{chosen.files.filter(f=>!f.startsWith('texture_')&&f!=='mtl').map(f=>f.toUpperCase()).join(' · ')||'—'}</div>
+          {chosen.finishedAt&&Date.parse(chosen.created)<=chosen.finishedAt&&<div><small>От заявката</small>{Math.round((chosen.finishedAt-Date.parse(chosen.created))/1000)} сек.</div>}
+          {chosen.expiresAt&&<div><small>Достъп до</small>{new Date(chosen.expiresAt).toLocaleString('bg-BG',{timeZone:'Europe/Sofia'})}</div>}
+          {chosen.stage!=='expired'&&<StudioDownloadMenu files={chosen.files} sizes={chosen.sizes} onDownload={f=>void download(chosen.id,f)}/>}
+        </div>}
         {chosen?.state==='running'&&chosen.status==='PENDING'&&<button className={btn} onClick={()=>void cancel(chosen.id)}>Отмени чакаща задача</button>}
-        {legacyLink&&<a className="text-sm underline" href={legacyLink} target="_blank" rel="noopener noreferrer">Отвори запазения файл</a>}
-        <p className="text-xs text-muted">AI моделите изискват проверка на геометрията и пригодността за печат.</p>
+        {legacyLink&&<a className="text-xs underline" href={legacyLink} target="_blank" rel="noopener noreferrer">Отвори запазения файл</a>}
+        {message&&<p role="status" className={styles.card+' text-xs'}>{message}</p>}
+      </section>
+      <section className={styles.panel+' '+styles.side+mobileClass('history')}>
+        <button type="button" className={styles.tabletToggle} aria-expanded={!collapsed.history} onClick={()=>setCollapsed(c=>({...c,history:!c.history}))}>История <ChevronDown size={15}/></button>
+        <div className={styles.scroll+' space-y-3 '+(collapsed.history?styles.tabletCollapsed:'')}>
+          <h2 className="flex items-center gap-2 text-sm font-semibold"><History size={17} className="text-gold"/> История на генерациите ({config?.generations.length??0})</h2>
+          <div className={styles.tabs+' '+styles.historyTabs}>{(['all','text','image','favorite'] as const).map(f=><button type="button" key={f} className={styles.tab+(historyFilter===f?' '+styles.active:'')} onClick={()=>setHistoryFilter(f)}>{({all:'Всички',text:'Текст',image:'Изображение',favorite:'Любими'})[f]}</button>)}</div>
+          {!filtered.length&&<p className="text-xs text-muted">Няма резултати за този филтър.</p>}
+          {filtered.map(g=>{
+            const project=projects.find(p=>p.id===g.project)
+            return <article key={g.id} className={styles.historyCard+(selected===g.id?' '+styles.selected:'')}>
+              <button type="button" className={styles.thumb} aria-label="Преглед на модела" onClick={()=>selectGeneration(g.id)}>
+                {thumbs[g.id]?<Image unoptimized width={52} height={52} src={thumbs[g.id]} alt="" className="size-full rounded-lg object-cover"/>:<Box size={22}/>}
+              </button>
+              <div className="min-w-0 flex-1">
+                <button type="button" className="block max-w-full truncate text-left text-xs font-semibold" onClick={()=>selectGeneration(g.id)}>{g.title??project?.title??'Проект'}</button>
+                <div className="my-1 flex flex-wrap gap-1"><span className={styles.badge}>{({standard:'Standard',premium:'Premium',ultra:'Ultra'} as Record<string,string>)[g.tier??'']??'Модел'}</span>
+                <span className={styles.badge}>{g.stage==='ready'?'Готов':g.stage==='failed'?'Неуспешен':g.stage==='expired'?'Изтекъл':'Обработка'}</span></div>
+                <p className="text-[10px] text-muted">{new Date(g.created).toLocaleString('bg-BG',{timeZone:'Europe/Sofia'})}</p>
+              </div>
+              <details className="relative shrink-0"><summary className="cursor-pointer list-none p-1" aria-label="Действия"><MoreHorizontal size={17}/></summary>
+                <div className={styles.menu}>
+                  <button type="button" onClick={()=>selectGeneration(g.id)}><Eye size={13} className="mr-1 inline"/> Преглед</button>
+                  <button type="button" onClick={()=>void updateHistory(g,{favorite:!g.favorite})}><Heart size={13} className="mr-1 inline"/> {g.favorite?'Премахни от любими':'Добави в любими'}</button>
+                  <button type="button" onClick={()=>{const title=window.prompt('Ново име на модела',g.title??project?.title??'');if(title?.trim())void updateHistory(g,{title:title.trim()})}}><Pencil size={13} className="mr-1 inline"/> Преименувай</button>
+                  {g.files.includes('glb')&&<button type="button" onClick={()=>void download(g.id,'glb')}><Download size={13} className="mr-1 inline"/> Изтегли GLB</button>}
+                  <button type="button" onClick={()=>void remove(g.project)}>Изтрий проект</button>
+                </div>
+              </details>
+            </article>
+          })}
+          {moreHistory&&(config?.generations.length??0)>=50&&<button className={btn+' w-full'} disabled={loadingHistory} onClick={()=>void loadMore()}><ChevronDown size={15}/> Покажи още</button>}
+          <details className="text-xs text-muted"><summary className="cursor-pointer">Покупки ({config?.purchases.length??0})</summary>
+            {config?.purchases.map(p=><div key={p.id} className={styles.card+' mt-2'}>{p.label} · {money(p.price)} · {p.state}
+              {p.state==='checkout_pending'&&<button className={btn} onClick={async()=>{if(confirm('Да прекратя ли плащането?')){try{await json('/api/studio/checkout/'+p.id,{method:'POST'});await refresh()}catch(e){setMessage((e as Error).message)}}}}>Прекрати</button>}
+            </div>)}
+          </details>
+          <details className="text-xs text-muted"><summary className="cursor-pointer">Предишни запазени файлове</summary>
+            {projects.filter(p=>p.ext&&!config?.generations.some(g=>g.project===p.id)).map(p=><button key={p.id} className={btn+' mt-2 w-full'} onClick={()=>void openLegacy(p)}><FileBox size={15}/> {p.title}</button>)}
+          </details>
+        </div>
       </section>
     </div>
-    {message&&<p role="status" className="rounded-lg bg-subtle p-3 text-sm">{message}</p>}
-    <section className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-sm"><h2 className="flex items-center gap-2 text-xl font-semibold"><Layers3 size={20} className="text-gold"/> История на покупките</h2>
-      {!config?.purchases.length&&<p className="text-sm text-muted">Няма покупки.</p>}
-      {config?.purchases.map(p=><article key={p.id} className="rounded-lg border border-line p-3 text-sm">
-        {p.label} · {money(p.price)} · {({checkout_pending:'Очаква плащане',expired:'Изтекло',paid:'Платено',dispatching:'Подготовка',running:'Генериране',fulfilled:'Готово',failed:'Неуспешно',review:'Проверка',refund_pending:'Възстановяване',refunded:'Възстановено'} as Record<string,string>)[p.state]??'Проверка'}
-        {p.state==='checkout_pending'&&<button className={btn} onClick={async()=>{if(confirm('Да прекратя ли плащането?')){try{await json('/api/studio/checkout/'+p.id,{method:'POST'});await refresh()}catch(e){setMessage((e as Error).message)}}}}>Прекрати</button>}
-        {p.refund&&<span> · Възстановяване {p.refund==='succeeded'?'завършено':'в обработка'}</span>}
-      </article>)}
-    </section>
-    <details className="space-y-2 border-t border-line pt-4"><summary className="cursor-pointer font-medium">Предишни запазени файлове</summary>
-      {projects.filter(p=>p.ext&&!config?.generations.some(g=>g.project===p.id)).map(p=><div key={p.id} className="flex flex-wrap gap-2 py-1">
-        <button className={btn} onClick={()=>void openLegacy(p)}><FileBox size={16}/> {p.title} · {p.ext}</button>
-      </div>)}
-    </details>
+    <p className="mt-2 text-[10px] text-muted">Времето за генерация зависи от модела и натоварването. Проверявай геометрията преди 3D печат.</p>
   </div>
 }

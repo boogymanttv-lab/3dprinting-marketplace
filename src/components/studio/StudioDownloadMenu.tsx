@@ -17,7 +17,7 @@ export default function StudioDownloadMenu({files,sizes,onDownload}:{files:strin
   const available=groups.map(g=>({...g,formats:g.formats.filter(f=>files.includes(f))})).filter(g=>g.formats.length)
   if(!available.length)return null
   return <details className="min-w-0 max-w-full open:w-full">
-    <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-line bg-white px-3 text-sm font-medium hover:border-gold"><Download size={16}/> Изтегли <ChevronDown size={15}/></summary>
+    <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-xl border border-line bg-white px-3 text-sm font-medium hover:border-gold"><Download size={16}/> Изтегли модела <ChevronDown size={15}/></summary>
     <div className="mt-2 space-y-3 rounded-xl border border-line bg-white p-3">
       {available.map(g=><div key={g.title} className="space-y-1">
         <p className="text-xs font-semibold text-muted">{g.title}</p>

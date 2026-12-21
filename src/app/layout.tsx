@@ -101,7 +101,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />
         <a href="#main" className="skip-link">Към съдържанието</a>
         <ToastProvider>
-          <PublicChrome header={<><Navbar /><SafetyBanner /></>} footer={<Footer />}>
+          <PublicChrome header={<><Navbar /><SafetyBanner /></>} studioHeader={<Navbar />} footer={<Footer />}>
             {children}
           </PublicChrome>
         </ToastProvider>

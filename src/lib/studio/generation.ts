@@ -85,21 +85,31 @@ export async function cancelGeneration(id:string,owner:string){
     .eq('id',id).eq('state','running').eq('result_claimed',false).or('provider_status.is.null,provider_status.neq.SUCCEEDED')
   if(error)throw new Error('update')
 }
-export async function generationView(owner:string,id?:string){
+export async function generationView(owner:string,id?:string,before?:string){
   const admin=createAdminClient()
   let q=admin.from('studio_operations').select('id,project_id,state,provider_status,provider_progress,result_files,result_sizes,result_unavailable,consumed_credits,created_at,generation_options,administrative,result_claimed,result_claimed_at')
     .eq('owner_id',owner).not('generation_options','is',null).is('deleted_at',null)
   if(id)q=q.eq('id',id)
+  else if(before)q=q.lt('created_at',before)
   const {data,error}=await q.order('created_at',{ascending:false}).limit(id?1:50)
   if(error)throw new Error('unavailable')
+  const projectIds=[...new Set((data??[]).map(o=>o.project_id).filter(Boolean))]
+  const {data:projects}=projectIds.length?await admin.from('studio_projects').select('id,title,mode,settings')
+    .eq('owner_id',owner).in('id',projectIds):{data:[]}
+  const byId=new Map((projects??[]).map(p=>[p.id,p]))
   return (data??[]).map(o=>{
+    const project=byId.get(o.project_id)
+    const options=parseMeshyOptions(o.generation_options)
     const expires=o.result_sizes?.provider_expires_at
     const providerExpired=Number.isSafeInteger(expires)&&expires<=Date.now()
     const files=o.state==='succeeded'?Object.entries(o.result_files??{})
       .filter(([name,path])=>!name.includes('.part.')&&(!providerExpired||!String(path).startsWith('provider:'))).map(([name])=>name):[]
     const hasProvider=files.some(name=>String(o.result_files?.[name]).startsWith('provider:'))
     return {id:o.id,project:o.project_id,state:o.state,status:o.provider_status,progress:o.provider_progress,
-      tier:o.generation_options?.tier??null,expiresAt:hasProvider?expires??null:null,
+      tier:o.generation_options?.tier??null,title:project?.title??null,mode:project?.mode??null,
+      favorite:project?.settings?.studio_favorite===true,geometry:options?.resolution??null,
+      textureResolution:options?.texture?options.textureResolution:null,pbr:options?.texture??false,
+      finishedAt:o.result_sizes?.provider_finished_at??null,expiresAt:hasProvider?expires??null:null,
       stage:o.state==='succeeded'&&providerExpired&&!files.length?'expired':recoverableStudioResult(o)?'retry':o.state==='succeeded'?'ready':o.state==='failed'?'failed':o.provider_status==='SUCCEEDED'?(o.result_claimed&&Date.now()-Date.parse(o.result_claimed_at)<300000?'saving':o.result_claimed_at||!Object.keys(o.result_files??{}).length?'retry':'preparing'):o.state==='reserved'||o.provider_status==='PENDING'?'queued':'generating',
       recoverable:recoverableStudioResult(o),files,sizes:o.result_sizes??{},partial:Boolean(o.result_unavailable?.length),created:o.created_at}
   })
