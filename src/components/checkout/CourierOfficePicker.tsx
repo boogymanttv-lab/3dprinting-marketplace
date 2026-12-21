@@ -78,7 +78,7 @@ export function CourierOfficePicker({ courier, value, onChange }: {
         <button type="button" className="font-medium text-ink underline" onClick={() => { setStatus('loading'); setRetry(n => n + 1) }}>Опитай отново</button>
       </div>}
       {status === 'ready' && <>
-        <Field label="Търси офис на Еконт" hint="По град, адрес, име или код.">
+        <Field label="Търси офис на Еконт" hint="Търси по град, адрес, име или код на офиса.">
           {f => <Input {...f} value={query} onChange={e => setQuery(e.target.value)} placeholder="Например Варна" />}
         </Field>
         <Field label="Офис на Еконт" required>
