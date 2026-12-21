@@ -1,96 +1,125 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Field, Input, Select } from '@/components/ui/Input'
+import { Input } from '@/components/ui/Input'
 
 type Office = { code: string; name: string; city: string; address: string; locker: boolean }
+type Courier = 'econt' | 'speedy'
 
-function econtValue(office: Office) {
-  return `Еконт ${office.locker ? 'автомат' : 'офис'} №${office.code} — ${office.name}, ${office.address}`
+function officeValue(courier: Courier, office: Office) {
+  const name = courier === 'econt' ? 'Еконт' : 'Спиди'
+  return `${name} ${office.locker ? 'автомат' : 'офис'} №${office.code} — ${office.name}, ${office.address}`
 }
 
 export function CourierOfficePicker({ courier, value, onChange }: {
-  courier: 'econt' | 'speedy'; value: string; onChange: (value: string) => void
+  courier: Courier; value: string; onChange: (value: string) => void
 }) {
   const [offices, setOffices] = useState<Office[]>([])
+  const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading')
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [retry, setRetry] = useState(0)
+  const [open, setOpen] = useState(false)
   const [widgetOpen, setWidgetOpen] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
 
   useEffect(() => {
-    if (courier !== 'econt') return
     const controller = new AbortController()
-    fetch('/api/delivery/econt-offices', { signal: controller.signal })
+    fetch(`/api/delivery/${courier}-offices`, { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error('Unavailable')
-        const data = await response.json() as { offices: Office[] }
-        if (!Array.isArray(data.offices) || !data.offices.length) throw new Error('Empty')
+        const data = await response.json() as { configured?: boolean; offices?: Office[] }
+        if (!Array.isArray(data.offices) || !data.offices.length) throw new Error('Unavailable')
         setOffices(data.offices)
         setStatus('ready')
       })
-      .catch(() => { if (!controller.signal.aborted) setStatus('error') })
+      .catch(() => { if (!controller.signal.aborted) setStatus('unavailable') })
     return () => controller.abort()
   }, [courier, retry])
 
   useEffect(() => {
-    if (!widgetOpen || courier !== 'speedy') return
+    if (!open) return
+    function outside(event: PointerEvent) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
+
+  useEffect(() => {
+    if (!widgetOpen) return
+    const modal = dialog.current
+    modal?.showModal()
     function receive(event: MessageEvent) {
       if (event.origin !== 'https://services.speedy.bg' || event.source !== frame.current?.contentWindow) return
-      // The official Speedy locator sends the selected office ID.
       const id = typeof event.data === 'number' || typeof event.data === 'string' ? String(event.data) : ''
       if (!/^\d{1,12}$/.test(id)) return
       onChange(`Спиди офис/автомат №${id}`)
       setWidgetOpen(false)
     }
     window.addEventListener('message', receive)
-    return () => window.removeEventListener('message', receive)
-  }, [widgetOpen, courier, onChange])
+    return () => {
+      window.removeEventListener('message', receive)
+      modal?.close()
+    }
+  }, [widgetOpen, onChange])
 
-  if (courier === 'speedy') {
-    return (
-      <div className="space-y-2">
-        <p className="text-sm font-medium text-ink">Офис на Спиди</p>
-        {value && <p className="text-sm text-ink" role="status">{value}</p>}
-        <button type="button" className="rounded-lg border border-line-strong px-4 py-2 text-sm font-medium text-ink" onClick={() => setWidgetOpen(open => !open)}>
-          {widgetOpen ? 'Затвори избора' : value ? 'Смени офиса' : 'Избери офис на Спиди'}
-        </button>
-        {widgetOpen && <>
-          <p className="text-xs text-muted">Отваря се официалният селектор на Спиди.</p>
-          <iframe ref={frame} title="Избор на офис на Спиди"
-            src="https://services.speedy.bg/office_locator_widget_v3/office_locator.php?lang=bg&countryId=100&showOfficesList=1&selectOfficeButtonCaption=Избери"
-            className="h-[600px] w-full rounded-lg border border-line" />
-        </>}
-      </div>
-    )
-  }
+  const label = courier === 'econt' ? 'Еконт' : 'Спиди'
+  const term = query.trim().toLocaleLowerCase('bg-BG')
+  const filtered = offices.filter(o => !term || `${o.code} ${o.name} ${o.city} ${o.address}`.toLocaleLowerCase('bg-BG').includes(term))
+  const selected = offices.find(o => officeValue(courier, o) === value)
 
-  const normalized = query.trim().toLocaleLowerCase('bg-BG')
-  const filtered = offices.filter(o => !normalized || `${o.code} ${o.name} ${o.city} ${o.address}`.toLocaleLowerCase('bg-BG').includes(normalized))
-  const selected = offices.find(o => econtValue(o) === value)
-  const visible = selected && !filtered.includes(selected) ? [selected, ...filtered] : filtered
   return (
-    <div className="space-y-2">
-      {status === 'loading' && <p role="status" className="text-sm text-muted">Зареждане на офисите на Еконт…</p>}
-      {status === 'error' && <div role="alert" className="text-sm text-muted">
-        Списъкът на Еконт временно е недостъпен.{' '}
-        <button type="button" className="font-medium text-ink underline" onClick={() => { setStatus('loading'); setRetry(n => n + 1) }}>Опитай отново</button>
-      </div>}
+    <div ref={root} className="min-w-0 space-y-1.5" onKeyDown={e => {
+      if (e.key === 'Escape' && open) { setOpen(false); trigger.current?.focus() }
+    }}>
+      <p className="text-sm font-medium text-ink">Офис на {label}</p>
+      {status === 'loading' && <p role="status" className="text-sm text-muted">Зареждане на офисите…</p>}
       {status === 'ready' && <>
-        <Field label="Търси офис на Еконт" hint="Търси по град, адрес, име или код на офиса.">
-          {f => <Input {...f} value={query} onChange={e => setQuery(e.target.value)} placeholder="Например Варна" />}
-        </Field>
-        <Field label="Офис на Еконт" required>
-          {f => <Select {...f} value={selected?.code ?? ''} onChange={e => {
-            const office = offices.find(o => o.code === e.target.value)
-            onChange(office ? econtValue(office) : '')
-          }}>
-            <option value="">Избери офис ({filtered.length})</option>
-            {visible.map(o => <option key={o.code} value={o.code}>№{o.code} · {o.name} · {o.address}</option>)}
-          </Select>}
-        </Field>
+        <button ref={trigger} type="button" aria-expanded={open}
+          className="flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-line-strong bg-white px-3 text-left text-sm text-ink"
+          onClick={() => { setOpen(v => !v); setQuery('') }}>
+          <span className="truncate">{selected ? `№${selected.code} · ${selected.name}` : value || 'Избери офис или автомат'}</span>
+          <span aria-hidden="true" className="shrink-0">⌄</span>
+        </button>
+        {open && <div className="rounded-lg border border-line bg-white p-2 shadow-sm">
+          <Input autoFocus aria-label={`Търси офис на ${label}`} value={query} onChange={e => setQuery(e.target.value)}
+            placeholder="Град, име, адрес или код" />
+          <p className="px-1 py-1.5 text-xs text-muted">Намерени: {filtered.length}</p>
+          <ul className="max-h-52 overflow-y-auto overscroll-contain">
+            {filtered.map(o => <li key={o.code}>
+              <button type="button" className="block w-full rounded-md px-2 py-2 text-left text-sm text-ink hover:bg-subtle focus:bg-subtle"
+                onClick={() => { onChange(officeValue(courier, o)); setOpen(false); trigger.current?.focus() }}>
+                <span className="block truncate font-medium">№{o.code} · {o.name}</span>
+                <span className="block truncate text-xs text-muted">{o.address}</span>
+              </button>
+            </li>)}
+          </ul>
+        </div>}
       </>}
+      {status === 'unavailable' && (courier === 'speedy'
+        ? <>
+          {value && <p className="truncate text-sm text-ink" role="status">{value}</p>}
+          <button type="button" className="h-11 w-full rounded-lg border border-line-strong bg-white px-3 text-left text-sm text-ink"
+            onClick={() => setWidgetOpen(true)}>{value ? 'Смени офиса на Спиди' : 'Избери офис или автомат на Спиди'}</button>
+        </>
+        : <p role="alert" className="text-sm text-muted">Списъкът е недостъпен.{' '}
+          <button type="button" className="underline" onClick={() => { setStatus('loading'); setRetry(n => n + 1) }}>Опитай отново</button>
+        </p>)}
+      <dialog ref={dialog} onClose={() => setWidgetOpen(false)}
+        className="m-auto w-[min(94vw,48rem)] rounded-xl border border-line bg-white p-3 text-ink backdrop:bg-black/40">
+        {widgetOpen && <>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold">Избор на офис на Спиди</p>
+            <button type="button" className="rounded-md px-3 py-1 text-sm underline" onClick={() => setWidgetOpen(false)}>Затвори</button>
+          </div>
+          <iframe ref={frame} title="Официален селектор на Спиди"
+            src="https://services.speedy.bg/office_locator_widget_v3/office_locator.php?lang=bg&countryId=100&showOfficesList=1&selectOfficeButtonCaption=Избери"
+            className="h-[min(65vh,600px)] w-full rounded-lg border border-line" />
+        </>}
+      </dialog>
     </div>
   )
 }
