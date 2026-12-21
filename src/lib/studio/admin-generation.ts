@@ -5,6 +5,7 @@ import { meshy,ProviderRejected } from './providers'
 import { parseMeshyOptions } from './meshy-options'
 import { FORMATS,TIERS } from './purchase'
 import { StudioImageError } from './image-storage'
+import { validStudioPrompt } from './prompt'
 
 export async function adminGenerate(request:Request){
   const c=await studioContext()
@@ -21,7 +22,7 @@ export async function adminGenerate(request:Request){
   if(pe||!project||project.archived_at||project.moderation==='rejected')return reply({error:'Проектът е недостъпен.'},404)
   let input:Parameters<typeof meshy.create>[0]
   try{
-    if(project.mode==='text'&&project.description.trim())input={kind:'text',prompt:project.description}
+    if(project.mode==='text'&&validStudioPrompt(project.description))input={kind:'text',prompt:project.description}
     else if(project.mode==='image'&&project.state==='ready'&&project.path&&project.ext)input=await imageInput(project.path,project.ext)
     else throw new Error()
   }catch(error){

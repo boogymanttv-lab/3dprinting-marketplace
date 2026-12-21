@@ -4,10 +4,11 @@ import vm from 'node:vm'
 import ts from 'typescript'
 import { readFile } from 'node:fs/promises'
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8')
+const prompt=compile(await read('src/lib/studio/prompt.ts'),{}, {})
 function compile(source,modules,env){
   const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
   const mod={exports:{}}
-  vm.runInNewContext(js,{module:mod,exports:mod.exports,require:n=>modules[n]??{},process:{env},Date,Number,Error,Promise})
+  vm.runInNewContext(js,{module:mod,exports:mod.exports,require:n=>n==='./prompt'?prompt:modules[n]??{},process:{env},Date,Number,Error,Promise})
   return mod.exports
 }
 async function fixture(fail=false){
@@ -15,7 +16,7 @@ async function fixture(fail=false){
   const p={id,owner_id:owner,project_id:'project',price_cents:149,session_id:'cs_test_fixture',payment_intent_id:null,
     operation_id:null,state:'checkout_pending',options:{model:'meshy-7.5',texture:true,resolution:'standard',formats:['glb']}}
   const op={id:'operation',state:'reserved',credit_unit_cost_micros:null},project={id:'project',owner_id:owner,mode:'text',description:'Cube',moderation:'approved'}
-  const calls={provider:0,refund:0,checkout:0,params:null}
+  const calls={provider:0,refund:0,checkout:0,reserve:0,params:null}
   const tables={studio_purchases:p,studio_operations:op,studio_projects:project,studio_provider_settings:{provider:'meshy',enabled:true,credit_unit_cost_micros:18685}}
   class Query{
     constructor(table){this.table=table;this.filters=[]}
@@ -29,7 +30,7 @@ async function fixture(fail=false){
     then(ok,bad){return Promise.resolve(this.result()).then(ok,bad)}
   }
   const admin={from:t=>new Query(t),rpc:async(name,args)=>{
-    if(name==='studio_purchase_reserve')return {data:{...p},error:null}
+    if(name==='studio_purchase_reserve'){calls.reserve++;return {data:{...p},error:null}}
     if(name==='studio_credit_draft')return {data:null,error:null}
     if(name==='studio_purchase_confirm'){
       if(!p.operation_id){p.operation_id=op.id;p.state='paid';p.payment_intent_id=args.p_intent;p.charge_id=args.p_charge}
@@ -68,6 +69,15 @@ test('verified payment dispatches once; unpaid and mismatched sessions do not',a
   f.session.amount_total=149;await f.mod.handleStudioEvent(f.ctx,f.event);await f.mod.handleStudioEvent(f.ctx,f.event)
   assert.equal(f.calls.provider,1);assert.equal(f.p.state,'running');assert.equal(f.op.provider_task,'task_fixture')
   assert.equal(f.op.credit_unit_cost_micros,18685)
+})
+
+test('invalid prompt cannot reserve, start checkout, or dispatch',async()=>{
+  const f=await fixture()
+  await f.ctx.admin.from('studio_projects').update({description:'x'.repeat(801)})
+  await assert.rejects(f.mod.beginStudioCheckout(f.p.owner_id,f.p.project_id,'key','standard',['glb']))
+  assert.equal(f.calls.reserve,0);assert.equal(f.calls.checkout,0);assert.equal(f.calls.provider,0)
+  await f.mod.handleStudioEvent(f.ctx,f.event)
+  assert.equal(f.calls.provider,0);assert.equal(f.p.state,'failed')
 })
 test('uncertain provider request is held for review and never retried',async()=>{
   const f=await fixture(true)

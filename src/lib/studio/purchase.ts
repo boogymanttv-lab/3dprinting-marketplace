@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { meshy,ProviderRejected } from './providers'
 import { imageInput } from './generation'
 import { parseMeshyOptions } from './meshy-options'
+import { validStudioPrompt } from './prompt'
 
 export const studioPaymentsEnabled=()=>process.env.STUDIO_BILLING_ENABLED==='true' &&
   process.env.MESHY_STUDIO_GENERATION_ENABLED==='true' && process.env.STUDIO_PRICING_APPROVED==='true' &&
@@ -37,6 +38,10 @@ export async function publicTiers(administrative=false){
 export async function beginStudioCheckout(owner:string,project:string,key:string,tier:string,formats:string[]){
   check(studioPublicCheckoutEnabled(),409,'Услугата не е активирана.')
   const ctx=await billing()
+  const {data:input,error:inputError}=await ctx.admin.from('studio_projects').select('mode,description,state,archived_at,moderation')
+    .eq('id',project).eq('owner_id',owner).maybeSingle()
+  check(!inputError&&input&&!input.archived_at&&input.moderation!=='rejected'&&
+    (input.mode==='text'?validStudioPrompt(input.description):input.mode==='image'&&input.state==='ready'),400,'Провери описанието или изображението.')
   const a=ctx.admin
   const {data:cfg,error:configError}=await a.from('studio_provider_settings').select('credit_unit_cost_micros').eq('provider','meshy').maybeSingle()
   check(!configError&&cfg?.credit_unit_cost_micros,409,'Покупката временно е недостъпна.')
@@ -97,7 +102,7 @@ export async function dispatchStudioPurchase(ctx:BillingContext,id:string){
     await ctx.admin.from('studio_operations').update({credit_unit_cost_micros:cfg.credit_unit_cost_micros})
       .eq('id',p.operation_id).eq('state','running').is('credit_unit_cost_micros',null).throwOnError()
     if(pe||!project||project.archived_at||project.moderation==='rejected')throw new Error()
-    if(project.mode==='text'&&project.description.trim())input={kind:'text',prompt:project.description}
+    if(project.mode==='text'&&validStudioPrompt(project.description))input={kind:'text',prompt:project.description}
     else if(project.mode==='image'&&project.state==='ready'&&project.path&&project.ext)input=await imageInput(project.path,project.ext)
     else throw new Error()
   }catch{await markFailure(ctx,p,'input_unavailable');return}

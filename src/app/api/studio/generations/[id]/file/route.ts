@@ -28,7 +28,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
       const url=trustedAsset(raw)
       const response=await fetch(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(55000)})
       if(!response.ok||!response.body)return reply({error:'Файлът е недостъпен.'},503)
-      const headers=new Headers({'Content-Type':'application/octet-stream','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
+      const headers=new Headers({'Content-Type':name==='glb'?'model/gltf-binary':'application/octet-stream','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
       const length=response.headers.get('content-length');if(length)headers.set('Content-Length',length)
       if(params.has('download'))headers.set('Content-Disposition','attachment; filename="model.'+name+'"')
       return new Response(boundedAsset(response),{headers})

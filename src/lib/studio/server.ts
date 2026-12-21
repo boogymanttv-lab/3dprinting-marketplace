@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { MATERIALS, TECHNOLOGIES } from '@/lib/manufacturing/spec'
+import { validStudioPrompt } from './prompt'
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const MODEL = ['stl','obj','3mf','step','stp'] as const
@@ -20,9 +21,10 @@ export async function studioContext() {
 export function parseProject(input:unknown) {
   if(!input || typeof input!=='object')return null
   const b=input as Record<string,unknown>, title=typeof b.title==='string'?b.title.trim():''
-  const description=typeof b.description==='string'?b.description.trim():''
+  const description=typeof b.description==='string'?(b.mode==='text'?b.description:b.description.trim()):''
   const mode=String(b.mode??'draft'), ext=b.ext==null?null:String(b.ext).toLowerCase()
   const bytes=ext?Number(b.bytes):0
+  if(mode==='text'&&!validStudioPrompt(description))return null
   if(!title||title.length>120||description.length>2000||!['draft','upload','parametric','text','image'].includes(mode))return null
   if(ext && (!( [...MODEL,...IMAGE] as readonly string[]).includes(ext) || !Number.isInteger(bytes) || bytes<16 || bytes>((IMAGE as readonly string[]).includes(ext)?(mode==='image'?20971520:5242880):26214400)))return null
   const raw=(b.settings && typeof b.settings==='object'?b.settings:{}) as Record<string,unknown>

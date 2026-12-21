@@ -1,6 +1,7 @@
 import 'server-only'
 import { timingSafeEqual } from 'node:crypto'
 import { DEFAULT_MESHY_OPTIONS,parseMeshyOptions,type MeshyOptions } from './meshy-options'
+import { validStudioPrompt } from './prompt'
 
 export type ProviderTask = {id:string;status:'PENDING'|'IN_PROGRESS'|'SUCCEEDED'|'FAILED'|'CANCELED';progress:number;consumed_credits?:number|null;expires_at?:number;finished_at?:number;
   output?:{model_urls?:Record<string,string>;texture_urls?:Record<string,string|null>[]};model_urls?:Record<string,string>;texture_urls?:Record<string,string|null>[]}
@@ -43,7 +44,7 @@ export const meshy:ModelProvider={
     const body={ai_model:o.model,should_texture:o.texture,...(o.texture?{texture_model:'meshy-7',texture_resolution:o.textureResolution??'2k',enable_pbr:true}:{}),
       geometry_resolution:o.resolution,target_formats:o.formats,moderation:true}
     if(input.kind==='text'){
-      if(!input.prompt.trim()||input.prompt.length>800)throw new Error('Invalid prompt')
+      if(!validStudioPrompt(input.prompt))throw new Error('Invalid prompt')
       return createdTask(await call('/v2/text-to-3d','POST',{...body,prompt:input.prompt}))
     }
     if(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(input.imageDataUri)||input.imageDataUri.length>7_100_000)throw new Error('Invalid image')

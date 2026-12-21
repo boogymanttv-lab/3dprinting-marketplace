@@ -7,8 +7,9 @@ import { Box, Layers3, Type, ImagePlus, Sparkles, History, CreditCard, ShieldChe
 import HolographicStage from './HolographicStage'
 import StudioViewportEmpty from './StudioViewportEmpty'
 import StudioDownloadMenu from './StudioDownloadMenu'
-import { STUDIO_GLB_LIMIT,STUDIO_GLB_PART_BYTES } from '@/lib/studio/glb'
+import { STUDIO_GLB_LIMIT,STUDIO_GLB_PART_BYTES,STUDIO_PREVIEW_LIMIT } from '@/lib/studio/glb'
 import { uploadStudioImage } from '@/lib/studio/resumable-upload'
+import { STUDIO_PROMPT_LIMIT,validStudioPrompt } from '@/lib/studio/prompt'
 type Tier={id:string;label:string;price:number|null;resolution:string;texture:boolean;textureResolution:string|null;pbr:boolean}
 type Purchase={id:string;project:string;label:string;price:number;state:string;refund:string|null;operation:string|null;created:string}
 const MeshViewer=dynamic(()=>import('./MeshViewer'),{ssr:false,loading:()=> <HolographicStage title="Зареждаме GLB модела"/>})
@@ -121,7 +122,7 @@ export default function StudioApp(){
     const request=mode==='image'?imageJson:json
     if(mode==='image')setImageStage('Създаваме проект')
     const p=await request('/api/studio/projects',post({title:mode==='text'?prompt.trim().slice(0,80):file?.name.slice(0,100),
-      description:mode==='text'?prompt.trim():'',mode,settings:{},ext:mode==='image'?ext:null,bytes:mode==='image'?file?.size:0}))
+      description:mode==='text'?prompt:'',mode,settings:{},ext:mode==='image'?ext:null,bytes:mode==='image'?file?.size:0}))
     if(mode==='image'&&file){
       setImageStage('Качваме изображението')
       setUploadProgress(0)
@@ -133,7 +134,7 @@ export default function StudioApp(){
   }
   async function generate(){
     if(!config?.tiers.some(t=>t.id===tier)||!consent||busy||
-      (mode==='text'?!prompt.trim():!file))return
+      (mode==='text'?!validStudioPrompt(prompt):!file))return
     setBusy(true);setMessage('')
     try{
       if(!pending.current)pending.current={project:await createProject(),key:crypto.randomUUID()}
@@ -181,26 +182,35 @@ export default function StudioApp(){
     void tick()
     return()=>{controller.abort();if(timer)clearTimeout(timer)}
   },[selected,previewRevision])
+  const previewCache=useRef<{id:string|null;buffer:ArrayBuffer}|null>(null)
+  useEffect(()=>{previewCache.current=null;return()=>{previewCache.current=null}},[selected])
   const loadPreview=useCallback(async(signal:AbortSignal)=>{
+    if(previewCache.current?.id===selected)return previewCache.current.buffer
     const file=await json('/api/studio/generations/'+selected+'/file?name=glb',{signal})
     const url=await resultUrl(file,signal)
     try{
       const response=await fetch(url,{signal,credentials:url.startsWith('/api/studio/')?'same-origin':'omit',referrerPolicy:'no-referrer'})
-      if(!response.ok||Number(response.headers.get('content-length')??0)>STUDIO_GLB_LIMIT)throw new Error('GLB unavailable')
+      const declared=Number(response.headers.get('content-length')??0)
+      if(!response.ok||!Number.isSafeInteger(declared)||declared<0||declared>STUDIO_PREVIEW_LIMIT)throw new Error('GLB unavailable')
       const reader=response.body?.getReader()
       if(!reader)throw new Error('GLB unavailable')
       const chunks:Uint8Array<ArrayBuffer>[]=[]
+      const target=declared?new Uint8Array(declared):null
       let size=0
       try{
         while(true){
           const {done,value}=await reader.read()
           if(done)break
+          if(size+value.byteLength>(declared||STUDIO_PREVIEW_LIMIT)){void reader.cancel();throw new Error('GLB too large')}
+          if(target)target.set(value,size)
+          else chunks.push(value)
           size+=value.byteLength
-          if(size>STUDIO_GLB_LIMIT){await reader.cancel();throw new Error('GLB too large')}
-          chunks.push(value)
         }
       }finally{reader.releaseLock()}
-      return new Blob(chunks).arrayBuffer()
+      if(declared&&size!==declared)throw new Error('Incomplete GLB')
+      const buffer=target?target.buffer:await new Blob(chunks).arrayBuffer()
+      if(!signal.aborted)previewCache.current={id:selected,buffer}
+      return buffer
     }finally{if(url.startsWith('blob:'))URL.revokeObjectURL(url)}
   },[selected])
   async function download(id:string,name:string){
@@ -249,8 +259,10 @@ export default function StudioApp(){
         <div className="flex items-center gap-2"><SlidersHorizontal size={19} className="text-gold"/><h2 className="text-xl font-semibold">Настройки</h2></div>
         <div className="grid grid-cols-2 gap-2 rounded-xl bg-subtle p-1">{(['text','image'] as const).map(m=><button type="button" key={m} aria-pressed={mode===m} className={'flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium '+(mode===m?'bg-white text-gold shadow-sm':'text-muted hover:text-ink')}
           onClick={()=>{changed();setMode(m)}}>{m==='text'?<Type size={17}/>:<ImagePlus size={17}/>} {m==='text'?'Текст към 3D':'Изображение към 3D'}</button>)}</div>
-        {mode==='text'?<label className="block space-y-2 text-sm font-medium">Описание<textarea className={field} rows={5} maxLength={800} placeholder="Опиши формата и детайлите на модела…" value={prompt}
-          onChange={e=>{changed();setPrompt(e.target.value)}} /></label>:
+        {mode==='text'?<label className="block space-y-2 text-sm font-medium">Описание<textarea className={field} rows={5} aria-invalid={prompt.length>STUDIO_PROMPT_LIMIT} placeholder="Опиши формата и детайлите на модела…" value={prompt}
+          onChange={e=>{changed();setPrompt(e.target.value)}} />
+          <span className={prompt.length>STUDIO_PROMPT_LIMIT?'block text-red-700':'block text-muted'} aria-live="polite">
+            {prompt.length} / {STUDIO_PROMPT_LIMIT} символа{prompt.length>STUDIO_PROMPT_LIMIT?' · Съкрати описанието, за да продължиш.':''}</span></label>:
           <div className={'space-y-3 rounded-xl border-2 border-dashed p-4 '+(dragging?'border-gold bg-[#f7f2ff]':'border-line')}
             onDragOver={e=>{e.preventDefault();setDragging(true)}} onDragLeave={()=>setDragging(false)}
             onDrop={e=>{e.preventDefault();setDragging(false);choose(e.dataTransfer.files[0])}}>
@@ -282,7 +294,7 @@ export default function StudioApp(){
         {config?.privilege&&<p className="text-sm text-muted">Разрешени тарифи: {config.privilege.tiers.join(', ')} · Без плащане с предоставеното право</p>}
           {!config?.canGenerateDirect&&price!=null&&<p className="text-sm font-medium">Крайна цена {money(price)}</p>}
         {!enabled&&<p className="text-sm text-muted">Генерирането е изключено или не е конфигурирано за този режим.</p>}
-        <button type="button" className={primary+' w-full'} disabled={!signedIn||!enabled||!consent||busy||(mode==='text'?!prompt.trim():!file)} onClick={()=>void generate()}>{config?.canGenerateDirect?<Sparkles size={17}/>:<CreditCard size={17}/>} {busy?(imageStage||'Подготовка…'):config?.canGenerateDirect?'Генерирай модел':'Продължи към плащане'} {!config?.canGenerateDirect&&<ArrowRight size={16}/>}</button>
+        <button type="button" className={primary+' w-full'} disabled={!signedIn||!enabled||!consent||busy||(mode==='text'?!validStudioPrompt(prompt):!file)} onClick={()=>void generate()}>{config?.canGenerateDirect?<Sparkles size={17}/>:<CreditCard size={17}/>} {busy?(imageStage||'Подготовка…'):config?.canGenerateDirect?'Генерирай модел':'Продължи към плащане'} {!config?.canGenerateDirect&&<ArrowRight size={16}/>}</button>
         {!signedIn&&<Link className={btn} href="/login?redirectTo=/studio">Вход</Link>}
     <section className="min-w-0 space-y-3 rounded-xl border border-line p-3"><h2 className="flex items-center gap-2 text-base font-semibold"><History size={20} className="text-gold"/> История на генерациите</h2>
       {!config?.generations.length&&<p className="text-sm text-muted">Няма достъпни генерации.</p>}

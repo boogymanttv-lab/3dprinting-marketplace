@@ -3,6 +3,7 @@ import { useEffect,useRef,useState } from 'react'
 import HolographicStage from './HolographicStage'
 import styles from './holographic.module.css'
 import { validateGlb } from '@/lib/studio/glb'
+import { previewTextures } from '@/lib/studio/preview-textures'
 type View='iso'|'front'|'side'|'top'
 type Controls={update:(view:View,wire:boolean,textures:boolean)=>void;reset:()=>void}
 const button='rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50'
@@ -41,7 +42,15 @@ export default function MeshViewer({loadPreview}:{loadPreview:(signal:AbortSigna
         try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'})}
         catch{setFailure(true);setState('Интерактивният преглед изисква WebGL. Можеш да изтеглиш модела.');return}
         const releaseRenderer=()=>{renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove()}
-        cleanup=releaseRenderer
+        const loader=new GLTFLoader(managerForPreview())
+        function managerForPreview(){
+          const manager=new THREE.LoadingManager()
+          manager.setURLModifier(u=>{if(!/^(blob:|data:)/i.test(u))throw new Error('Външен ресурс.');return u})
+          return manager
+        }
+        const preview=previewTextures(loader,bitmap=>new THREE.Texture(bitmap),Math.max(1,Math.min(
+          renderer.capabilities.maxTextureSize,window.innerWidth<768?2048:4096)))
+        cleanup=()=>{preview.dispose();releaseRenderer()}
         let buffer:ArrayBuffer
         try{buffer=await loadPreview(AbortSignal.any([controller.signal,AbortSignal.timeout(90000)]))}
         catch(error){
@@ -58,19 +67,18 @@ export default function MeshViewer({loadPreview}:{loadPreview:(signal:AbortSigna
         }
         if(disposed)return
         validateGlb(buffer)
-        const manager=new THREE.LoadingManager()
-        manager.setURLModifier(u=>{if(!/^(blob:|data:)/i.test(u))throw new Error('Външен ресурс.');return u})
         let parseAbandoned=false
         let parseTimer:ReturnType<typeof setTimeout>|undefined
-        const parsing=new GLTFLoader(manager).parseAsync(buffer,'').then(result=>{
+        const parsing=loader.parseAsync(buffer,'').then(result=>{
           if(parseAbandoned)disposeModel(result.scene)
           return result
         })
         const gltf=await Promise.race([parsing,new Promise<never>((_,reject)=>{
-          parseTimer=setTimeout(()=>{parseAbandoned=true;reject(new Error('GLB parse timed out'))},45000)
+          parseTimer=setTimeout(()=>{parseAbandoned=true;reject(new Error('GLB parse timed out'))},90000)
         })]).finally(()=>clearTimeout(parseTimer))
+        if(preview.hasFailed()){disposeModel(gltf.scene);throw new Error('Texture decoding failed')}
         if(disposed||!host.current){disposeModel(gltf.scene);return}
-        cleanup=()=>{disposeModel(gltf.scene);releaseRenderer()}
+        cleanup=()=>{disposeModel(gltf.scene);preview.dispose();releaseRenderer()}
         const scene=new THREE.Scene();scene.background=new THREE.Color(0xebe8f6)
         const root=new THREE.Group(),box=new THREE.Box3().setFromObject(gltf.scene),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3())
         const radius=size.length()/2
@@ -167,7 +175,7 @@ export default function MeshViewer({loadPreview}:{loadPreview:(signal:AbortSigna
           motion.removeEventListener('change',stopMotion);document.removeEventListener('visibilitychange',visibility)
           renderer.domElement.removeEventListener('webglcontextlost',contextLost)
           for(const [mesh,material] of original)mesh.material=material
-          hologram.dispose();disposeModel(gltf.scene,maps.values());releaseRenderer()
+          hologram.dispose();disposeModel(gltf.scene,maps.values());preview.dispose();releaseRenderer()
         }
         resize();update(current.current.view,current.current.wire,current.current.textures)
         if(intro&&!document.hidden)frame=requestAnimationFrame(animate)
