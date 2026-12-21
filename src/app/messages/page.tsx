@@ -2,7 +2,7 @@
 import { NOTIFICATION_REFRESH } from '@/components/nav/NotificationActions'
 import { SUPPORT_EMAIL } from '@/lib/support'
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { formatRelativeTime, formatDate } from '@/lib/utils'
@@ -69,7 +69,19 @@ function MessagesContent() {
   const [readError, setReadError] = useState(false)
   const [sendError, setSendError] = useState(false)
   const [receipt, setReceipt] = useState<MessageReceipt | null>(null)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const messagePanelRef = useRef<HTMLDivElement>(null)
+  const openedConversation = useRef<string | null>(null)
+  const stickToBottom = useRef(true)
+
+  useLayoutEffect(() => {
+    const id = activeConv?.id ?? null
+    if (openedConversation.current !== id) {
+      openedConversation.current = id
+      stickToBottom.current = true
+    }
+    const panel = messagePanelRef.current
+    if (id && panel && stickToBottom.current) panel.scrollTop = panel.scrollHeight
+  }, [activeConv?.id, messages])
 
   async function loadConversations(uid: string, sid?: string, autoOpen = true) {
     let q = supabase
@@ -174,7 +186,6 @@ function MessagesContent() {
         }
         // A refresh started before a successful send must not remove that message.
         setMessages(current => mergeMessages(current.filter(m => m.conversation_id === id), data))
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
         if (snapshot && activeConv && document.visibilityState === 'visible') await markRead({ ...activeConv, ...snapshot }, true)
       } finally {
         running = false
@@ -229,10 +240,10 @@ function MessagesContent() {
     }
 
     // Display the confirmed insert immediately, even if Realtime is delayed.
+    stickToBottom.current = true
     setMessages(current => mergeMessages(current, [sent as Message]))
     setReceipt(null)
     setNewMsg('')
-    requestAnimationFrame(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }))
     const sentAt = sent.created_at
     setActiveConv(current => current?.id === activeConv.id ? { ...current, last_message: sent.content, last_message_at: sentAt } : current)
     setConversations(current => current.map(conv => conv.id === activeConv.id ? { ...conv, last_message: sent.content, last_message_at: sentAt } : conv))
@@ -363,7 +374,11 @@ function MessagesContent() {
               </a>
             </header>
 
-            <div className="flex-1 space-y-3 overflow-y-auto bg-subtle/50 p-4">
+            <div ref={messagePanelRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-subtle/50 p-4"
+              onScroll={e => {
+                const panel = e.currentTarget
+                stickToBottom.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 80
+              }}>
               {visibleMessages.length === 0 && <p className="py-10 text-center text-sm text-muted">Напиши първото съобщение.</p>}
               {visibleMessages.map(msg => {
                 const isMe = msg.sender_id === user?.id
@@ -377,7 +392,6 @@ function MessagesContent() {
                   </div>
                 )
               })}
-              <div ref={messagesEndRef} />
             </div>
 
             {sendError && <p role="alert" className="px-3 pt-2 text-sm text-danger">Съобщението не беше изпратено. Опитай отново.</p>}
