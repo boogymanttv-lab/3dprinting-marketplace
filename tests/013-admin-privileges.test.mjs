@@ -133,6 +133,19 @@ test('administrative privileges preserve base rights and restrict mutations', as
     await assert.rejects(db.query('select studio_privilege_reserve($1,$2,$3,$4,$5::text[])',
       [owner,project,key4,'ultra',['glb']]),/studio_privilege/)
     await assert.rejects(grant(owner,'ai',{limit_mode:'global_only',tiers:['standard']}),/forbidden/)
+    await db.exec(await readFile('supabase/production/013-05-ai-privilege-generation-count.sql','utf8'))
+    await db.query("update admin_privileges set revoked_at=now() where kind='ai' and revoked_at is null")
+    await db.query("update studio_provider_settings set daily_cents=100000")
+    await assert.rejects(grant(actor,'ai',{limit_mode:'count_limited',count:0,tiers:['standard']}),/ai/)
+    const limited=(await grant(actor,'ai',{limit_mode:'count_limited',count:1,tiers:['standard']})).rows[0].id
+    const limitedConfig=(await db.query('select config from admin_privileges where id=$1',[limited])).rows[0].config
+    assert.equal(limitedConfig.count,1)
+    assert.equal(limitedConfig.daily,undefined)
+    assert.equal((await reserve(key4)).created,true)
+    assert.equal((await reserve(key4)).created,false)
+    await assert.rejects(reserve('00000000-0000-4000-8000-000000000012'),/studio_privilege_limit/)
+    await db.query("update studio_operations set state='failed',provider_status='FAILED',consumed_credits=0 where admin_privilege_id=$1",[limited])
+    assert.equal((await reserve('00000000-0000-4000-8000-000000000012')).created,true)
     const rights=(await db.query("select has_table_privilege('authenticated','admin_privileges','insert') writable, has_function_privilege('authenticated','admin_privilege_manage(uuid,uuid,uuid,text,jsonb,timestamptz,timestamptz,text,uuid,boolean)','execute') executable")).rows[0]
     assert.equal(rights.writable,false);assert.equal(rights.executable,false)
   } finally { await db.close() }

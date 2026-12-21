@@ -19,6 +19,7 @@ export default function PrivilegeManager({privileges,history,initialOwner,timest
  const [query,setQuery]=useState(''),[results,setResults]=useState<Account[]>([]),[account,setAccount]=useState<Account|null>(null)
  const [shop,setShop]=useState(''),[kind,setKind]=useState('plan'),[value,setValue]=useState('build')
  const [tiers,setTiers]=useState(['standard','premium','ultra']),[start,setStart]=useState(''),[end,setEnd]=useState(''),[forever,setForever]=useState(true)
+ const [generationCount,setGenerationCount]=useState('')
  const [reason,setReason]=useState(''),[editing,setEditing]=useState<Grant|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
  const [slot,setSlot]=useState('home_listings'),[listing,setListing]=useState(''),[listingQuery,setListingQuery]=useState('')
  const [listings,setListings]=useState<{id:string;title:string}[]>([]),[adTitle,setAdTitle]=useState(''),[target,setTarget]=useState(''),[image,setImage]=useState<File|null>(null)
@@ -64,6 +65,7 @@ export default function PrivilegeManager({privileges,history,initialOwner,timest
  function reset(){
    lookupVersion.current++;setEditing(null);setAccount(null);setQuery('');setResults([]);setShop('');setKind('plan');setValue('build')
    setStart(localInput(new Date()));setEnd('');setForever(true);setReason('');setTiers(['standard','premium','ultra'])
+   setGenerationCount('')
    setListing('');setListingQuery('');setAdTitle('');setTarget('');setImage(null);draftId.current=null
  }
  async function edit(g:Grant){
@@ -77,7 +79,7 @@ export default function PrivilegeManager({privileges,history,initialOwner,timest
      choose(u,g.shop_id);setEditing(g);setKind(g.kind);setReason(g.reason)
      setStart(localInput(new Date(g.starts_at)));setEnd(g.ends_at?localInput(new Date(g.ends_at)):'');setForever(!g.ends_at)
      setValue(String(g.config.plan??g.config.limit??(typeof g.config.bps==='number'?g.config.bps/100:undefined)??g.config.campaign??''))
-     if(g.kind==='ai')setTiers(g.config.tiers as string[])
+     if(g.kind==='ai'){setTiers(g.config.tiers as string[]);setGenerationCount(typeof g.config.count==='number'?String(g.config.count):'')}
      document.getElementById('privilege-form')?.scrollIntoView()
    }catch(e){setMessage((e as Error).message)}finally{setBusy(false)}
  }
@@ -101,7 +103,8 @@ export default function PrivilegeManager({privileges,history,initialOwner,timest
        campaign=d.id
      }
      const config=kind==='plan'?{plan:value}:kind==='listing_limit'?{limit:Number(value)}:kind==='commission'?{bps:Math.round(Number(value)*100)}:
-       kind==='ad'?{campaign}:editing?.kind==='ai'&&editing.config.limit_mode!=='global_only'?{...editing.config,tiers}:{limit_mode:'global_only',tiers}
+       kind==='ad'?{campaign}:editing?.kind==='ai'&&!['global_only','count_limited'].includes(String(editing.config.limit_mode))?{...editing.config,tiers,count:generationCount?Number(generationCount):null}:
+       generationCount?{limit_mode:'count_limited',count:Number(generationCount),tiers}:{limit_mode:'global_only',tiers}
      const body=revoke?{owner:revoke.owner_id,shop:revoke.shop_id,kind:revoke.kind,config:revoke.config,start:revoke.starts_at,end:revoke.ends_at,reason:revokeReason,id:revoke.id,revoke:true}:
        {owner:account?.id,shop:kind==='ai'&&!editing?null:shop||null,kind,config,start:new Date(start).toISOString(),end:forever&&kind!=='ad'?null:new Date(end).toISOString(),reason,id:editing?.id}
      const r=await fetch('/api/admin/privileges',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -118,7 +121,7 @@ export default function PrivilegeManager({privileges,history,initialOwner,timest
  {!account&&results.map(u=><button type="button" className={button} key={u.id} onClick={()=>choose(u)}>{u.name||u.email} · {u.email}</button>)}
  {account&&<p className="rounded border border-line p-2 text-sm">{account.name||account.email} · {account.email}<br/>Магазини: {account.shops.map(s=>s.name).join(', ')||'Няма'}</p>}
  <label>Тип<select className={field} value={kind} disabled={!!editing} onChange={e=>{
-   setKind(e.target.value);setValue(e.target.value==='plan'?'build':'');setForever(e.target.value!=='ad')
+   setKind(e.target.value);setValue(e.target.value==='plan'?'build':'');setForever(e.target.value!=='ad');setGenerationCount('')
    setShop(e.target.value==='ai'?'':account?.shops.length===1?account.shops[0].id:'');draftId.current=null
  }}>{Object.entries(labels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
  {needsShop&&account&&<label>Магазин<select className={field} required value={shop} disabled={!!editing} onChange={e=>{setShop(e.target.value);setListing('');setListings([]);draftId.current=null}}>
@@ -133,7 +136,9 @@ export default function PrivilegeManager({privileges,history,initialOwner,timest
  </div>
  {kind!=='ad'&&<label><input type="checkbox" checked={forever} onChange={e=>setForever(e.target.checked)}/> Безсрочно</label>}
  {kind==='ai'&&<fieldset><legend>Тарифи</legend>{Object.entries(tierNames).map(([t,label])=><label key={t} className="mr-3"><input type="checkbox" checked={tiers.includes(t)} onChange={e=>setTiers(e.target.checked?[...tiers,t]:tiers.filter(x=>x!==t))}/> {label}</label>)}
- {editing&&editing.config.limit_mode!=='global_only'&&<p className="text-sm">Съществуващите индивидуални лимити се запазват.</p>}</fieldset>}
+ <label className="mt-3 block">Общ брой генерации<input type="number" min="1" max="999999" step="1" className={field} placeholder="Без индивидуален лимит" value={generationCount} onChange={e=>setGenerationCount(e.target.value)}/></label>
+ <p className="text-sm text-muted">Остави празно за неограничен брой в рамките на глобалните защити.</p>
+ {editing&&!['global_only','count_limited'].includes(String(editing.config.limit_mode))&&<p className="text-sm">Другите съществуващи индивидуални лимити се запазват.</p>}</fieldset>}
  {kind==='ad'&&!editing&&<div className="space-y-3">
  <label>Позиция<select className={field} value={slot} onChange={e=>{setSlot(e.target.value);setListing('');draftId.current=null}}>{['home_listings','home_shops','home_left','home_right','catalog_listings','catalog_banner','stores_shops'].map(x=><option key={x}>{x}</option>)}</select></label>
  <label>Заглавие<input required minLength={3} maxLength={80} className={field} value={adTitle} onChange={e=>setAdTitle(e.target.value)}/></label>
