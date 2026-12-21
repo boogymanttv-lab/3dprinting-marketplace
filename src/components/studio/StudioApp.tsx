@@ -19,6 +19,13 @@ const LegacyViewer=dynamic(()=>import('./StudioViewer'),{ssr:false})
 type Project={id:string;title:string;description:string;mode:string;ext:string|null;state:string}
 type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];sizes:Record<string,number>;partial:boolean;created:string;stage:string;recoverable:boolean;expiresAt?:number|null;tier?:string|null;title?:string|null;mode?:string|null;favorite?:boolean;geometry?:string|null;textureResolution?:string|null;pbr?:boolean;finishedAt?:number|null}
 type Config={privilege?:{remaining:number|null;expires:string|null;tiers:string[]}|null;canGenerateDirect:boolean;tiers:Tier[];purchases:Purchase[];generations:Generation[]}
+function HistoryThumbnail({id,local,ready}:{id:string;local?:string;ready:boolean}){
+  const [failed,setFailed]=useState(false)
+  if(!ready||failed&&!local)return <Box size={22}/>
+  return <Image unoptimized loading="lazy" width={52} height={52}
+    src={local??'/api/studio/generations/'+id+'/thumbnail'} alt=""
+    onError={()=>setFailed(true)} className="size-full rounded-lg object-cover"/>
+}
 const field='w-full rounded-xl border border-line bg-white px-3 py-3 text-sm focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20'
 const btn='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium hover:border-gold hover:text-gold disabled:opacity-50'
 async function json(url:string,init?:RequestInit){
@@ -370,7 +377,7 @@ export default function StudioApp(){
             const project=projects.find(p=>p.id===g.project)
             return <article key={g.id} className={styles.historyCard+(selected===g.id?' '+styles.selected:'')}>
               <button type="button" className={styles.thumb} aria-label="Преглед на модела" onClick={()=>selectGeneration(g.id)}>
-                {thumbs[g.id]?<Image unoptimized width={52} height={52} src={thumbs[g.id]} alt="" className="size-full rounded-lg object-cover"/>:<Box size={22}/>}
+                <HistoryThumbnail key={g.id} id={g.id} local={thumbs[g.id]} ready={g.stage==='ready'}/>
               </button>
               <div className="min-w-0 flex-1">
                 <button type="button" className="block max-w-full truncate text-left text-xs font-semibold" onClick={()=>selectGeneration(g.id)}>{g.title??project?.title??'Проект'}</button>

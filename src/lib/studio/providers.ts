@@ -3,8 +3,8 @@ import { timingSafeEqual } from 'node:crypto'
 import { DEFAULT_MESHY_OPTIONS,parseMeshyOptions,type MeshyOptions } from './meshy-options'
 import { validStudioPrompt } from './prompt'
 
-export type ProviderTask = {id:string;status:'PENDING'|'IN_PROGRESS'|'SUCCEEDED'|'FAILED'|'CANCELED';progress:number;consumed_credits?:number|null;expires_at?:number;finished_at?:number;
-  output?:{model_urls?:Record<string,string>;texture_urls?:Record<string,string|null>[]};model_urls?:Record<string,string>;texture_urls?:Record<string,string|null>[]}
+export type ProviderTask = {id:string;status:'PENDING'|'IN_PROGRESS'|'SUCCEEDED'|'FAILED'|'CANCELED';progress:number;consumed_credits?:number|null;expires_at?:number;finished_at?:number;thumbnail_url?:string|null;
+  output?:{model_urls?:Record<string,string>;texture_urls?:Record<string,string|null>[];thumbnail_url?:string|null};model_urls?:Record<string,string>;texture_urls?:Record<string,string|null>[]}
 export type GenerationInput = {kind:'text';prompt:string}|{kind:'image';imageDataUri:string}
 export interface ModelProvider {
   create(input:GenerationInput,authorization:{paidAndReserved:true}|{adminAndReserved:true},options?:MeshyOptions):Promise<ProviderTask>
