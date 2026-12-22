@@ -2,8 +2,9 @@ import 'server-only'
 import { timingSafeEqual } from 'node:crypto'
 import { DEFAULT_MESHY_OPTIONS,parseMeshyOptions,type MeshyOptions } from './meshy-options'
 import { validStudioPrompt } from './prompt'
+import { providerFailure } from './errors'
 
-export type ProviderTask = {id:string;status:'PENDING'|'IN_PROGRESS'|'SUCCEEDED'|'FAILED'|'CANCELED';progress:number;consumed_credits?:number|null;expires_at?:number;finished_at?:number;thumbnail_url?:string|null;
+export type ProviderTask = {id:string;status:'PENDING'|'IN_PROGRESS'|'SUCCEEDED'|'FAILED'|'CANCELED';progress:number;consumed_credits?:number|null;expires_at?:number;finished_at?:number;thumbnail_url?:string|null;task_error?:{code?:string|null;type?:string|null}|null;
   output?:{model_urls?:Record<string,string>;texture_urls?:Record<string,string|null>[];thumbnail_url?:string|null};model_urls?:Record<string,string>;texture_urls?:Record<string,string|null>[]}
 export type GenerationInput = {kind:'text';prompt:string}|{kind:'image';imageDataUri:string}
 export interface ModelProvider {
@@ -11,7 +12,9 @@ export interface ModelProvider {
   get(id:string):Promise<ProviderTask>
   cancelPending(id:string):Promise<void>
 }
-export class ProviderRejected extends Error {}
+export class ProviderRejected extends Error {
+  constructor(public failure=providerFailure(null),public status=0){super('Provider rejected request')}
+}
 const base='https://api.meshy.ai/openapi'
 const taskId=/^[a-zA-Z0-9_-]{1,128}$/
 function task(value:unknown):ProviderTask {
@@ -31,7 +34,10 @@ async function call(path:string,method:'GET'|'POST'|'DELETE',body?:object):Promi
     const r=await fetch(base+path,{method,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
       body:body?JSON.stringify(body):undefined,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)})
     if(r.ok)return method==='DELETE'?null:r.json()
-    if(method==='POST'&&[400,401,402,403,404,422,429].includes(r.status))throw new ProviderRejected('Provider rejected request')
+    if(method==='POST'&&[400,401,402,403,404,422,429].includes(r.status)){
+      const error=await r.json().catch(()=>null)
+      throw new ProviderRejected(providerFailure(error),r.status)
+    }
     if(i===attempts-1||!(r.status===429||r.status>=500))throw new Error('Provider request failed')
     await new Promise(resolve=>setTimeout(resolve,300*(i+1)))
   }

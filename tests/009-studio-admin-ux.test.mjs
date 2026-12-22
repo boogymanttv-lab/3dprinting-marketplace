@@ -9,10 +9,11 @@ import { PGlite } from '@electric-sql/pglite'
 const require=createRequire(import.meta.url)
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8')
 const prompt=compile(await read('src/lib/studio/prompt.ts'))
+const errors=compile(await read('src/lib/studio/errors.ts'))
 function compile(source,modules={},env={},globals={}){
   const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText
   const mod={exports:{}}
-  vm.runInNewContext(js,{module:mod,exports:mod.exports,require:n=>n==='./prompt'?prompt:n in modules?modules[n]:require(n),
+  vm.runInNewContext(js,{module:mod,exports:mod.exports,require:n=>n==='./prompt'?prompt:n==='./errors'?errors:n in modules?modules[n]:require(n),
     process:{env},Buffer,URL,Number,Error,Promise,Uint8Array,AbortSignal,setTimeout,...globals})
   return mod.exports
 }

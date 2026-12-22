@@ -4,6 +4,7 @@ import { meshy,type GenerationInput,type ProviderTask } from './providers'
 import { parseMeshyOptions,type MeshyOptions } from './meshy-options'
 import { studioUsage } from './finance'
 import { loadStudioImage } from './image-storage'
+import { providerFailure,failureCategory,failureFinance } from './errors'
 
 export const generationEnabled = () => process.env.MESHY_STUDIO_GENERATION_ENABLED==='true' && process.env.STUDIO_PROVIDER_TERMS_CONFIRMED==='true' && Boolean(process.env.MESHY_API_KEY)
 
@@ -48,7 +49,7 @@ async function applyTask(id:string,owner:string,t:ProviderTask,options:MeshyOpti
   const costPatch=costOp?.actual_cost_micros == null &&
     (costOp?.consumed_credits == null || costOp.consumed_credits === usage.consumed_credits) ? usage : {}
   if(t.status==='FAILED'||t.status==='CANCELED'){
-    const {error}=await admin.from('studio_operations').update({state:'failed',provider_status:t.status,provider_progress:t.progress,...costPatch})
+    const {error}=await admin.from('studio_operations').update({state:'failed',provider_status:t.status,provider_progress:t.progress,...providerFailure(t.task_error),...costPatch})
       .eq('id',id).eq('state','running').eq('result_claimed',false).or('provider_status.is.null,provider_status.neq.SUCCEEDED')
     if(error)throw new Error('update')
     return
@@ -87,7 +88,7 @@ export async function cancelGeneration(id:string,owner:string){
 }
 export async function generationView(owner:string,id?:string,before?:string){
   const admin=createAdminClient()
-  let q=admin.from('studio_operations').select('id,project_id,state,provider_status,provider_progress,result_files,result_sizes,result_unavailable,consumed_credits,created_at,generation_options,administrative,result_claimed,result_claimed_at')
+  let q=admin.from('studio_operations').select('id,project_id,state,provider_status,provider_progress,result_files,result_sizes,result_unavailable,consumed_credits,created_at,generation_options,administrative,result_claimed,result_claimed_at,provider_error_code,provider_error_type')
     .eq('owner_id',owner).not('generation_options','is',null).is('deleted_at',null)
   if(id)q=q.eq('id',id)
   else if(before)q=q.lt('created_at',before)
@@ -97,6 +98,9 @@ export async function generationView(owner:string,id?:string,before?:string){
   const {data:projects}=projectIds.length?await admin.from('studio_projects').select('id,title,mode,settings')
     .eq('owner_id',owner).in('id',projectIds):{data:[]}
   const byId=new Map((projects??[]).map(p=>[p.id,p]))
+  const {data:payments,error:paymentError}=projectIds.length?await admin.from('studio_purchases')
+    .select('operation_id,state,paid_at,refunded_cents,price_cents,refund_status').eq('owner_id',owner).in('operation_id',(data??[]).map(o=>o.id)):{data:[],error:null}
+  const byOperation=new Map((payments??[]).map(p=>[p.operation_id,p]))
   return (data??[]).map(o=>{
     const project=byId.get(o.project_id)
     const options=parseMeshyOptions(o.generation_options)
@@ -105,7 +109,9 @@ export async function generationView(owner:string,id?:string,before?:string){
     const files=o.state==='succeeded'?Object.entries(o.result_files??{})
       .filter(([name,path])=>!name.includes('.part.')&&(!providerExpired||!String(path).startsWith('provider:'))).map(([name])=>name):[]
     const hasProvider=files.some(name=>String(o.result_files?.[name]).startsWith('provider:'))
-    return {id:o.id,project:o.project_id,state:o.state,status:o.provider_status,progress:o.provider_progress,
+      return {id:o.id,project:o.project_id,state:o.state,status:o.provider_status,progress:o.provider_progress,
+        failure:o.state==='failed'&&!recoverableStudioResult(o)?failureCategory(o.provider_error_code,o.provider_error_type):null,
+        finance:o.state==='failed'?failureFinance({credits:o.consumed_credits,administrative:o.administrative,purchase:byOperation.get(o.id),purchaseLookupOk:!paymentError}):[],
       tier:o.generation_options?.tier??null,title:project?.title??null,mode:project?.mode??null,
       favorite:project?.settings?.studio_favorite===true,geometry:options?.resolution??null,
       textureResolution:options?.texture?options.textureResolution:null,pbr:options?.texture??false,

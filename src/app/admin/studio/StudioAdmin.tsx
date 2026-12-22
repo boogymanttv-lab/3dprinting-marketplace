@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { MESHY_MODELS } from '@/lib/studio/meshy-options'
 type Settings={credit_unit_cost_micros:number|null;enabled:boolean;budget_cents:number;daily_cents:number;monthly_cents:number;price_cents:number|null;provider_cost_cents:number|null;
   allowed_modes:string[];allowed_models:string[];user_daily_limit:number;max_concurrent:number}
-type Op={id:string;state:string;provider_progress:number|null;price_cents:number|null;cost_cents:number|null;reserved_cents:number|null;
+type Op={id:string;owner_id:string;mode:string|null;tier:string|null;promptLength:number|null;provider_error_code:string|null;provider_error_type:string|null;payment:string;refund:string|null;budgetState:string;state:string;provider_progress:number|null;price_cents:number|null;cost_cents:number|null;reserved_cents:number|null;
   consumed_credits:number|null;administrative:boolean;actual_cost_micros:number|null;provider_task:string|null;created_at:string}
 type Usage={counts:Record<string,number>;reserved_cents:number;consumed_credits:number;unknown:number}
 const field='mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm focus:border-gold focus:outline-none'
@@ -44,9 +44,16 @@ export default function StudioAdmin({settings,operations,usage,legacy}:{settings
         <p className="text-sm">Резервиран прогнозен разход {usage.reserved_cents} ct · отчетени Meshy кредити {usage.consumed_credits} · Неясни {usage.unknown}</p>
         <p className="text-sm text-muted">Разходът по операции се изчислява от отчетените кредити и потвърдената единична цена; при липса остава неизвестен.</p></>:<p>Агрегатите са недостъпни.</p>}
     </section>
-    <section className="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-sm"><h2 className="text-xl font-semibold">Последни операции</h2>{operations.map(o=><p key={o.id} className="rounded-lg bg-subtle p-3 text-sm">
-      {o.administrative?'Административна генерация · ':''}{o.state} · {o.provider_progress??'—'}% · резерв {o.reserved_cents??'—'} ct · кредити {o.consumed_credits??'—'}{o.actual_cost_micros!=null?' · разход '+(o.actual_cost_micros/1000000).toFixed(6)+' EUR':''}{o.state==='running'&&!o.provider_task?' · изисква сверяване':''}
-    </p>)}</section>
+    <section className="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-sm"><h2 className="text-xl font-semibold">Последни операции</h2>{operations.map(o=><details key={o.id} className="rounded-lg bg-subtle p-3 text-sm">
+      <summary className="cursor-pointer">{o.administrative?'Административна генерация · ':''}{o.state} · {o.tier??'—'} · {o.provider_progress??'—'}%</summary>
+      <div className="mt-2 grid gap-1 break-all sm:grid-cols-2">
+        <span>Операция {o.id}</span><span>Потребител {o.owner_id}</span><span>Дата {o.created_at}</span>
+        <span>Тип {o.mode??'—'} · знаци {o.promptLength??'—'}</span><span>Код {o.provider_error_code??'—'} · {o.provider_error_type??'—'}</span>
+        <span>Плащане {o.payment} · възстановяване {o.refund??'—'}</span><span>Резерв {o.reserved_cents??'—'} ct · {o.budgetState}</span>
+        <span>Кредити {o.consumed_credits??'—'} · разход {o.actual_cost_micros==null?'—':(o.actual_cost_micros/1000000).toFixed(6)+' EUR'}</span>
+        {o.state==='running'&&!o.provider_task&&<span>Изисква сверяване</span>}
+      </div>
+    </details>)}</section>
     <section className="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-sm"><h2 className="text-xl font-semibold">Модерация на запазени проекти</h2>{legacy.map(p=><div key={p.id} className="flex flex-wrap items-center gap-3 rounded-lg bg-subtle p-3 text-sm"><span className="flex-1">{p.title} · {p.moderation}</span>
       {(['approved','rejected'] as const).map(state=><button key={state} className="rounded-lg border border-line bg-white px-3 py-2 hover:border-gold" onClick={()=>void moderate(p.id,state)}>{state==='approved'?'Одобри':'Откажи'}</button>)}</div>)}</section>
   </section>

@@ -1,6 +1,13 @@
 import { studioContext,UUID,reply,readHead } from '@/lib/studio/server'
 import { binaryStlSizeOk,sniffUpload } from '@/lib/manufacturing/spec'
 import { loadStudioImage, StudioImageError } from '@/lib/studio/image-storage'
+export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}){
+  const c=await studioContext();if(!c)return reply({error:'Необходим е вход.'},401)
+  const {id}=await params;if(!UUID.test(id))return reply({error:'Недостъпно.'},404)
+  const {data:p}=await c.admin.from('studio_projects').select('mode,description,ext,title')
+    .eq('id',id).eq('owner_id',c.user.id).is('archived_at',null).maybeSingle()
+  return p?reply(p):reply({error:'Недостъпно.'},404)
+}
 export async function PATCH(request:Request,{params}:{params:Promise<{id:string}>}){
   const c=await studioContext();if(!c)return reply({error:'Необходим е вход.'},401)
   const {id}=await params;if(!UUID.test(id))return reply({error:'Недостъпно.'},404)

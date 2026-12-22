@@ -33,7 +33,7 @@ export async function adminGenerate(request:Request){
     return reply({error:'Входните данни са невалидни.'},400)
   }
   const {data:r,error}=await c.admin.rpc(delegated?'studio_privilege_reserve':'studio_admin_reserve',{p_owner:c.user.id,p_project:b.projectId,p_key:b.requestKey,p_tier:b.tier,p_formats:[...FORMATS]})
-  if(error||!r?.id)return reply({error:'Тарифата или бюджетът са недостъпни. Провери настройките в администрацията.'},409)
+    if(error||!r?.id)return reply({error:error?.message?.includes('studio_budget')?'Достигнат е глобален бюджетен лимит.':error?.message?.includes('studio_privilege_limit')?'Достигнат е лимитът на привилегията.':'Тарифата или бюджетът са недостъпни.'},409)
   // Retries return the existing operation. Only the atomic claimant may call the provider.
   const {data:claimed,error:ce}=await c.admin.rpc(delegated?'studio_privilege_claim':'studio_admin_claim',{p_id:r.id,p_owner:c.user.id})
   if(ce)return reply({error:'Провери историята преди нов опит.'},503)
@@ -49,7 +49,10 @@ export async function adminGenerate(request:Request){
     return reply({id:r.id})
   }catch(e){
     // A timeout may already have incurred cost; never repeat the POST.
-    if(e instanceof ProviderRejected)await c.admin.from('studio_operations').update({state:'failed'}).eq('id',r.id).eq('state','running')
+    if(e instanceof ProviderRejected){
+      await c.admin.from('studio_operations').update({state:'failed',...e.failure}).eq('id',r.id).eq('state','running').throwOnError()
+      return reply({id:r.id})
+    }
     return reply({error:'Заявката изисква проверка в историята. Не повтаряй генерирането.'},503)
   }
 }

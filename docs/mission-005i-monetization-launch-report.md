@@ -335,7 +335,7 @@ Read-only PostgREST извикванията за аудитория и стат
 | `PRINTINGBG_LIVE_PILOT_SHOPS`, `BILLING_LIFECYCLE`, `PLAN_NOTIFICATIONS`, `PLAN_TRANSITION` | не съществуват във Vercel — очаквано |
 | `PRINTINGBG_LIVE_BUILD_PRICE` | не съществува — очаквано, Build цена още няма |
 
-## 3. Stripe Live (само четене, акаунт `acct_1UmJusA0wL1SSeuB`)
+## 3. Stripe Live (само четене, акаунт `[заличена платежна референция]`)
 
 Използвано: съществуващият read-only скрипт `scripts/production-launch-readonly.ps1 -Mode stripe` (само GET). Не са отпечатвани ключове.
 
@@ -354,7 +354,7 @@ Read-only PostgREST извикванията за аудитория и стат
 
 ## 4. Точни действия в Stripe Dashboard (ПРЕДЛОЖЕНИЕ за 005I-B; не са изпълнени)
 
-Всички в Live режим на акаунта `acct_1UmJusA0wL1SSeuB`. Преди всяко създаване: провери в Products, че няма вече продукт „Build“ (скриптът търси само точното име).
+Всички в Live режим на акаунта `[заличена платежна референция]`. Преди всяко създаване: провери в Products, че няма вече продукт „Build“ (скриптът търси само точното име).
 
 1. **Build**: Product catalog → Add product → име „3DPrintingBG Build“, описание по желание; цена 4,99 EUR, recurring, monthly, standard pricing. Запиши `price_…`. Не създавай втора цена.
 2. **Pro → Build Pro**: редактирай името на `prod_Vnvux1oMGY90Xk` на „3DPrintingBG Build Pro“. Цената не се пипа, ID-тата остават. Вътрешният ID на плана остава `pro`.
@@ -521,7 +521,7 @@ BLOCKED / ръчно (собственикът):
 
 # 005I-B — Stripe Live Configuration
 
-**Състояние: Група 1 (каталог) ИЗПЪЛНЕНА на 2026-12-16 след одобрение на собственика („Ти през браузъра“), през Stripe Dashboard в built-in браузъра, влязъл от собственика. Групи 2 (webhook) и 3 (Vercel env) НЕ са изпълнени.** Първоначално: Причина: няма одобрение от собственика за групите Live промени, а наличният Stripe конектор е само към sandbox акаунта `acct_1UhCsLPRwYpkvvAO` (livemode=false). Не е искан и не е използван unrestricted ключ. Файлът се допълва след изпълнението от собственика (т. B9).
+**Състояние: Група 1 (каталог) ИЗПЪЛНЕНА на 2026-12-16 след одобрение на собственика („Ти през браузъра“), през Stripe Dashboard в built-in браузъра, влязъл от собственика. Групи 2 (webhook) и 3 (Vercel env) НЕ са изпълнени.** Първоначално: Причина: няма одобрение от собственика за групите Live промени, а наличният Stripe конектор е само към sandbox акаунта `[заличена платежна референция]` (livemode=false). Не е искан и не е използван unrestricted ключ. Файлът се допълва след изпълнението от собственика (т. B9).
 
 ## B1. Потвърден baseline (ФАКТ, 2026-12-16)
 
@@ -529,7 +529,7 @@ BLOCKED / ръчно (собственикът):
 |---|---|
 | Remote `main` | `ef0b55049fa88e46016ccbce104be841e2924ae1` — PASS |
 | Локален HEAD | `b190896` (005I-A отчетът, само локален commit, без push) |
-| Stripe акаунт | `acct_1UmJusA0wL1SSeuB`, livemode=true, BG, EUR — PASS |
+| Stripe акаунт | `[заличена платежна референция]`, livemode=true, BG, EUR — PASS |
 | Production deployment | `dpl_HmnzHSc4E2Q2yJnbwNZfmbRzrR4T`, непроменен — PASS |
 | Одобрени платени оферти | 0 — PASS |
 | Абонаменти | 0 — PASS |
@@ -554,7 +554,7 @@ BLOCKED / ръчно (собственикът):
 - Общо в Live: 3 продукта, 3 цени, 0 неактивни, без дубликати. `scripts/production-launch-readonly.ps1 -Mode stripe` показва по една валидна цена за Build/Pro/Business. Webhooks и destinations: не пипани (виж B4).
 - Забележка: Build е без описание (другите две имат български). По желание се добавя по-късно; не влияе на кода.
 
-Dashboard (Live, акаунт `acct_1UmJusA0wL1SSeuB`) → Product catalog:
+Dashboard (Live, акаунт `[заличена платежна референция]`) → Product catalog:
 
 1. **Add product**: име `3DPrintingBG Build`; описание по желание (напр. „До 10 активни обяви“). Без снимка/годишна цена.
 2. Pricing: Recurring, Standard pricing, **4,99 EUR**, Billing period **Monthly**, Per unit (licensed). Tax behavior: Unspecified. Запази. Без втора цена.
@@ -1003,7 +1003,7 @@ DAC7 (задължения, прагове, срок 31 януари, ДОПК);
 
 ## D11. Sandbox тест на правата (одобрен от собственика, 2026-12-16)
 
-**Само Sandbox** (`acct_1UhCsLPRwYpkvvAO`). Live ключът не е пипан.
+**Само Sandbox** (`[заличена платежна референция]`). Live ключът не е пипан.
 
 **Метод:** безвредни проби (несъществуващи ID-та, без промяна на данни) с Sandbox runtime ключа `rk_test_…brNm` (12 read / 4 write) преди и след промяна. Стойността на ключа не е показана или копирана; пробите четат ключа от локалния файл. Проверката за право се изпълнява преди търсенето на обекта, затова 403 означава липсващо право, а 400/404 — право налично.
 
@@ -1078,8 +1078,8 @@ DAC7 (задължения, прагове, срок 31 януари, ДОПК);
 
 ## D18. Контролиран тест А — известия за абонамент (одобрен, 2026-12-16)
 
-**Резултат: PASS.** Точно 1 имейл, до `wellecfx@gmail.com`.
-**Ход:** (1) `PRINTINGBG_EMAIL_ALLOWLIST=wellecfx@gmail.com` (Production) → dark deployment `dpl_B3pq5NuZi5…` → promotion; (2) `PRINTINGBG_PLAN_NOTIFICATIONS=true` → `dpl_6fKBr4EbF8…` → promotion; (3) ЕДИН ред `plan_notifications` (`grace_started`, dedupe `test-005i-d-controlled-email`) за магазина на акаунта на собственика (Production DB писане, 1 INSERT); (4) планираното `billing-lifecycle?task=notify` в 21:48 UTC го обработи: `email_state=sent`, 1 опит, без грешка; (5) **Resend:** един нов имейл „Предстоят промени в абонамента на магазина ти“, получател `wellecfx@gmail.com`, **Delivered**; нищо към други получатели.
+**Резултат: PASS.** Точно 1 имейл, до `[заличен адрес]`.
+**Ход:** (1) `PRINTINGBG_EMAIL_ALLOWLIST=[заличен адрес]` (Production) → dark deployment `dpl_B3pq5NuZi5…` → promotion; (2) `PRINTINGBG_PLAN_NOTIFICATIONS=true` → `dpl_6fKBr4EbF8…` → promotion; (3) ЕДИН ред `plan_notifications` (`grace_started`, dedupe `test-005i-d-controlled-email`) за магазина на акаунта на собственика (Production DB писане, 1 INSERT); (4) планираното `billing-lifecycle?task=notify` в 21:48 UTC го обработи: `email_state=sent`, 1 опит, без грешка; (5) **Resend:** един нов имейл „Предстоят промени в абонамента на магазина ти“, получател `[заличен адрес]`, **Delivered**; нищо към други получатели.
 **Връщане (изпълнено):** синтетичният ред изтрит (1 ред); `PRINTINGBG_PLAN_NOTIFICATIONS` и `PRINTINGBG_EMAIL_ALLOWLIST` премахнати (проверено: 0 в `env ls`); нов deployment `dpl_Dmtp7FiyMK…` промотиран; `/`, `/plans` → 200, cron gate-ове → 401. Гратисният период не е стартиран; `PAID_EMAIL`, плащания и Connect — без промяна.
 **Забележка:** в имейла датата „до 31.01.2027“ и лимит 3 са тестови стойности на синтетичния ред, не реално известие.
 **Тест Б (платена поръчка):** НЕ е изпълнен (изисква фалшива платена поръчка в Production; препоръка — реален тест при първата пилотна поръчка със същата защита). NOT TESTED.
@@ -1925,7 +1925,7 @@ Rollback при нужда: `supabase/production/005i-02-rollback.sql` (връщ
 | Deployment | **`dpl_HcjAcLSscincfjTWXtDLWbYbifC4`**, `3dprinting-marketplace-1ky8534f1-boogy1.vercel.app`, **READY**, target production, **aliases: нито един** |
 | Източник | CLI, клон `redesign/mission-005a-premium-minimal`, commit в метаданните `98edb7d` (+ `.vercelignore`, добавен в D42, commit по-долу) |
 | Публичният домейн | `www.3dprintingbg.com` остава на **`dpl_Dmtp7FiyMKQj7rJ7hqornutqzmCR`** (предишния); `/`, `/listings`, `/stores`, `/blog` — 200 |
-| Build | компилира се успешно (18 s); `Stripe Live runtime account verified: acct_1UmJusA0wL1SSeuB` |
+| Build | компилира се успешно (18 s); `Stripe Live runtime account verified: [заличена платежна референция]` |
 | Маршрути в build | 3-те Live webhook пътя (`/api/stripe/live/platform|connected|accounts`), 4 нови cron пътя (`commission-invoices`, `legal-mail`, `retention`, `connect-sync`), `/legal`, `/account/privacy`, `/dashboard/payments`, `/stores/[slug]` — присъстват |
 | Файлове на deployment-а | само `src` и build изход; без `docs`, `supabase`, `scripts`, `.env` |
 **Smoke проверки без заобикаляне на защитата:** deployment URL-ът е зад Vercel Deployment Protection (302 към `vercel.com/sso-api` за всички пътища, вкл. webhook и cron) — **не е заобикаляно** (без bypass токен, без SSO), затова runtime проверки на страниците не са правени; потвърдени са build, маршрутите, липсата на alias и непроменения домейн. Не са създавани финансови записи, не са пращани събития към Live endpoints. Cron задачите на Vercel се изпълняват само за deployment-а зад домейна → новите cron-ове **не работят**, докато не бъде promote-нат (и дори тогава са 404 без флаг).
@@ -2016,7 +2016,7 @@ Rollback при нужда: `supabase/production/005i-02-rollback.sql` (връщ
 Преди-съществуващи условия за Live плащания от по-ранните етапи (Live цени/продукти, портал, лимити) не са преглеждани повторно в D47.
 
 ## D48. Live Workbench: наличност на „Send test event“ и точен Accounts endpoint (само четене; 2026-12-17)
-Проверено в Stripe Dashboard (Live акаунт `acct_1UmJusA0wL1SSeuB`, Workbench → Event destinations), без натискане на действия.
+Проверено в Stripe Dashboard (Live акаунт `[заличена платежна референция]`, Workbench → Event destinations), без натискане на действия.
 - **Точни endpoint-и:** `3DPrintingBG-Live-Platform` → `https://www.3dprintingbg.com/api/stripe/live/platform` (Active); `3DPrintingBG-Live-Connected` → `…/api/stripe/live/connected` (Active); **`3DPrintingBG-Live-Accounts` → `https://www.3dprintingbg.com/api/stripe/live/accounts` (Active)** — съвпада с маршрута на Production (`src/app/api/stripe/live/accounts/route.ts`). Платформата: snapshot, API `2026-11-18.endive`, 20 събития, описание „Production platform billing, subscriptions, checkout and application fees.“; тайната е скрита (не е разкривана).
 - **„Send test event“ в Live: НЕ е наличен.** Страницата на destination-а (Overview) няма такъв бутон; менюто „Overflow“ съдържа само **Disable, Roll secret, Delete** (потенциално разрушителни, не са натискани); панелът за локален listener казва „Switch to a sandbox to set up a local listener“, т.е. симулация на събития е само в sandbox.
 - **История на доставките (Workbench):** `3DPrintingBG-Live-Platform` — „Event deliveries: Total 0, Failed 0“ за седмицата 11–17.12 (съвпада с `billing_events` = 0 в D47). Няма Live доставки до момента.
@@ -2332,7 +2332,7 @@ SQL: `supabase/production/005k-02-order-complaints-system.sql` + `005k-02-rollba
 
 ### 8. Следващи стъпки (всяка с отделно одобрение)
 1. Преглед на `005k-04` и backup; прилагане в Production (скрипт по образеца на D54) и проверка.
-2. Създаване на Live webhook в Resend + секрет във Vercel (`RESEND_WEBHOOK_SECRET`); тест с Resend тестови адреси (`delivered@`/`bounced@resend.dev`), без клиентски писма.
+2. Създаване на Live webhook в Resend + секрет във Vercel (`RESEND_WEBHOOK_SECRET`); тест с Resend тестови адреси (`delivered@`/`[заличен адрес]`), без клиентски писма.
 3. Проверка дали Supabase Auth ползва Resend SMTP; при „да“ — увеличаване на `external_*`.
 4. Нов deployment (включва `email-queue` cron), после `PRINTINGBG_EMAIL_BUDGET=on`; наблюдение на `/api/admin/email-delivery`.
 5. Юридическо решение за `notice_basis` (препоръка: `delivered`); Ю1–Ю20 и С1–С12; чак тогава официално уведомяване.
@@ -2348,7 +2348,7 @@ SQL: `supabase/production/005k-02-order-complaints-system.sql` + `005k-02-rollba
 5. **Липса на доставка и противоречия блокират просрочието:** доказано с тестове — просрочие **не** се слага при `delayed`, при `bounced`, при противоречиви събития и (ново) когато писмото има provider ID, но **48 ч няма никакво събитие** (мълчалив/неработещ webhook). При потвърдена доставка поведението е както преди; без provider ID (без webhook) — непроменено. `notice_basis` не е променян (`sent`; препоръка `delivered` само като данни).
 6. **Production скрипт** `scripts/production-apply-005k-04.mjs` (по образеца на D54): по подразбиране само preflight; `--dry-run` (прилага, проверява, **връща**), `--apply`, `--rollback`; една транзакция, `allow_production` само вътре в нея; отказва при липсваща 005k-03, вече приложена 04, включено правило или променен `notice_basis`; пръстов отпечатък на 12 таблици (за таблиците, които само получават колони — върху старите колони) трябва да е непроменен; последваща проверка: RLS, без достъп на anon/authenticated, права само за service_role, **подписите, които вика текущият deployment** (`legal_health_summary`, `seller_verification_sweep/decide/status_for`) съществуват и отговарят в старата форма, `billing_cron_runs` приема `email-queue`, бюджет 100/3000, 0 включени правила. Резултат в Sandbox: dry-run ✔ (върнат), apply ✔, повторно apply → отказ, rollback ✔ (005k-03 възстановен), reapply ✔; данните непроменени. **Съвместимост:** текущият deployment `dpl_37jq…` не вика нови функции и ползва същите сигнатури; новите колони/таблици са добавъчни; стар код + нова схема работят (потвърдено от тестове на старите сценарии върху схемата с 04). Rollback: `--rollback` (функциите към 005k-03, таблиците се архивират в `rollback_archive_d58*`).
 7. **Точна последователност за Production** (всяка стъпка — отделно одобрение; Free план без PITR):
-   1. Нов локален backup (по D50 скрипта) и проверка на размера/данните. 2. `node scripts/production-apply-005k-04.mjs <config> <ca>` (preflight) → `--dry-run` → преглед → `--apply`. 3. Проверка: `legal_health_summary()` без грешка, `billing_cron_runs`, 0 включени правила, deployment `dpl_37jq…` отговаря нормално (публични маршрути, cron 401/404). 4. Проверка на Supabase Auth SMTP (т.4) и при нужда корекция на `external_*`. 5. Нов deployment от публикуван `main` (първо push на `d57-sync` с fast-forward по D57 правилата, без вътрешните отчети); `vercel.json` добавя cron `email-queue`; пази се rollback цел `dpl_37jq…`. 6. В Resend → *Webhooks* → *Add Endpoint* `https://www.3dprintingbg.com/api/webhooks/resend`, събития: `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.failed`, `email.complained`, `email.suppressed`; копирайте *Signing Secret* (`whsec_…`) директно във Vercel → Settings → Environment Variables → `RESEND_WEBHOOK_SECRET` (Production; без да се показва в чат). 7. Redeploy/promote, така че секретът да влезе в сила; endpoint без секрет остава 404. 8. **Контролиран тест:** от Resend таблото „Send test event“ (подписан тест) → ред в `email_provider_events` с `orphan`; след това ЕДНО писмо до `delivered@resend.dev` и ЕДНО до `bounced@resend.dev` (Resend тестови адреси, без клиентски писма) през нарочно създаден служебен ред/скрипт → проверка на `tracked`/`applied`, `/api/admin/email-delivery`, health. 9. Чак след успешен тест: `PRINTINGBG_EMAIL_BUDGET=on` + redeploy; наблюдение 24 ч (стари лимити `PRINTINGBG_MAIL_DAILY_*` остават). 10. Rollback при проблем: махане на флага/секрета (мигновено, старо поведение); при нужда `--rollback` и предишен deployment.
+   1. Нов локален backup (по D50 скрипта) и проверка на размера/данните. 2. `node scripts/production-apply-005k-04.mjs <config> <ca>` (preflight) → `--dry-run` → преглед → `--apply`. 3. Проверка: `legal_health_summary()` без грешка, `billing_cron_runs`, 0 включени правила, deployment `dpl_37jq…` отговаря нормално (публични маршрути, cron 401/404). 4. Проверка на Supabase Auth SMTP (т.4) и при нужда корекция на `external_*`. 5. Нов deployment от публикуван `main` (първо push на `d57-sync` с fast-forward по D57 правилата, без вътрешните отчети); `vercel.json` добавя cron `email-queue`; пази се rollback цел `dpl_37jq…`. 6. В Resend → *Webhooks* → *Add Endpoint* `https://www.3dprintingbg.com/api/webhooks/resend`, събития: `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.failed`, `email.complained`, `email.suppressed`; копирайте *Signing Secret* (`whsec_…`) директно във Vercel → Settings → Environment Variables → `RESEND_WEBHOOK_SECRET` (Production; без да се показва в чат). 7. Redeploy/promote, така че секретът да влезе в сила; endpoint без секрет остава 404. 8. **Контролиран тест:** от Resend таблото „Send test event“ (подписан тест) → ред в `email_provider_events` с `orphan`; след това ЕДНО писмо до `[заличен адрес]` и ЕДНО до `[заличен адрес]` (Resend тестови адреси, без клиентски писма) през нарочно създаден служебен ред/скрипт → проверка на `tracked`/`applied`, `/api/admin/email-delivery`, health. 9. Чак след успешен тест: `PRINTINGBG_EMAIL_BUDGET=on` + redeploy; наблюдение 24 ч (стари лимити `PRINTINGBG_MAIL_DAILY_*` остават). 10. Rollback при проблем: махане на флага/секрета (мигновено, старо поведение); при нужда `--rollback` и предишен deployment.
 8. **Тестове:** `tests/005k-d58.test.mjs` **12/12** (2 нови D59 + 2 обновени); целеви regression (005k-d51/d52, 005i-automation, admin-roles) **39/39**; `tsc` чист; **production build успешен** (маршрутите `email-queue`, `webhooks/resend` в изхода). Sandbox схемата е синхронизирана с финалната `005k-04` чрез самия скрипт. Визуалният преглед и несвързаните тестове не са повтаряни.
 9. **Остава:** Ю1–Ю20 и С1–С12 непотвърдени; `notice_basis` не е активиран; Live webhook, миграция, deployment и флагове — не са правени.
 
@@ -2371,7 +2371,7 @@ SQL: `supabase/production/005k-02-order-complaints-system.sql` + `005k-02-rollba
 Без deployment, Production SQL, писма, промяна на `notice_basis`, промяна на API ключа и разходи. `005k-04` не е прилагана повторно.
 
 1. **GitHub синхронизация:** чист клон `d61-sync` от `origin/main` `6b2ca444` с ЕДИН commit `b4338360` (дървото на `d57-sync`, 23 файла, +1335/−29; `docs/` непроменена спрямо `origin/main`, т.е. без вътрешните отчети и частните документи). Scan на 1335 добавени реда: ключове Stripe/Supabase/Resend, `whsec_`, JWT, db URL с парола, private key, присвоени пароли, лични пътища, ref на Sandbox, `acct_`, имейл адреси; файлове `.dump/.zip/.pem/.env/.log` — **0 находки**. `git push origin d61-sync:main` → `6b2ca44..b433836`, fast-forward (`merge-base --is-ancestor` потвърден), без force. Старата история не е публикувана. След push няма нов deployment (автоматичният е изключен): `www` остава `dpl_37jq…`, 20 Production deployment-а както преди.
-2. **Resend webhook:** през Dashboard, преди това списъкът беше празен (няма дубликат). Един endpoint (`bfef6c73-79fb-43e4-a541-3502e6a09ef7`) към `https://www.3dprintingbg.com/api/webhooks/resend`, събития: `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.failed`, `email.complained`, `email.suppressed`; статус Enabled. Формата няма опция за неактивен endpoint, затова интервалът до deployment трябва да е кратък: дотогава маршрутът връща 404 и Resend повтаря доставките (до 8 опита) — безвредно, а приложението още не праща писма с активен бюджет. API ключът не е пипан.
+2. **Resend webhook:** през Dashboard, преди това списъкът беше празен (няма дубликат). Един endpoint (`[заличен идентификатор]`) към `https://www.3dprintingbg.com/api/webhooks/resend`, събития: `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.failed`, `email.complained`, `email.suppressed`; статус Enabled. Формата няма опция за неактивен endpoint, затова интервалът до deployment трябва да е кратък: дотогава маршрутът връща 404 и Resend повтаря доставките (до 8 опита) — безвредно, а приложението още не праща писма с активен бюджет. API ключът не е пипан.
 3. **Секрет:** `RESEND_WEBHOOK_SECRET` — Vercel, тип Secret (чувствителна), среда само Production; копирана от Dashboard на Resend и поставена от собственика (автоматизираният клипборд между таблите не работи, затова стойността не е минавала през сесията ми). `vercel env ls` потвърждава наличието (Production). Коректността на стойността ще се докаже чак с подписан тест след deployment.
 4. **Vercel Runtime Logs (Dashboard):** за последното денонощие (16 дек 14:18 – 17 дек 14:18): Info 0, Warning 0, Error 0, Fatal 0 — няма записи. Request Logs не са отваряни.
 5. **Supabase Auth SMTP (само четене):** проект `3dprinting-marketplace` (`gyzjiwuaczfjrkztwjzm`) → Authentication → Emails → SMTP Settings: „Enable custom SMTP“ е **изключено**. Auth писмата (вход, възстановяване) минават през вградената услуга на Supabase, не през Resend → не харчат квотата на Resend. Нищо не е променяно.
@@ -2868,7 +2868,7 @@ GitHub push BLOCKED — Git Credential Manager не завърши входа. �
 
 ## AI Studio — възстановяване на Production генерация
 
-- Първопричина. Meshy задача `01a28c2b-6312-703d-a7ee-f650c8ef3a85` е `SUCCEEDED` с 30 кредита. Оригиналният GLB от `assets.meshy.ai` е 63 429 252 байта. Production операцията `39c9d1aa-8750-418c-af10-c89454125322` е била `failed` при записани `SUCCEEDED`, 99%, `result_unavailable=["glb"]` и празен резултат. Старият 25 MiB лимит задейства този точен запис преди качването в Storage и оставя предишния процент. Хостът преминава allowlist проверката. Логовете около инцидента не потвърдиха доставката на първоначалния webhook или timeout. Възстановяването беше потвърдено през автентикираното polling сверяване. Webhook запазва проверката на споделения секрет и прочита статуса от API.
+- Първопричина. Meshy задача `[заличен идентификатор]` е `SUCCEEDED` с 30 кредита. Оригиналният GLB от `assets.meshy.ai` е 63 429 252 байта. Production операцията `[заличен идентификатор]` е била `failed` при записани `SUCCEEDED`, 99%, `result_unavailable=["glb"]` и празен резултат. Старият 25 MiB лимит задейства този точен запис преди качването в Storage и оставя предишния процент. Хостът преминава allowlist проверката. Логовете около инцидента не потвърдиха доставката на първоначалния webhook или timeout. Възстановяването беше потвърдено през автентикираното polling сверяване. Webhook запазва проверката на споделения секрет и прочита статуса от API.
 - Корекция. Валидираният GLB до 96 MiB се пази на частни части до 20 MiB, съвместими с 25 MiB bucket лимита. Непроменени са собствеността, подписаните временни адреси и файловите проверки. Временно прекъсване при запазването оставя резултата за повторно сверяване. Визуализаторът показва процента от доставчика и отделния етап за подготовка или запазване. Историята показва кратък статус.
 - Production възстановяване. Същата операция достигна `succeeded` и 100%. Проверени са четирите GLB части, 3MF от 23 809 951 байта и четирите текстури. Оригиналният GLB премина проверката за формат и разрешени ресурси. В автентикиран браузър Studio зареди визуализатора и показа GLB и 3MF под него. STL (86 714 184 байта) и FBX (71 750 508 байта) остават недостъпни поради размера. Кредитите останаха 30, себестойността 900 000 микро EUR. Няма нова генерация или плащане.
 - Проверки. 23 целеви теста, TypeScript, ESLint на променените файлове, Vercel Production build и HTTP 200 на /studio. GitHub main е синхронизиран чрез fast-forward до `d4acfde9026d1d9c2e242aa70b78a6dbf16bd5b1`. Production deployment `dpl_E8Wp5ubJzWYApA8bTjSquSvHVUv3` е Ready и присвоен към www. Предишен deployment `dpl_7KV46mTDqspVMo6W1UhnzoTexRGM`. Няма SQL миграции или промени по тарифите, бюджетите и платежните флагове.
@@ -3031,7 +3031,7 @@ Production върна HTTP 200 за началната страница, кат�
 - IndexNow вече съществуваше, но публичният endpoint приемаше произволни URL адреси и се използваше само при нова обява. Премахнат е. След успешни разрешени операции за обяви, магазини и блог известяването се извършва на сървъра за проверени публични пътища. Премахването и скриването на обяви запазват предишния публичен URL за уведомяване. Не се изпращат заявки от локална разработка. Ключът на www върна HTTP 200 и съвпада със съдържанието на публичния файл.
 - Използват се ограничена партида, дедупликация за 60 секунди в текущия процес, кратък timeout и един повторен опит при временна грешка. Това е best-effort механизъм без трайна опашка между serverless инстанции. Категориите се управляват извън приложението и нямат съществуващ write endpoint; промени директно в базата и бъдещи планирани публикации не пораждат автоматично известие. Същото ограничение важи за директно изключване на обява през редактора. За пълно покритие на тези случаи е необходим отделно одобрен траен механизъм за събития.
 - Преди корекцията / и блог статията PLA/PETG бяха HTTP 200 с canonical към себе си и описания 150 и 142 знака. /stores беше 200 с 79 знака. Четирите магазина kurocosplaybg-mrri, teddyshop-xy2f, velium-lab-t3v0 и deniprint3d-742c бяха 200 с 51, 33, 70 и 75 знака. Описанията на магазините вече включват реалното име, наличното описание и града при нужда. Блогът и обявите имат резервно описание при кратко съдържание.
-- /blog/10-idei-za-3d-printirani-podaratsi и /listings/d911e47b-9dc0-4804-9864-c6e8765fe444 върнаха 404 и noindex без canonical. Не са възстановявани или пренасочвани.
+- /blog/10-idei-za-3d-printirani-podaratsi и /listings/[заличен идентификатор] върнаха 404 и noindex без canonical. Не са възстановявани или пренасочвани.
 - Добавени са breadcrumbs за статии и безопасно сериализиране на JSON-LD в засегнатите страници. Product/Offer използват записаните цена, валута и количество. Градските страници показват само материали от действително показаните обяви и връзка за заявка. Не се създават градски комбинации.
 - Публичната sitemap съдържаше 128 канонични URL адреса, без открити /admin, /dashboard или /api пътища. Неканоничният /stores върна 308 към www. Заявки с Bingbot и OAI-SearchBot user-agent получиха 200. Това проверява HTTP достъпа от тестовата среда, без да доказва действително обхождане от роботите. Правилата за training crawler-и не са променяни.
 - Мобилна лабораторна проба с локален Chrome, 390×844, 150 ms latency и 200 kB/s download, блокирани Analytics заявки. За /, /stores и /grad/varna LCP бяха съответно 4,38 s, 2,47 s и 1,59 s, CLS 0,024, 0 и 0,019. Това са единични лабораторни измервания. Полеви Core Web Vitals не са потвърдени. Следете GSC/Bing за реални потребители и повторете пробите след кеширане.
@@ -3068,14 +3068,14 @@ Production върна HTTP 200 за началната страница, кат�
 
 | Публична обява | Използваеми | Проблемни позиции и оригинални размери |
 |---|---:|---|
-| `0eecc7d7-bbac-4bcb-8795-a3294b39a864` | 1/3 | №1 1×2, №2 1×1. №3 е 1080×1920 и остава достъпна. Картата може да я избере след отказа на първите две. |
-| `8902f875-f794-4d68-b911-b982b68b42b9` | 2/3 | №2 1×1 |
-| `ae5f0554-b7dc-4632-932f-10b6b36add25` | 1/2 | №2 1×1 |
-| `25dcfb5c-085e-4fff-b25e-d68a7a1c4c51` | 2/3 | №3 1×2 |
-| `1388404a-2f8d-4443-adad-e25a631bdde7` | 4/6 | №2 1×1, №3 2×2 |
-| `9d91e1ed-0c3a-41da-878b-8a397c850b00` | 2/4 | №3 1×1, №4 2×2 |
-| `a381940b-df42-461f-9adb-70750bb92335` | 2/4 | №2 1×1, №3 1×2 |
-| `c6a4b796-f205-4ae8-8990-ac2612bd351c` | 3/4 | №3 1×2 |
+| `[заличен идентификатор]` | 1/3 | №1 1×2, №2 1×1. №3 е 1080×1920 и остава достъпна. Картата може да я избере след отказа на първите две. |
+| `[заличен идентификатор]` | 2/3 | №2 1×1 |
+| `[заличен идентификатор]` | 1/2 | №2 1×1 |
+| `[заличен идентификатор]` | 2/3 | №3 1×2 |
+| `[заличен идентификатор]` | 4/6 | №2 1×1, №3 2×2 |
+| `[заличен идентификатор]` | 2/4 | №3 1×1, №4 2×2 |
+| `[заличен идентификатор]` | 2/4 | №2 1×1, №3 1×2 |
+| `[заличен идентификатор]` | 3/4 | №3 1×2 |
 
 В двата налични пълни Storage архива са проверени точните object paths и SHA-256 от манифестите. За 10 позиции и двата архива съдържат копия със същия миниатюрен размер в пиксели и байтове. Двете позиции на `0eecc7d7…` нямат съответствие по object path в тези архиви. За 12-те позиции към момента няма доказано използваемо копие. При получаване на оригинал от продавача безопасният процес е нов уникален Storage път, проверка на файла и точна промяна на референцията след dry-run със запазена стара стойност. Production базата и Storage са проверени само за четене.
 
@@ -3403,3 +3403,20 @@ Production build премина успешно. Commit `bda3d9d442a042fa67377c6b
 Историята зарежда малък преглед на съществуващия модел от защитен маршрут с проверка на собствеността. Прегледите се зареждат при нужда, без изтегляне на GLB или нова генерация. При липсващ или изтекъл преглед остава резервната икона. Целевите 29 теста, TypeScript, ESLint и локалният Production build преминаха. Проверката на реалните миниатюри в автентикирана Production сесия остава за потвърждение.
 
 Commit `8031629df122486f54675e77df15a9b075b5ec0c` е в main. Vercel `dpl_8wGJdrj1Mg4n5pz1dtbZFBr6M3g6` е Ready за каноничния домейн; `/studio` върна HTTP 200.
+### Mission 017 — откази от модерация и бюджетно отчитане
+
+Четири съществуващи операции са потвърдени чрез read-only статус от доставчика като `FAILED / provider_content_refused`. Всички са в лимита от 800 знака, включително кирилицата. Конкретният задействащ елемент на модерацията не е разкрит. Няма доказателство за нарушение на авторски права. Клиентски идентификатори и промптове не се публикуват тук.
+
+Studio показва текстово съобщение в централния панел, статус „Отказано съдържание“ в историята и възстановяване на входа за редактиране без автоматична заявка. Запазват се ограничени технически кодове. Неясните кодове остават неутрални. Финансовите съобщения се определят от записаните кредити, плащания и възстановявания. Административният панел показва операция, собственик, вид, тарифа, дължина, код, плащане, възстановяване и резерв.
+
+Общ отказ, конкретно обозначени ограничения за съдържание, вход, промпт, изображение, техническа или мрежова грешка, услуга, плащане, бюджет, изтекъл достъп и визуализация имат отделни съобщения. Допълнителните конкретни категории се използват само при изричен съответстващ код. Документацията на доставчика не гарантира отделен код за всяка категория.
+
+Преди миграцията четирите операции имат общо 240 ct номинални резерви, 0 използвани кредита и 0 отчетена себестойност. След прилагането отделна read-only проверка потвърди 240 ct исторически резерв и 0 ct ефективно бюджетно потребление. Историческите резерви и финансовите записи остават. Бъдещи окончателни откази се изключват само при изрично потвърдени нулеви кредити и себестойност. При неизвестни стойности резервът се запазва.
+
+SQL `supabase/production/017-01-studio-refusal-budget.sql`, SHA-256 LF `092c21e71609e38e9b4037bafc9c81453cc56dc885b34f2c58defd002ba68ab0`. Read-only проверка потвърди проекта, TLS и точните дефиниции на бюджетните функции. Локален PostgreSQL тест със синтетични записи и копия на дефинициите премина. Проверени са нулев, неизвестен, активен и ненулев разход. 32 целеви теста, TypeScript, ESLint и локален Production build преминаха. Не са извършвани реални генерации, плащания или възстановявания.
+
+Кодов commit `0fd143793413bc2c87cadbee16adf142de0b8b9f` е локален в `codex/mission-017-release`. Частната диагностична история е запазена в предишния локален клон и е изключена от release клона.
+
+Собственикът одобри точния SQL хеш. Миграция 017-01 е приложена веднъж през TLS verify-full. Предварителният EFS архив на D: премина пълно offline декодиране, SHA-256 `0a61664c8692c08902328a6ef36376b9434b32fb92626c65aebd411f05acd98c`. След миграцията RLS е включен, клиентите нямат изпълнение на бюджетния helper, а service_role има. Каталожната проверка потвърди променените бюджетни функции. Няма нови генерации, плащания или възстановявания.
+
+Публикуването на release клона предстои.

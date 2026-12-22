@@ -79,8 +79,8 @@ async function purchase(ctx:BillingContext,id:string):Promise<Purchase|null>{
   check(!error,503)
   return data as Purchase|null
 }
-async function markFailure(ctx:BillingContext,p:Purchase,code:string,review=false){
-  if(p.operation_id&&!review)await ctx.admin.from('studio_operations').update({state:'failed'}).eq('id',p.operation_id).eq('state','running').throwOnError()
+async function markFailure(ctx:BillingContext,p:Purchase,code:string,review=false,providerError?:ProviderRejected){
+  if(p.operation_id&&!review)await ctx.admin.from('studio_operations').update({state:'failed',...providerError?.failure}).eq('id',p.operation_id).eq('state','running').throwOnError()
   await ctx.admin.from('studio_purchases').update({state:review?'review':'failed',failure_code:code,updated_at:new Date().toISOString()})
     .eq('id',p.id).eq('state','dispatching').throwOnError()
 }
@@ -114,7 +114,7 @@ export async function dispatchStudioPurchase(ctx:BillingContext,id:string){
     await ctx.admin.from('studio_purchases').update({state:'running',updated_at:new Date().toISOString()}).eq('id',id).eq('state','dispatching').throwOnError()
   }catch(e){
     // A timeout may already have incurred cost. Never repeat the provider POST.
-    await markFailure(ctx,p,e instanceof ProviderRejected?'provider_rejected':'dispatch_uncertain',!(e instanceof ProviderRejected))
+    await markFailure(ctx,p,e instanceof ProviderRejected?'provider_rejected':'dispatch_uncertain',!(e instanceof ProviderRejected),e instanceof ProviderRejected?e:undefined)
   }
 }
 

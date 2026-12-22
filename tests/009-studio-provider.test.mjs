@@ -6,14 +6,16 @@ import ts from 'typescript'
 const src=await readFile(new URL('../src/lib/studio/providers.ts',import.meta.url),'utf8')
 const options=await readFile(new URL('../src/lib/studio/meshy-options.ts',import.meta.url),'utf8')
 const prompt=await readFile(new URL('../src/lib/studio/prompt.ts',import.meta.url),'utf8')
+const errors=await readFile(new URL('../src/lib/studio/errors.ts',import.meta.url),'utf8')
 // Supply the real constant-time primitive without importing the server-only marker.
 import { timingSafeEqual } from 'node:crypto'
 function provider(env,fetch){
   const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
-  const mod={exports:{}},opt={exports:{}},pr={exports:{}}
+  const mod={exports:{}},opt={exports:{}},pr={exports:{}},er={exports:{}}
+  vm.runInNewContext(ts.transpileModule(errors,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:er.exports})
   vm.runInNewContext(ts.transpileModule(options,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:opt.exports})
   vm.runInNewContext(ts.transpileModule(prompt,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:pr.exports})
-  vm.runInNewContext(js,{module:mod,exports:mod.exports,require:n=>n==='node:crypto'?{timingSafeEqual}:n==='./meshy-options'?opt.exports:n==='./prompt'?pr.exports:{},process:{env},fetch,Buffer,URL,AbortSignal,Uint8Array,Number,Error,Promise,setTimeout})
+  vm.runInNewContext(js,{module:mod,exports:mod.exports,require:n=>n==='node:crypto'?{timingSafeEqual}:n==='./meshy-options'?opt.exports:n==='./prompt'?pr.exports:n==='./errors'?er.exports:{},process:{env},fetch,Buffer,URL,AbortSignal,Uint8Array,Number,Error,Promise,setTimeout})
   return mod.exports
 }
 test('disabled provider cannot create or fetch an untrusted asset',async()=>{

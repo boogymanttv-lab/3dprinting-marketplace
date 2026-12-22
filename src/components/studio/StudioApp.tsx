@@ -11,13 +11,14 @@ import { STUDIO_GLB_LIMIT,STUDIO_GLB_PART_BYTES,STUDIO_PREVIEW_LIMIT } from '@/l
 import { uploadStudioImage } from '@/lib/studio/resumable-upload'
 import { STUDIO_PROMPT_LIMIT,validStudioPrompt } from '@/lib/studio/prompt'
 import styles from './studio-workspace.module.css'
+import { failureCopy,type StudioFailure } from '@/lib/studio/errors'
 import type { ViewerInfo } from './MeshViewer'
 type Tier={id:string;label:string;price:number|null;resolution:string;texture:boolean;textureResolution:string|null;pbr:boolean}
 type Purchase={id:string;project:string;label:string;price:number;state:string;refund:string|null;operation:string|null;created:string}
 const MeshViewer=dynamic(()=>import('./MeshViewer'),{ssr:false,loading:()=> <HolographicStage title="Зареждаме GLB модела"/>})
 const LegacyViewer=dynamic(()=>import('./StudioViewer'),{ssr:false})
 type Project={id:string;title:string;description:string;mode:string;ext:string|null;state:string}
-type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];sizes:Record<string,number>;partial:boolean;created:string;stage:string;recoverable:boolean;expiresAt?:number|null;tier?:string|null;title?:string|null;mode?:string|null;favorite?:boolean;geometry?:string|null;textureResolution?:string|null;pbr?:boolean;finishedAt?:number|null}
+type Generation={id:string;project:string;state:string;status:string|null;progress:number|null;files:string[];sizes:Record<string,number>;partial:boolean;created:string;stage:string;recoverable:boolean;expiresAt?:number|null;tier?:string|null;title?:string|null;mode?:string|null;favorite?:boolean;geometry?:string|null;textureResolution?:string|null;pbr?:boolean;finishedAt?:number|null;failure?:StudioFailure|null;finance?:string[]}
 type Config={privilege?:{remaining:number|null;expires:string|null;tiers:string[]}|null;canGenerateDirect:boolean;tiers:Tier[];purchases:Purchase[];generations:Generation[]}
 function HistoryThumbnail({id,local,ready}:{id:string;local?:string;ready:boolean}){
   const [failed,setFailed]=useState(false)
@@ -277,6 +278,24 @@ export default function StudioApp(){
       }
     }catch{setMessage('Запазеният файл е недостъпен.')}
   }
+  async function editFailed(g:Generation){
+    try{
+      const p=await json('/api/studio/projects/'+g.project)
+      if(p.mode==='text'){
+        setMode('text');setPrompt(p.description??'');changed()
+      }else if(p.mode==='image'){
+        const f=await json('/api/studio/projects/'+g.project+'/file')
+        const r=await fetch(f.url,{referrerPolicy:'no-referrer'})
+        if(!r.ok||Number(r.headers.get('content-length')??0)>20*1024*1024)throw Error()
+        const blob=await r.blob()
+        if(blob.size>20*1024*1024)throw Error()
+        const ext=p.ext==='jpg'?'jpeg':p.ext
+        choose(new File([blob],p.title+'.'+p.ext,{type:'image/'+ext}))
+        setMode('image')
+      }else throw Error()
+      selectGeneration(null);setMobilePanel('create')
+    }catch{setMessage('Входните данни временно не са достъпни за редактиране.')}
+  }
   const chosen=config?.generations.find(g=>g.id===selected)
   const canPreview=chosen?.stage!=='expired'&&chosen?.state==='succeeded'&&chosen.files.includes('glb')
   const previewError=pollError?.id===selected&&pollError?.revision===previewRevision?pollError.text:null
@@ -349,7 +368,14 @@ export default function StudioApp(){
         </div>
       </section>
       <section className={styles.panel+' '+styles.center+mobileClass('model')}>
-        {canPreview?<MeshViewer key={selected} loadPreview={loadPreview} onInfo={onViewerInfo}/>:legacy?<LegacyViewer file={legacy} onAnalysis={analysis}/>:selected?
+        {chosen?.state==='failed'&&!chosen.recoverable&&!canPreview?<div className={styles.failurePanel} role="status">
+          <h2>{failureCopy[chosen.failure??'unknown'].title}</h2>
+          <p>{failureCopy[chosen.failure??'unknown'].description}</p>
+          {['content','copyright','public_person','inappropriate'].includes(chosen.failure??'')&&
+            <p>Моля, прегледайте въведеното описание или изображение и направете необходимите промени. Ако смятате, че отказът е неправилен, <Link href="/help">свържете се с нашата поддръжка</Link>.</p>}
+          {chosen.finance?.map(text=><p key={text}>{text}</p>)}
+          <button type="button" className={btn} onClick={()=>void editFailed(chosen)}>{chosen.mode==='image'?'Замени изображението':'Редактирай описанието'}</button>
+        </div>:canPreview?<MeshViewer key={selected} loadPreview={loadPreview} onInfo={onViewerInfo}/>:legacy?<LegacyViewer file={legacy} onAnalysis={analysis}/>:selected?
           <HolographicStage title={status} progress={chosen?.stage==='generating'&&stage==='generating'?chosen.progress:null}
             detail={preparing&&!previewError&&chosen?.status==='SUCCEEDED'?'Генерацията приключи успешно.':undefined}
             quiet={Boolean(previewError||missingPreview||stage==='failed'||stage==='expired')}
@@ -382,7 +408,7 @@ export default function StudioApp(){
               <div className="min-w-0 flex-1">
                 <button type="button" className="block max-w-full truncate text-left text-xs font-semibold" onClick={()=>selectGeneration(g.id)}>{g.title??project?.title??'Проект'}</button>
                 <div className="my-1 flex flex-wrap gap-1"><span className={styles.badge}>{({standard:'Standard',premium:'Premium',ultra:'Ultra'} as Record<string,string>)[g.tier??'']??'Модел'}</span>
-                <span className={styles.badge}>{g.stage==='ready'?'Готов':g.stage==='failed'?'Неуспешен':g.stage==='expired'?'Изтекъл':'Обработка'}</span></div>
+                <span className={styles.badge}>{g.stage==='ready'?'Готов':g.stage==='failed'?(g.failure&&['content','copyright','public_person','inappropriate'].includes(g.failure)?'Отказано съдържание':'Неуспешен'):g.stage==='expired'?'Изтекъл':'Обработка'}</span></div>
                 <p className="text-[10px] text-muted">{new Date(g.created).toLocaleString('bg-BG',{timeZone:'Europe/Sofia'})}</p>
               </div>
               <details className="relative shrink-0"><summary className="cursor-pointer list-none p-1" aria-label="Действия"><MoreHorizontal size={17}/></summary>
